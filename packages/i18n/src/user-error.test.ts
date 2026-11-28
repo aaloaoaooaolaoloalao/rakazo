@@ -14,6 +14,12 @@ describe("authErrorText", () => {
     expect(authErrorText({ code: "INVALID_OTP", message: "Invalid OTP" }, "Fallback")).toBe(
       "Invalid code",
     );
+    expect(
+      authErrorText(
+        { code: "OTP_RESEND_COOLDOWN", message: "Wait a minute before asking for another code." },
+        "Fallback",
+      ),
+    ).toBe("Too many attempts. Try again in a few minutes.");
     for (const code of ["OTP_EXPIRED", "TOO_MANY_ATTEMPTS"]) {
       expect(authErrorText({ code, message: "Server message" }, "Fallback")).toBe(
         "Request a new code",

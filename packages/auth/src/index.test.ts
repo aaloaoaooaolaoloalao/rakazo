@@ -54,13 +54,11 @@ describe("auth policy", () => {
           create: vi.fn().mockRejectedValue(error),
         },
         apiRateBucket: {
-          upsert: vi
-            .fn()
-            .mockResolvedValue({
-              count: 1,
-              key: "auth-email:test@example.test",
-              windowStart: new Date(),
-            }),
+          upsert: vi.fn().mockResolvedValue({
+            count: 1,
+            key: "auth-email:test@example.test",
+            windowStart: new Date(),
+          }),
           deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
       } as never,
@@ -125,6 +123,7 @@ describe("authRateLimitOptions", () => {
         "/email-otp/send-verification-otp": { window: 15 * 60, max: 10 },
         "/sign-in/email-otp": { window: 15 * 60, max: 10 },
         "/email-otp/verify-email": { window: 15 * 60, max: 10 },
+        "/email-otp/reset-password": { window: 15 * 60, max: 10 },
         "/passkey/verify-authentication": { window: 15 * 60, max: 10 },
         "/passkey/verify-registration": { window: 15 * 60, max: 10 },
         "/passkey/generate-authenticate-options": { window: 60, max: 30 },

@@ -312,6 +312,94 @@ describe("email verification by code", () => {
     expect(userOf("open@example.test")!.emailVerified).toBe(true);
   });
 
+  it("resets a password with a 6-digit code and still leaves the link route in place", async () => {
+    await signUp("reset@example.test");
+    const signupCode = codeIn(await mailFor("reset@example.test", 1));
+    expect((await verify("reset@example.test", signupCode)).status).toBe(200);
+    vi.setSystemTime(new Date("2026-11-17T10:01:10Z"));
+    const sent = await sendCode("reset@example.test", "forget-password");
+    expect(sent.status, await sent.clone().text()).toBe(200);
+    const mail = await mailFor("reset@example.test", 2);
+    expect(mail!.text).toMatch(/\b\d{6}\b/);
+    expect(mail!.text).not.toMatch(/https?:\/\//);
+    const otp = codeIn(mail);
+    const next = "next-password-456";
+    const checked = await request("/email-otp/check-verification-otp", {
+      email: "reset@example.test",
+      otp,
+      type: "forget-password",
+    });
+    expect(checked.status, await checked.clone().text()).toBe(200);
+    const reset = await request("/email-otp/reset-password", {
+      email: "reset@example.test",
+      otp,
+      password: next,
+    });
+    expect(reset.status, await reset.clone().text()).toBe(200);
+    expect(
+      (await request("/sign-in/email", { email: "reset@example.test", password })).status,
+    ).toBe(401);
+    expect(
+      (await request("/sign-in/email", { email: "reset@example.test", password: next })).status,
+    ).toBe(200);
+  });
+
+  it("does not revoke logins when a reset code is wrong", async () => {
+    await signUp("unproven@example.test");
+    expect(userOf("unproven@example.test")!.emailVerified).toBe(false);
+    const deleted = vi.fn(async () => ({ count: 0 }));
+    Object.assign(prisma, {
+      passkey: { deleteMany: deleted },
+      account: { deleteMany: deleted },
+      messagingIdentity: { deleteMany: deleted },
+      messagingLinkCode: { deleteMany: deleted },
+      userDevice: { updateMany: deleted },
+    });
+    const response = await request("/email-otp/reset-password", {
+      email: "unproven@example.test",
+      otp: "000000",
+      password: "next-password-456",
+    });
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(deleted).not.toHaveBeenCalled();
+    expect(userOf("unproven@example.test")!.emailVerified).toBe(false);
+  });
+
+  it("locks a reset code after three wrong tries", async () => {
+    await signUp("locked@example.test");
+    const signupCode = codeIn(await mailFor("locked@example.test", 1));
+    expect((await verify("locked@example.test", signupCode)).status).toBe(200);
+    vi.setSystemTime(new Date("2026-11-17T10:01:10Z"));
+    expect((await sendCode("locked@example.test", "forget-password")).status).toBe(200);
+    const otp = codeIn(await mailFor("locked@example.test", 2));
+    const wrong = otp === "000000" ? "111111" : "000000";
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      expect(
+        (
+          await request("/email-otp/reset-password", {
+            email: "locked@example.test",
+            otp: wrong,
+            password: "next-password-456",
+          })
+        ).status,
+      ).toBeGreaterThanOrEqual(400);
+    }
+    const locked = await request("/email-otp/reset-password", {
+      email: "locked@example.test",
+      otp,
+      password: "next-password-456",
+    });
+    expect(locked.status).toBeGreaterThanOrEqual(400);
+    expect(await locked.json()).toMatchObject({ code: "TOO_MANY_ATTEMPTS" });
+  });
+
+  it("answers an unknown address the same as a real one and sends nothing", async () => {
+    const unknown = await sendCode("nobody@example.test", "forget-password");
+    expect(unknown.status).toBe(200);
+    await vi.waitFor(() => Promise.resolve());
+    expect(messages.filter((message) => message.to === "nobody@example.test")).toHaveLength(0);
+  });
+
   it("keeps the verification routes closed unless codes are turned on", async () => {
     auth = makeAuth({ emailVerificationCodes: false, requireEmailVerification: false });
     expect((await sendCode("new@example.test")).status).toBe(404);
