@@ -393,6 +393,8 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     input: false,
     returned: false,
   } as const;
+  /** Unverified user whose reset code has not been accepted yet. */
+  const pendingUnprovenReset = new WeakMap<object, string>();
   const auth = betterAuth({
     appName: "SparkAI",
     logger: env.logger,
@@ -783,12 +785,12 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             message: "Password authentication is disabled",
           });
         }
-        if (ctx.path === "/email-otp/reset-password") {
+        if (ctx.path === "/email-otp/reset-password" && isRecord(ctx.body)) {
           const email =
-            typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+            typeof ctx.body.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
           const found = email ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
-          if (found && !found.user.emailVerified)
-            await revokeUnprovenCredentials(prisma, found.user.id);
+          // Remembered until the code is accepted. A wrong code must leave logins in place.
+          if (found && !found.user.emailVerified) pendingUnprovenReset.set(ctx.body, found.user.id);
         }
         if (ctx.path === "/reset-password") {
           // A reset proves the mailbox, not the logins someone added before it. Clean up
@@ -915,6 +917,15 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         };
       }),
       after: createAuthMiddleware(async (ctx) => {
+        if (
+          ctx.path === "/email-otp/reset-password" &&
+          isRecord(ctx.body) &&
+          !(ctx.context.returned instanceof APIError)
+        ) {
+          const userId = pendingUnprovenReset.get(ctx.body);
+          pendingUnprovenReset.delete(ctx.body);
+          if (userId) await revokeUnprovenCredentials(prisma, userId);
+        }
         const accountEvent = ACCOUNT_EVENT_PATHS[ctx.path];
         if (accountEvent && !(ctx.context.returned instanceof APIError)) {
           await recordSecurityEvent({

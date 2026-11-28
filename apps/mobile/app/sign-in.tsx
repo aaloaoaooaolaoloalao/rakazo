@@ -646,6 +646,8 @@ export default function SignIn() {
                           onPress={() => {
                             setCodeSent(false);
                             setVerifyAccount(false);
+                            setResetWithCode(false);
+                            setResetOtp(null);
                             setResendAt(null);
                             setCode("");
                             setError(null);

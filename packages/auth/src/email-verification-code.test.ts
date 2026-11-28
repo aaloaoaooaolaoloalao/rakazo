@@ -344,6 +344,27 @@ describe("email verification by code", () => {
     ).toBe(200);
   });
 
+  it("does not revoke logins when a reset code is wrong", async () => {
+    await signUp("unproven@example.test");
+    expect(userOf("unproven@example.test")!.emailVerified).toBe(false);
+    const deleted = vi.fn(async () => ({ count: 0 }));
+    Object.assign(prisma, {
+      passkey: { deleteMany: deleted },
+      account: { deleteMany: deleted },
+      messagingIdentity: { deleteMany: deleted },
+      messagingLinkCode: { deleteMany: deleted },
+      userDevice: { updateMany: deleted },
+    });
+    const response = await request("/email-otp/reset-password", {
+      email: "unproven@example.test",
+      otp: "000000",
+      password: "next-password-456",
+    });
+    expect(response.status).toBeGreaterThanOrEqual(400);
+    expect(deleted).not.toHaveBeenCalled();
+    expect(userOf("unproven@example.test")!.emailVerified).toBe(false);
+  });
+
   it("locks a reset code after three wrong tries", async () => {
     await signUp("locked@example.test");
     const signupCode = codeIn(await mailFor("locked@example.test", 1));
