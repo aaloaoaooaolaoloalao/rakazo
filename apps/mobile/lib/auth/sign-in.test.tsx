@@ -13,11 +13,13 @@ import { loadSessionToken } from "../api/session";
 import type { NativeActionButtonProps } from "../native/native-controls";
 import { confirmUnsentSendLoss } from "../thread/send/unsent-send-warning";
 import {
+  EmailVerificationRequired,
   passwordResetCapabilities,
   sendSignInCode,
   signIn,
   signInWithCode,
   signUp,
+  verifyEmailCode,
 } from "./api-auth";
 import { passkeysAvailable, signInWithPasskey } from "./passkey";
 import { continueWithSso } from "./sso";
@@ -162,12 +164,20 @@ vi.mock("../api/session", () => ({
   loadSessionToken: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("./api-auth", () => ({
+  EmailVerificationRequired: class EmailVerificationRequired extends Error {
+    constructor() {
+      super("EMAIL_NOT_VERIFIED");
+      this.name = "EmailVerificationRequired";
+    }
+  },
   passwordResetCapabilities: vi.fn(),
   requestPasswordReset: vi.fn(),
+  sendEmailVerificationCode: vi.fn(),
   sendSignInCode: vi.fn(),
   signIn: vi.fn(),
   signInWithCode: vi.fn(),
   signUp: vi.fn(),
+  verifyEmailCode: vi.fn(),
 }));
 vi.mock("../composer/incoming-share", () => ({ hasIncomingShare: () => route.waiting }));
 vi.mock("./sso", () => ({ continueWithSso: vi.fn() }));
@@ -645,6 +655,37 @@ it.each(["in", "up"])(
     expect(router.replace).toHaveBeenCalledWith("/share");
   },
 );
+
+it("asks for the emailed code after sign-up and signs in with it", async () => {
+  route.mode = "up";
+  vi.mocked(signUp).mockResolvedValue({ verificationRequired: true });
+  vi.mocked(verifyEmailCode).mockResolvedValue({ verificationRequired: false });
+  vi.mocked(rpc).mockResolvedValue({ needsSetup: false } as never);
+  await render();
+  await type(input("Email")!, "new@example.test");
+  await type(input("Password")!, "example-password");
+  await press("Sign up");
+  expect(input("Code")).not.toBeNull();
+  expect(router.replace).not.toHaveBeenCalled();
+  await type(input("Code")!, "123456");
+  expect(verifyEmailCode).toHaveBeenCalledWith("new@example.test", "123456");
+  expect(router.replace).toHaveBeenCalledWith("/");
+});
+
+it("asks an unverified account for a code before opening the app", async () => {
+  vi.mocked(signIn).mockRejectedValue(new EmailVerificationRequired());
+  vi.mocked(verifyEmailCode).mockResolvedValue({ verificationRequired: false });
+  vi.mocked(rpc).mockResolvedValue({ needsSetup: false } as never);
+  await render();
+  await type(input("Email")!, "old@example.test");
+  await type(input("Password")!, "example-password");
+  await press("Sign in");
+  expect(input("Code")).not.toBeNull();
+  expect(router.replace).not.toHaveBeenCalled();
+  await type(input("Code")!, "654321");
+  expect(verifyEmailCode).toHaveBeenCalledWith("old@example.test", "654321");
+  expect(router.replace).toHaveBeenCalledWith("/");
+});
 
 it("returns to the pending share after SSO", async () => {
   route.waiting = true;

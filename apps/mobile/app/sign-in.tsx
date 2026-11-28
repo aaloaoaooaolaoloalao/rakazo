@@ -1,5 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
@@ -33,12 +34,15 @@ import { loadSessionToken } from "../lib/api/session";
 import { credentialIssueText, errorText } from "../lib/api/user-error";
 import type { PasswordResetCapabilities } from "../lib/auth/api-auth";
 import {
+  EmailVerificationRequired,
   passwordResetCapabilities,
   requestPasswordReset,
+  sendEmailVerificationCode,
   sendSignInCode,
   signIn,
   signInWithCode,
   signUp,
+  verifyEmailCode,
 } from "../lib/auth/api-auth";
 import type { AuthMode } from "../lib/auth/auth-routing";
 import { initialAuthMode } from "../lib/auth/auth-routing";
@@ -79,7 +83,14 @@ export default function SignIn() {
   const [resetSent, setResetSent] = useState(false);
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  const [verifyAccount, setVerifyAccount] = useState(false);
+  const [resendAt, setResendAt] = useState<number | null>(null);
   const [emailStep, setEmailStep] = useState(false);
+  useTimeout(
+    () => setResendAt(null),
+    resendAt === null ? null : Math.max(0, resendAt - Date.now()),
+    resendAt,
+  );
   const [passkeys, setPasskeys] = useState(false);
 
   useEffect(() => {
@@ -110,6 +121,8 @@ export default function SignIn() {
     // A code belongs to the server that sent it.
     setCodeSent(false);
     setCode("");
+    setVerifyAccount(false);
+    setResendAt(null);
     void passwordResetCapabilities()
       .then((capabilities) => {
         if (active) setReset(capabilities);
@@ -157,7 +170,7 @@ export default function SignIn() {
   const codeFlow = Boolean(reset?.passwordAuth && reset.emailCode && mode !== "forgot");
   // A blank password asks for an emailed code, so code-only accounts need no toggle.
   const usingCode = codeFlow && (codeSent || !password);
-  const codeStep = codeFlow && codeSent;
+  const codeStep = codeSent && (codeFlow || verifyAccount);
   const chooser = Boolean(
     reset?.passwordAuth && providers.length > 0 && !emailStep && mode !== "forgot" && !codeStep,
   );
@@ -207,7 +220,9 @@ export default function SignIn() {
       // Everything past this point saves new credentials, which deletes the unsent
       // queue a server-rejected session kept; ask first, like a sign-out does.
       if (!(await confirmUnsentSendLoss("sign-in"))) return;
-      if (usingCode) {
+      if (verifyAccount) {
+        await verifyEmailCode(email.trim(), enteredCode);
+      } else if (usingCode) {
         const trimmedEmail = email.trim();
         await signInWithCode(
           trimmedEmail,
@@ -223,7 +238,7 @@ export default function SignIn() {
           name.trim() || trimmedEmail.split("@")[0] || "User",
         );
         if (result.verificationRequired) {
-          setResetSent(true);
+          beginEmailVerification();
           return;
         }
       } else {
@@ -231,7 +246,34 @@ export default function SignIn() {
       }
       await openApp();
     } catch (err) {
+      if (err instanceof EmailVerificationRequired) {
+        beginEmailVerification();
+        return;
+      }
       setError(errorText(err, t`Could not continue`));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function beginEmailVerification() {
+    setCode("");
+    setError(null);
+    setCodeSent(true);
+    setVerifyAccount(true);
+    setResendAt(Date.now() + 60_000);
+  }
+
+  async function resendVerification() {
+    if (pending || resendAt !== null) return;
+    setPending(true);
+    setError(null);
+    try {
+      await sendEmailVerificationCode(email.trim());
+      setResendAt(Date.now() + 60_000);
+    } catch (err) {
+      setError(errorText(err, t`Could not continue`));
+      setResendAt(Date.now() + 60_000);
     } finally {
       setPending(false);
     }
@@ -461,12 +503,23 @@ export default function SignIn() {
                           onPress={() => void submit()}
                           style={{ marginTop: 16 }}
                         />
+                        {verifyAccount ? (
+                          <NativeActionButton
+                            label={t`Request a new code`}
+                            prominence="quiet"
+                            disabled={pending || resendAt !== null}
+                            onPress={() => void resendVerification()}
+                            style={{ alignSelf: "center", marginTop: 8 }}
+                          />
+                        ) : null}
                         <NativeActionButton
                           label={t`Back`}
                           prominence="quiet"
                           disabled={pending}
                           onPress={() => {
                             setCodeSent(false);
+                            setVerifyAccount(false);
+                            setResendAt(null);
                             setCode("");
                             setError(null);
                           }}

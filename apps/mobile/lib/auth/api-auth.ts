@@ -7,7 +7,7 @@ import {
   legacyAuthCapabilitiesSchema,
   SIGNUP_SURFACE_HEADER,
 } from "@rakazo/contracts";
-import { displayName, signupRequiresEmailVerification } from "@rakazo/core";
+import { displayName, errorCode, signupRequiresEmailVerification } from "@rakazo/core";
 import { Platform } from "react-native";
 import type { PendingSignOut } from "../api/api";
 import {
@@ -37,6 +37,14 @@ import {
 import { authResponseErrorText, sessionSaveErrorText } from "../api/user-error";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { resumeLiveNotifications } from "../notifications/live-notifications";
+
+/** Password sign-in refused because the address still needs the emailed code. */
+export class EmailVerificationRequired extends Error {
+  constructor() {
+    super("EMAIL_NOT_VERIFIED");
+    this.name = "EmailVerificationRequired";
+  }
+}
 
 async function postAuth(path: string, input: object, apiBase = currentApiBase()) {
   return fetchMobileJson<unknown>(
@@ -68,6 +76,7 @@ async function authenticate(
   const headers = serverHeaders(apiBase);
   const { response, body, invalidJson } = await postAuth(path, input, apiBase);
   if (!response.ok || invalidJson) {
+    if (errorCode(body) === "EMAIL_NOT_VERIFIED") throw new EmailVerificationRequired();
     throw new Error(authResponseErrorText(response.status, body, invalidJson));
   }
   const token = tokenFromAuthResponse(response, body);
@@ -122,6 +131,24 @@ export async function sendSignInCode(email: string): Promise<void> {
   });
   if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
 }
+/** Asks for another 6-digit code for an account that is not verified yet. */
+export async function sendEmailVerificationCode(email: string): Promise<void> {
+  const { response, body, invalidJson } = await postAuth("email-otp/send-verification-otp", {
+    email,
+    type: "email-verification",
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+}
+
+/** Confirms the code from the verification email and signs in. */
+export function verifyEmailCode(email: string, code: string) {
+  return authenticate(
+    "email-otp/verify-email",
+    { email, otp: code },
+    t`Sign-in did not return a session`,
+  );
+}
+
 /** Signs in with an emailed code, creating the account (with `name`) when none exists. */
 export async function signInWithCode(email: string, code: string, name?: string): Promise<void> {
   await authenticate(
