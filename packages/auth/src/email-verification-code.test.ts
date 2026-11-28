@@ -312,6 +312,32 @@ describe("email verification by code", () => {
     expect(userOf("open@example.test")!.emailVerified).toBe(true);
   });
 
+  it("resets a password with a 6-digit code and still leaves the link route in place", async () => {
+    await signUp("reset@example.test");
+    const signupCode = codeIn(await mailFor("reset@example.test", 1));
+    expect((await verify("reset@example.test", signupCode)).status).toBe(200);
+    vi.setSystemTime(new Date("2026-11-17T10:01:10Z"));
+    const sent = await sendCode("reset@example.test", "forget-password");
+    expect(sent.status, await sent.clone().text()).toBe(200);
+    const mail = await mailFor("reset@example.test", 2);
+    expect(mail!.text).toMatch(/\b\d{6}\b/);
+    expect(mail!.text).not.toMatch(/https?:\/\//);
+    const otp = codeIn(mail);
+    const next = "next-password-456";
+    const reset = await request("/email-otp/reset-password", {
+      email: "reset@example.test",
+      otp,
+      password: next,
+    });
+    expect(reset.status, await reset.clone().text()).toBe(200);
+    expect(
+      (await request("/sign-in/email", { email: "reset@example.test", password })).status,
+    ).toBe(401);
+    expect(
+      (await request("/sign-in/email", { email: "reset@example.test", password: next })).status,
+    ).toBe(200);
+  });
+
   it("keeps the verification routes closed unless codes are turned on", async () => {
     auth = makeAuth({ emailVerificationCodes: false, requireEmailVerification: false });
     expect((await sendCode("new@example.test")).status).toBe(404);

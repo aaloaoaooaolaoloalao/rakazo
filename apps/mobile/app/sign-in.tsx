@@ -40,7 +40,9 @@ import {
   EmailVerificationRequired,
   passwordResetCapabilities,
   requestPasswordReset,
+  resetPasswordWithCode,
   sendEmailVerificationCode,
+  sendPasswordResetCode,
   sendSignInCode,
   signIn,
   signInWithCode,
@@ -55,7 +57,7 @@ import { continueWithSso } from "../lib/auth/sso";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { hasIncomingShare } from "../lib/composer/incoming-share";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
-import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
+import { useMobileTokens } from "../lib/native/native";
 import { queryClient, rpcQuery } from "../lib/query/query";
 import { showSignupSurvey, sparkProductEnabled } from "../lib/spark/product";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
@@ -67,7 +69,6 @@ export default function SignIn() {
   const call = useContext(CallKeyboardContext);
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const dark = useResolvedAppearance() === "dark";
   const spark = sparkProductEnabled();
   const router = useRouter();
   const { mode: requestedMode } = useLocalSearchParams<{ mode?: string | string[] }>();
@@ -91,6 +92,9 @@ export default function SignIn() {
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
   const [verifyAccount, setVerifyAccount] = useState(false);
+  const [resetWithCode, setResetWithCode] = useState(false);
+  const [resetOtp, setResetOtp] = useState<string | null>(null);
+  const [nextPassword, setNextPassword] = useState("");
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [emailStep, setEmailStep] = useState(false);
   useTimeout(
@@ -129,6 +133,9 @@ export default function SignIn() {
     setCodeSent(false);
     setCode("");
     setVerifyAccount(false);
+    setResetWithCode(false);
+    setResetOtp(null);
+    setNextPassword("");
     setResendAt(null);
     void passwordResetCapabilities()
       .then((capabilities) => {
@@ -177,7 +184,7 @@ export default function SignIn() {
   const codeFlow = Boolean(reset?.passwordAuth && reset.emailCode && mode !== "forgot");
   // A blank password asks for an emailed code, so code-only accounts need no toggle.
   const usingCode = codeFlow && (codeSent || !password);
-  const codeStep = codeSent && (codeFlow || verifyAccount);
+  const codeStep = codeSent && (codeFlow || verifyAccount || (resetWithCode && !resetOtp));
   const chooser = Boolean(
     reset?.passwordAuth && providers.length > 0 && !emailStep && mode !== "forgot" && !codeStep,
   );
@@ -211,6 +218,20 @@ export default function SignIn() {
       if (mode === "forgot") {
         if (!reset?.passwordReset || !reset.resetUrl) {
           throw new Error(t`Password recovery is not configured for this server`);
+        }
+        if (spark) {
+          if (!resetOtp) {
+            await sendPasswordResetCode(email.trim());
+            setCode("");
+            setCodeSent(true);
+            setResetWithCode(true);
+            setResendAt(Date.now() + 60_000);
+            return;
+          }
+          if (!(await confirmUnsentSendLoss("sign-in"))) return;
+          await resetPasswordWithCode(email.trim(), resetOtp, nextPassword);
+          await openApp();
+          return;
         }
         await requestPasswordReset(email.trim(), reset.resetUrl);
         setResetSent(true);
@@ -276,7 +297,8 @@ export default function SignIn() {
     setPending(true);
     setError(null);
     try {
-      await sendEmailVerificationCode(email.trim());
+      if (resetWithCode) await sendPasswordResetCode(email.trim());
+      else await sendEmailVerificationCode(email.trim());
       setResendAt(Date.now() + 60_000);
     } catch (err) {
       setError(errorText(err, t`Could not continue`));
@@ -320,7 +342,7 @@ export default function SignIn() {
     <NativeProviderButton
       provider={SPARK_APPLE}
       disabled={pending}
-      dark={dark}
+      dark={false}
       fill
       onPress={() => void externalSignIn(signInWithApple)}
     >
@@ -445,7 +467,39 @@ export default function SignIn() {
                     {t`Persistent AI teammates that do real work`}
                   </Text>
                 ) : null}
-                {resetSent ? (
+                {resetOtp ? (
+                  <>
+                    <TextInput
+                      accessibilityLabel={t`New password`}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      passwordRules={PASSWORD_RULES}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      placeholder={t`New password`}
+                      placeholderTextColor={tokens.mutedForeground}
+                      secureTextEntry
+                      value={nextPassword}
+                      onChangeText={setNextPassword}
+                      onSubmitEditing={() => void submit()}
+                      style={{
+                        marginTop: 28,
+                        backgroundColor: fieldBackground,
+                        borderRadius: 13,
+                        padding: 16,
+                        color: tokens.foreground,
+                      }}
+                    />
+                    {error ? (
+                      <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text>
+                    ) : null}
+                    <NativeActionButton
+                      disabled={pending || nextPassword.length < 1}
+                      label={pending ? t`Working…` : t`Reset password`}
+                      onPress={() => void submit()}
+                      style={{ marginTop: 16 }}
+                    />
+                  </>
+                ) : resetSent ? (
                   <View style={{ alignItems: "center", marginTop: 28 }}>
                     <Pressable
                       accessibilityRole="button"
@@ -513,7 +567,10 @@ export default function SignIn() {
                             const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
                             setCode(digits);
                             // iOS offers the code from Mail; a complete code signs in at once.
-                            if (digits.length === CODE_LENGTH) void submit(digits);
+                            if (digits.length === CODE_LENGTH) {
+                              if (resetWithCode) setResetOtp(digits);
+                              else void submit(digits);
+                            }
                           }}
                           onSubmitEditing={() => void submit()}
                           style={{
@@ -533,7 +590,7 @@ export default function SignIn() {
                           onPress={() => void submit()}
                           style={{ marginTop: 16 }}
                         />
-                        {verifyAccount ? (
+                        {verifyAccount || resetWithCode ? (
                           <NativeActionButton
                             label={t`Request a new code`}
                             prominence="quiet"
@@ -558,7 +615,6 @@ export default function SignIn() {
                       </>
                     ) : chooser ? (
                       <>
-                        {appleButton}
                         <SocialSignInButtons
                           providers={providers}
                           disabled={pending}
@@ -585,7 +641,6 @@ export default function SignIn() {
                       </>
                     ) : reset?.passwordAuth ? (
                       <>
-                        {appleButton}
                         {mode === "up" ? (
                           <TextInput
                             autoComplete="name"
@@ -703,7 +758,9 @@ export default function SignIn() {
                                   ? t`Sign in`
                                   : mode === "up"
                                     ? t`Sign up`
-                                    : t`Send reset link`
+                                    : spark
+                                      ? t`Continue`
+                                      : t`Send reset link`
                           }
                           onPress={() => void submit()}
                           style={{ marginTop: 16 }}
@@ -771,6 +828,7 @@ export default function SignIn() {
                             </Text>
                           </Pressable>
                         </View>
+                        {appleButton ? <View style={{ marginTop: 20 }}>{appleButton}</View> : null}
                       </>
                     ) : null}
                   </>

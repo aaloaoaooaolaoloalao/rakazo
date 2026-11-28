@@ -153,6 +153,24 @@ export async function sendEmailVerificationCode(email: string): Promise<void> {
   if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
 }
 
+/** Asks for a 6-digit code that can set a new password. The website link is unchanged. */
+export async function sendPasswordResetCode(email: string): Promise<void> {
+  const { response, body, invalidJson } = await postAuth("email-otp/send-verification-otp", {
+    email,
+    type: "forget-password",
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+}
+
+/** Sets a new password from the emailed code and signs in. */
+export function resetPasswordWithCode(email: string, code: string, password: string) {
+  return authenticate(
+    "email-otp/reset-password",
+    { email, otp: code, password },
+    t`Sign-in did not return a session`,
+  );
+}
+
 /** Confirms the code from the verification email and signs in. */
 export function verifyEmailCode(email: string, code: string) {
   return authenticate(

@@ -56,7 +56,13 @@ import { breachedPasswordCheck } from "./breached-password.js";
 import { credentialEmailRateLimit } from "./credential-email-limit.js";
 import { DEACTIVATED_AT_FIELD } from "./directory.js";
 import type { EmailLocaleOf } from "./email.js";
-import { emailLocale, passwordResetEmail, signInCodeEmail, verificationEmail } from "./email.js";
+import {
+  emailLocale,
+  passwordResetCodeEmail,
+  passwordResetEmail,
+  signInCodeEmail,
+  verificationEmail,
+} from "./email.js";
 import {
   EMAIL_CODE_COOLDOWN_CODE,
   emailCodeCooldown,
@@ -87,6 +93,7 @@ export type { DirectoryAccountChange } from "./directory.js";
 export { createDirectory } from "./directory.js";
 export {
   emailLocale,
+  passwordResetCodeEmail,
   passwordResetEmail,
   signInCodeEmail,
   verificationEmail,
@@ -194,9 +201,9 @@ const CREDENTIAL_PATHS = [
 export const SIGN_IN_CODE_EXPIRES_IN_SECONDS = 10 * 60;
 
 /**
- * The email OTP plugin also exposes OTP email verification, password reset and
- * email change. Rakazo uses links for those, so only sign-in codes stay open,
- * plus email verification codes when the deployment verifies addresses by code.
+ * The email OTP plugin also exposes email change. Rakazo still uses a link for the
+ * website's password reset. A deployment that verifies by code also accepts a
+ * 6-digit reset code. Email change stays closed.
  */
 function isUnusedEmailCodePath(
   path: string,
@@ -206,9 +213,16 @@ function isUnusedEmailCodePath(
   if (path === SEND_SIGN_IN_CODE_PATH)
     return !(
       body?.type === "sign-in" ||
-      (verificationCodes && body?.type === "email-verification")
+      (verificationCodes &&
+        (body?.type === "email-verification" || body?.type === "forget-password"))
     );
-  if (verificationCodes && path === VERIFY_EMAIL_CODE_PATH) return false;
+  if (
+    verificationCodes &&
+    (path === VERIFY_EMAIL_CODE_PATH ||
+      path === "/email-otp/reset-password" ||
+      path === "/forget-password/email-otp")
+  )
+    return false;
   return path.startsWith("/email-otp/") || path === "/forget-password/email-otp";
 }
 
@@ -655,6 +669,14 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
                     if (!found || found.user.emailVerified) return;
                     await env.email?.send(verificationCodeEmail(email, otp));
                   })().catch((error) => env.onEmailError?.(error));
+                  return;
+                }
+                if (type === "forget-password") {
+                  void emailLocaleOf({ email }, ctx?.headers)
+                    .then(async (locale) =>
+                      env.email?.send(await passwordResetCodeEmail(email, otp, locale)),
+                    )
+                    .catch((error) => env.onEmailError?.(error));
                   return;
                 }
                 // Like password reset, do not wait on delivery: a refused address
