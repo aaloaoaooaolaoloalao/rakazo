@@ -14,6 +14,7 @@ import {
 import { hapticImpact } from "../../lib/native/haptics";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { SparkBotAvatar } from "./spark-bot-avatar";
+import { SparkDots, useDotClock } from "./spark-dots";
 
 /** What moved the dots, which decides how they get there. */
 type Motion = "gather" | "travel" | "gaze";
@@ -31,7 +32,8 @@ const COLOR_FADE = 350;
  * The New bot hero, as in the SwiftUI app: a fixed pool of halftone dots that travel between
  * silhouettes when another shape is picked. It opens as dots spread over the avatar that gather
  * into the bot, then looks around and blinks while the screen is open. Dots are plain views, as in
- * `SparkDotAvatar`, moved frame by frame only while a move runs.
+ * `SparkDotAvatar`, moved frame by frame only while a move runs, at 30 frames a second on a
+ * device that falls behind.
  */
 export const SparkMorphAvatar = memo(function SparkMorphAvatar({
   shape,
@@ -89,7 +91,6 @@ export const SparkMorphAvatar = memo(function SparkMorphAvatar({
   const previous = useRef({ shape, assembled });
   const shown = useRef<Frame[]>([]);
   const move = useRef<Move | null>(null);
-  const [now, setNow] = useState(0);
   if (move.current?.targets !== targets) {
     const motion: Motion =
       previous.current.assembled !== assembled
@@ -108,42 +109,24 @@ export const SparkMorphAvatar = memo(function SparkMorphAvatar({
   useEffect(() => {
     previous.current = { shape, assembled };
   });
-  useEffect(() => {
-    if (reduce) return;
-    let frame = 0;
-    const tick = () => {
-      const time = Date.now();
-      setNow(time);
-      if (time - current.started < moveLength(current)) frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [current, reduce]);
+  const now = useDotClock(
+    reduce ? null : { started: current.started, length: moveLength(current) },
+  );
 
   const frames = reduce ? targets : frameAt(current, Math.max(now, current.started));
   shown.current = frames;
   return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{ width: size, height: size, overflow: "hidden" }}
-    >
-      {frames.map((dot, index) =>
-        dot.d > 0.2 ? (
-          <View
-            key={index}
-            style={{
-              position: "absolute",
-              left: dot.x - dot.d / 2,
-              top: dot.y - dot.d / 2,
-              width: dot.d,
-              height: dot.d,
-              borderRadius: dot.d,
-              backgroundColor: `rgba(${dot.rgba[0]}, ${dot.rgba[1]}, ${dot.rgba[2]}, ${dot.rgba[3]})`,
-            }}
-          />
-        ) : null,
-      )}
+    <View style={{ width: size, height: size, overflow: "hidden" }}>
+      <SparkDots
+        size={size}
+        dots={frames.map((dot, index) => ({
+          key: String(index),
+          x: dot.x,
+          y: dot.y,
+          d: dot.d,
+          color: `rgba(${dot.rgba[0]}, ${dot.rgba[1]}, ${dot.rgba[2]}, ${dot.rgba[3]})`,
+        }))}
+      />
     </View>
   );
 });

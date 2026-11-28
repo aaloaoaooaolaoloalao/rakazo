@@ -1,12 +1,25 @@
-import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { useRef, useState } from "react";
-import { Animated, Easing, Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import appMark from "../../assets/monochrome-icon.png";
-import { hapticImpact } from "../../lib/native/haptics";
-import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
+import { layoutSparkDots, poseAt } from "../../lib/bots/spark-dot-geometry";
+import type { SparkTrick } from "../../lib/bots/spark-tricks";
+import {
+  SPARK_FRENZY,
+  SPARK_TRICK_MS,
+  SPARK_TRICKS,
+  trickBlinks,
+  trickDots,
+} from "../../lib/bots/spark-tricks";
+import { hapticImpact, hapticSelection, hapticSuccess } from "../../lib/native/haptics";
+import {
+  native,
+  useMobileTokens,
+  useResolvedAppearance,
+  useThemedStyles,
+} from "../../lib/native/native";
 import { sparkProductEnabled } from "../../lib/spark/product";
-import { SparkDotAvatar } from "../bots/spark-dot-avatar";
+import { SparkDots, useDotClock } from "../bots/spark-dots";
 
 const MARK = 56;
 // The face of the 1024 px monochrome icon: a 480 px circle inside the silhouette, eyes included.
@@ -31,100 +44,82 @@ function IconMark() {
   );
 }
 
-type Trick = "jump" | "spin" | "wiggle";
-const TRICKS: readonly Trick[] = ["jump", "spin", "wiggle"];
-/** How long the character stays lively after a tap, in ms. */
-const LIVELY = 1400;
+/** The mark's size: the app icon's character, a little larger than the old round face. */
+const SIZE = MARK + 8;
+/** Taps closer together than this count as one quick run. */
+const QUICK_TAP_MS = 450;
+/** This many quick taps in a row set off the frenzy. */
+const FRENZY_TAPS = 3;
 
 /**
- * SparkAI's mark: the app icon's halftone character in ink. A tap plays one of its tricks in
- * turn (a jump, a spin, a squash and wiggle) while it blinks and its light sweeps round.
+ * SparkAI's mark: the app icon's halftone character in ink. Each tap plays its next trick
+ * (a jelly jump, a swirl, a burst, a ripple) dot by dot, while it blinks, glances and its light
+ * sweeps round. Quick taps don't swap the move: three in a row set off the frenzy. It rests
+ * between taps, and Reduce Motion keeps it to a blink.
  */
 function SparkAppMark() {
   const tokens = useMobileTokens();
+  const ink = useResolvedAppearance();
   const reduce = useReducedMotion() === true;
-  const motion = useRef(new Animated.Value(0)).current;
-  const [trick, setTrick] = useState<Trick>("jump");
-  const [plays, setPlays] = useState(0);
-  const [lively, setLively] = useState(false);
-  const [blink, setBlink] = useState(false);
-  useTimeout(() => setLively(false), lively ? LIVELY : null, plays);
-  useTimeout(() => setBlink(false), blink ? 160 : null, plays);
+  const plays = useRef(0);
+  const [play, setPlay] = useState<{ trick: SparkTrick; started: number } | null>(null);
+  const now = useDotClock(
+    play ? { started: play.started, length: SPARK_TRICK_MS[play.trick] } : null,
+    () => setPlay(null),
+  );
 
-  function play() {
-    hapticImpact();
-    const next = TRICKS[plays % TRICKS.length]!;
-    setTrick(next);
-    setPlays((count) => count + 1);
-    setLively(true);
-    setBlink(true);
-    if (reduce) return;
-    motion.stopAnimation();
-    motion.setValue(0);
-    Animated.timing(motion, {
-      toValue: 1,
-      duration: next === "spin" ? 900 : 700,
-      easing: next === "spin" ? Easing.inOut(Easing.cubic) : Easing.linear,
-      useNativeDriver: true,
-    }).start();
+  const lastTap = useRef(0);
+  const streak = useRef(0);
+
+  function begin(trick: SparkTrick) {
+    setPlay({ trick, started: Date.now() });
   }
 
-  const transform =
-    trick === "jump"
-      ? [
-          {
-            translateY: motion.interpolate({
-              inputRange: [0, 0.12, 0.45, 0.75, 0.88, 1],
-              outputRange: [0, 4, -22, 0, -4, 0],
-            }),
-          },
-          {
-            scaleY: motion.interpolate({
-              inputRange: [0, 0.12, 0.3, 0.75, 0.82, 1],
-              outputRange: [1, 0.86, 1.08, 1, 0.92, 1],
-            }),
-          },
-        ]
-      : trick === "spin"
-        ? [
-            {
-              rotate: motion.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }),
-            },
-          ]
-        : [
-            {
-              rotate: motion.interpolate({
-                inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1],
-                outputRange: ["0deg", "-14deg", "12deg", "-8deg", "4deg", "0deg"],
-              }),
-            },
-            {
-              scaleX: motion.interpolate({
-                inputRange: [0, 0.15, 0.35, 1],
-                outputRange: [1, 1.12, 0.96, 1],
-              }),
-            },
-          ];
+  function start() {
+    const time = Date.now();
+    streak.current = time - lastTap.current < QUICK_TAP_MS ? streak.current + 1 : 1;
+    lastTap.current = time;
+    // The frenzy plays out in full; taps during it change nothing.
+    if (play?.trick === SPARK_FRENZY) return;
+    if (streak.current >= FRENZY_TAPS) {
+      streak.current = 0;
+      hapticSuccess();
+      begin(SPARK_FRENZY);
+      return;
+    }
+    // A quick tap mid-trick builds toward the frenzy instead of swapping the move.
+    if (play) {
+      hapticSelection();
+      return;
+    }
+    hapticImpact();
+    const trick = SPARK_TRICKS[plays.current % SPARK_TRICKS.length]!;
+    plays.current += 1;
+    begin(trick);
+  }
+
+  const elapsed = play ? Math.max(0, now - play.started) : 0;
+  const p = play ? Math.min(1, elapsed / SPARK_TRICK_MS[play.trick]) : 0;
+  const rest = poseAt("idle", 0, true);
+  const pose = play
+    ? {
+        ...(reduce ? rest : poseAt("working", elapsed / 1000, false)),
+        blinking: trickBlinks(p, play.trick),
+      }
+    : rest;
+  const body = layoutSparkDots("blob", SIZE, tokens.foreground, pose, ink);
+  const dots = play && !reduce ? trickDots(body, SIZE, play.trick, p) : body;
 
   return (
     <Pressable
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      onPress={play}
+      onPress={start}
       hitSlop={12}
-      style={{ alignSelf: "center" }}
+      style={{ alignSelf: "center", width: SIZE, height: SIZE }}
     >
-      <Animated.View style={{ transform }}>
-        <SparkDotAvatar
-          shape="blob"
-          color={tokens.foreground}
-          size={MARK + 8}
-          mood={lively ? "working" : "idle"}
-          seed="spark-app-mark"
-          blink={blink}
-        />
-      </Animated.View>
+      <SparkDots dots={dots} size={SIZE} />
     </Pressable>
   );
 }
