@@ -17,6 +17,7 @@ import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { SheetCloseButton } from "../components/native/sheet-close-button";
 import { SettingsGroup, SettingsInputRow } from "../components/settings/settings-group";
+import { readingChevron } from "../components/ui/row-accessories";
 import type { MobileBot } from "../lib/api/mobile-types";
 import { errorText } from "../lib/api/user-error";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
@@ -113,8 +114,7 @@ export default function NewGroup() {
             ) : (
               <GlassIconButton
                 accessibilityLabel={t`Back`}
-                ios="chevron.left"
-                android="chevron-back"
+                {...readingChevron("back")}
                 onPress={goBack}
               />
             ),
@@ -136,7 +136,7 @@ export default function NewGroup() {
                     label: step === "bots" ? t`Close` : t`Back`,
                     icon: {
                       type: "sfSymbol" as const,
-                      name: step === "bots" ? "xmark" : "chevron.left",
+                      name: step === "bots" ? "xmark" : readingChevron("back").ios,
                     },
                     onPress: step === "bots" ? close : goBack,
                     disabled: pending,
@@ -148,7 +148,7 @@ export default function NewGroup() {
                         {
                           type: "button" as const,
                           label: t`Next`,
-                          icon: { type: "sfSymbol" as const, name: "chevron.right" },
+                          icon: { type: "sfSymbol" as const, name: readingChevron("forward").ios },
                           variant: "prominent" as const,
                           tintColor: tokens.primary,
                           disabled: !valid,

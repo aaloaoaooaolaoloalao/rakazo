@@ -18,8 +18,9 @@ export function messageRowLayout(
   },
 ) {
   const wideAsk = blocks.some(isSecretAskBlock);
+  const outgoingDraft = blocks.some((block) => block.kind === "ask" && block.outgoingDraft);
   const full = wideAsk || isCenteredAgentEvent(blocks);
-  const fillsBubble = blocks.some(
+  const fillsBubble = !outgoingDraft && blocks.some(
     (block) =>
       block.kind === "app_connect" ||
       block.kind === "mcp_approval" ||
@@ -37,15 +38,18 @@ export function messageRowLayout(
   const routineRow = blocks.some((block) => block.kind === "routine_event");
   const gutter = activityBotId ? (inGroup ? 28 : 36) : 0;
   return {
-    width: full ? "100%" : fillsBubble && !activityBotId ? "90%" : undefined,
-    maxWidth: full ? "100%" : activityBotId ? undefined : "90%",
-    menuFullWidth: wideAsk || fillsBubble || routineRow,
-    menuMaxWidth: wideAsk
-      ? columnWidth - COLUMN_PADDING - gutter
-      : isCenteredAgentEvent(blocks)
-        ? columnWidth - COLUMN_PADDING
-        : activityBotId
-          ? columnWidth - COLUMN_PADDING - gutter
-          : (columnWidth - COLUMN_PADDING) * 0.9,
+    width: full ? "100%" : outgoingDraft ? "86%" : fillsBubble && !activityBotId ? "90%" : undefined,
+    maxWidth: full ? "100%" : outgoingDraft ? "86%" : activityBotId ? undefined : "90%",
+    menuFullWidth: wideAsk || outgoingDraft || fillsBubble || routineRow,
+    menuMaxWidth: outgoingDraft
+      ? // Wide, but it stays on the agent's side and stops short of the user's bubbles.
+        Math.round((columnWidth - COLUMN_PADDING - gutter) * 0.86)
+      : wideAsk
+        ? columnWidth - COLUMN_PADDING - gutter
+        : isCenteredAgentEvent(blocks)
+          ? columnWidth - COLUMN_PADDING
+          : activityBotId
+            ? columnWidth - COLUMN_PADDING - gutter
+            : (columnWidth - COLUMN_PADDING) * 0.9,
   } as const;
 }

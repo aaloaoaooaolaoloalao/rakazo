@@ -1,5 +1,6 @@
 import { useWindowDimensions } from "react-native";
 import { NativeActionButton } from "../native/native-action-button";
+import { readingChevron } from "../ui/row-accessories";
 
 /** The one action that fixes a failed run; it fills its row once large text would crowd it. */
 export function RunErrorAction({
@@ -42,8 +43,8 @@ export function RunErrorTextAction({
         expanded === undefined
           ? undefined
           : {
-              ios: expanded ? "chevron.down" : "chevron.right",
-              android: expanded ? "chevron-down" : "chevron-forward",
+              ios: expanded ? "chevron.down" : readingChevron("forward").ios,
+              android: expanded ? "chevron-down" : readingChevron("forward").android,
             }
       }
     />

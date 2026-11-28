@@ -646,6 +646,25 @@ it("uses the full column for wide asks and reserves only the visible avatar gutt
     expect(layout.menuFullWidth).toBe(false);
     expect(layout.width).toBeUndefined();
   }
+  const draft = messageRowLayout(
+    [
+      {
+        kind: "ask",
+        text: "Send?",
+        status: "pending",
+        actions: allow,
+        outgoingDraft: {
+          source: "Gmail",
+          values: { kind: "email", to: "a@example.com", subject: "Hi", body: "Hello" },
+          keys: { to: "to", body: "body", subject: "subject" },
+        },
+      },
+    ],
+    { inGroup: false, columnWidth: 400 },
+  );
+  expect(draft.width).toBe("86%");
+  expect(draft.menuFullWidth).toBe(true);
+  expect(draft.menuMaxWidth).toBe(Math.round((400 - 40) * 0.86));
 });
 
 it.each([

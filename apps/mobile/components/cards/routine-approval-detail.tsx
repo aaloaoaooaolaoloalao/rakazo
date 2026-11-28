@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
+import { readingChevron } from "../ui/row-accessories";
 
 export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApproval }) {
   const { t } = useLingui();
@@ -46,8 +47,8 @@ export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApprova
                 style={styles.disclosure}
               >
                 <NativeSymbol
-                  ios={showPrevious ? "chevron.down" : "chevron.forward"}
-                  android={showPrevious ? "chevron-down" : "chevron-forward"}
+                  ios={showPrevious ? "chevron.down" : readingChevron("forward").ios}
+                  android={showPrevious ? "chevron-down" : readingChevron("forward").android}
                   size={13}
                   color={tokens.foreground}
                 />

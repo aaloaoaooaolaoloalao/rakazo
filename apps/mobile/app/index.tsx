@@ -45,7 +45,7 @@ import { NativeInboxList } from "../components/inbox/native-inbox-list";
 import { OrganizationTitleMenu } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
-import { currentApiBase } from "../lib/api/api";
+import { currentApiBase, selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
 import { useRosterSignals } from "../lib/api/roster-signals";
@@ -688,6 +688,13 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   const openBot = useCallback(
     (bot: MobileBot | SpaceBot) => {
       if (spaceActionRef.current.busy || spaceActionRef.current.recoveryId) return;
+      if (onShareSelect) {
+        // A failed space switch must not swallow the share. Same-space bots open immediately.
+        if (!bot.spaceId || bot.spaceId === selectedSpaceId()) {
+          onShareSelect(bot);
+          return;
+        }
+      }
       void openMobileSpace(bot.spaceId, () => {
         if (onShareSelect) onShareSelect(bot);
         else openChat({ pathname: "/thread", params: { botId: bot.id, name: bot.name } });

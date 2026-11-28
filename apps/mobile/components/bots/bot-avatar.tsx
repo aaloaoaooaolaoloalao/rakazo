@@ -130,6 +130,8 @@ export interface BotAvatarProps {
   motion?: AvatarMotionMode;
   composing?: boolean;
   pokeable?: boolean;
+  /** Home only. The working disc stays off chat and the agent screen. */
+  activityDot?: boolean;
 }
 
 /** Missing set metadata deliberately preserves every existing avatar. */

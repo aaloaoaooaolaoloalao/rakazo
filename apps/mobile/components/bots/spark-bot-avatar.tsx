@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import type { LogoAvatarActivity } from "@rakazo/core";
-import { isRunWorking } from "@rakazo/core";
+import { avatarWorkingDot, isRunWorking } from "@rakazo/core";
 import { memo, useSyncExternalStore } from "react";
 import { Image, View } from "react-native";
 import { mobileBotAvatarPresentation } from "../../lib/bots/bot-avatar";
@@ -20,6 +20,7 @@ export const SparkBotAvatar = memo(function SparkBotAvatar({
   activity,
   composing = false,
   muted = false,
+  activityDot = false,
 }: {
   color: string;
   size?: number;
@@ -29,6 +30,7 @@ export const SparkBotAvatar = memo(function SparkBotAvatar({
   activity?: LogoAvatarActivity;
   muted?: boolean;
   composing?: boolean;
+  activityDot?: boolean;
 }) {
   const tokens = useMobileTokens();
   const parsed = mobileBotAvatarPresentation(color);
@@ -71,10 +73,37 @@ export const SparkBotAvatar = memo(function SparkBotAvatar({
           seed={identity || fill}
         />
       )}
+      {activityDot && mood === "working" ? (
+        <ActiveDot size={size} color={fill} muted={muted} />
+      ) : null}
       {muted ? <MutedBadge size={size} /> : null}
     </View>
   );
 });
+
+/** A disc in the agent's own colour while it is working or active. The face keeps moving underneath. */
+function ActiveDot({ size, color, muted }: { size: number; color: string; muted: boolean }) {
+  const tokens = useMobileTokens();
+  const { t } = useLingui();
+  const dot = avatarWorkingDot(size);
+  return (
+    <View
+      accessibilityLabel={t`Working`}
+      style={{
+        position: "absolute",
+        right: muted ? undefined : dot.inset - dot.ring,
+        left: muted ? dot.inset - dot.ring : undefined,
+        bottom: dot.inset - dot.ring,
+        width: dot.diameter + dot.ring * 2,
+        height: dot.diameter + dot.ring * 2,
+        borderRadius: size,
+        borderWidth: dot.ring,
+        borderColor: tokens.background,
+        backgroundColor: color,
+      }}
+    />
+  );
+}
 
 function MutedBadge({ size }: { size: number }) {
   const tokens = useMobileTokens();

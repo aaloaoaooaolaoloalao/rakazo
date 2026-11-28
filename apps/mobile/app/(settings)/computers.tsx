@@ -19,6 +19,7 @@ import {
   Text,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AgentComputers } from "../../components/computers/agent-computers";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { listUserDevices, removeUserDevice } from "../../lib/account/user-devices";
@@ -165,6 +166,7 @@ export default function ComputersSettings() {
         {!devices && !error ? (
           <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
         ) : null}
+        <AgentComputers />
         {cloudComputers.length ? (
           <SettingsGroup label={t`Cloud computers`}>{cloudComputers.map(cloudRow)}</SettingsGroup>
         ) : null}

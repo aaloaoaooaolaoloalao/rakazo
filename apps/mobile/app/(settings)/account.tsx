@@ -173,6 +173,9 @@ export default function Account() {
     <SettingsRow
       key="usage"
       accessible
+      accessibilityRole="button"
+      chevron="right"
+      onPress={() => router.push("/usage")}
       title={t`Usage`}
       detail={
         usage

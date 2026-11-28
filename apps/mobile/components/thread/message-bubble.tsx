@@ -355,6 +355,8 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     return (
       <AgentEventLabel
         actionProps={actionProps}
+        from={from}
+        to={to}
         label={t`${from} messaged ${to}`}
         detail={handoff.text}
         expanded={peerExpanded}
@@ -462,6 +464,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         <View
           style={{
             // No percentage width: the iOS menu host has no definite width to resolve it against.
+            // A send draft fills its host, which is already kept on the agent's side.
+            width: askBlock.outgoingDraft ? "100%" : undefined,
+            alignSelf: askBlock.outgoingDraft ? "flex-start" : undefined,
             maxWidth: 576,
             borderRadius: 18,
             backgroundColor: askBlock.outgoingDraft ? undefined : tokens.card,
@@ -925,12 +930,16 @@ function MessageTextCard({
 }
 
 function AgentEventLabel({
+  from,
+  to,
   label,
   detail,
   expanded,
   onToggle,
   actionProps,
 }: {
+  from?: string;
+  to?: string;
   label: string;
   detail?: string;
   expanded: boolean;
@@ -948,7 +957,10 @@ function AgentEventLabel({
       accessibilityLabel={expanded ? t`Hide ${label}` : t`Show ${label}`}
       style={{ width: "100%", paddingVertical: 4, alignItems: "center" }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+        {from && to ? (
+          <Text style={{ color: tokens.mutedForeground, fontSize: 13.5 }}>{from}</Text>
+        ) : null}
         <NativeSymbol
           ios="arrow.left.arrow.right"
           android="swap-horizontal"
@@ -956,7 +968,7 @@ function AgentEventLabel({
           color={tokens.mutedForeground}
         />
         <Text style={{ color: tokens.mutedForeground, fontSize: 13.5, textAlign: "center" }}>
-          {label}
+          {from && to ? to : label}
         </Text>
       </View>
       {expanded && detail ? (

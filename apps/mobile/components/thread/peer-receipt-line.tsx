@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import { splitPeerLabel } from "@rakazo/core";
 import type { PressableProps } from "react-native";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useThemedStyles } from "../../lib/native/native";
 import { BotAvatar } from "../bots/bot-avatar";
@@ -52,14 +52,16 @@ export function PeerReceiptLine({
       hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => [styles.line, { opacity: pressed ? 0.6 : 1 }]}
     >
-      {parts.before ? <Text style={styles.label}>{parts.before}</Text> : null}
-      <BotAvatar avatarSet={avatarSet} color={color} identity={peerBotId} size={16} />
-      {parts.name ? (
-        <Text numberOfLines={1} style={[styles.label, styles.name]}>
-          {parts.name}
-        </Text>
-      ) : null}
-      {parts.after ? <Text style={styles.label}>{parts.after}</Text> : null}
+      <View style={styles.cluster}>
+        {parts.before ? <Text style={styles.label}>{parts.before}</Text> : null}
+        <BotAvatar avatarSet={avatarSet} color={color} identity={peerBotId} size={16} />
+        {parts.name ? (
+          <Text numberOfLines={1} style={[styles.label, styles.name]}>
+            {parts.name}
+          </Text>
+        ) : null}
+        {parts.after ? <Text style={styles.label}>{parts.after}</Text> : null}
+      </View>
     </Pressable>
   );
 }
@@ -70,9 +72,11 @@ function createStyles() {
     line: {
       width: "100%",
       paddingVertical: 4,
+      alignItems: "center",
+    },
+    cluster: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
       gap: 4,
     },
     label: { color: tokens.mutedForeground, fontSize: 13 },

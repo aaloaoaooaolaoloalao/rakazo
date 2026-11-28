@@ -100,6 +100,13 @@ export default function SettingsLayout() {
       <Stack.Screen name="wallet" options={glassHeaderOptions(t`Wallet`)} />
       <Stack.Screen name="spending-limit" options={glassHeaderOptions(t`Spending limit`)} />
       <Stack.Screen
+        name="usage"
+        options={{
+          ...glassHeaderOptions(t`Usage`),
+          contentStyle: { backgroundColor: native.groupedPage },
+        }}
+      />
+      <Stack.Screen
         name="approvals"
         options={{
           ...glassHeaderOptions(t`Rules`),

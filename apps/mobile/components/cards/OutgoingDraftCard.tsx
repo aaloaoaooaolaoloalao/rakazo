@@ -7,7 +7,7 @@ import {
 } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { native, useMobileTokens } from "../../lib/native/native";
@@ -34,6 +34,7 @@ export function OutgoingDraftCard({
   const tokens = useMobileTokens();
   const readOnly = useThreadReadOnly();
   const [values, setValues] = useState(draft.values);
+  const [sheet, setSheet] = useState(false);
   const answer = useSave({
     save: (input: { runId: string; answer: string }, send) =>
       send("threads/answer", { ...target, messageId, ...input }),
@@ -51,6 +52,64 @@ export function OutgoingDraftCard({
   const body = [typeScale.body, { color: tokens.foreground }];
   const subjectStyle = [typeScale.headline, { color: tokens.foreground }];
   const editable = Boolean(open && !answer.pending);
+  const statusLabel =
+    status === "expired"
+      ? t`Expired`
+      : status === "discarded"
+        ? t`Discarded`
+        : status === "approved"
+          ? t`Approved`
+          : t`No longer active`;
+  const summary =
+    shown.kind === "email" && shown.subject.trim() ? shown.subject : shown.body.trim();
+
+  if (!open) {
+    return (
+      <>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${t`${draft.source} draft`}, ${statusLabel}`}
+          onPress={() => setSheet(true)}
+          style={[styles.compact, { backgroundColor: tokens.card, borderColor: tokens.border }]}
+        >
+          <NativeSymbol
+            ios={isEmail ? "envelope" : "bubble.left"}
+            android={isEmail ? "mail-outline" : "chatbubble-outline"}
+            size={16}
+            color={tokens.mutedForeground}
+          />
+          <View style={styles.compactText}>
+            <Text numberOfLines={1} style={body}>
+              {summary}
+            </Text>
+            <Text numberOfLines={1} style={caption}>
+              {statusLabel}
+            </Text>
+          </View>
+        </Pressable>
+        <Modal
+          visible={sheet}
+          animationType="slide"
+          presentationStyle="formSheet"
+          allowSwipeDismissal
+          onRequestClose={() => setSheet(false)}
+        >
+          <ScrollView
+            style={{ backgroundColor: tokens.background }}
+            contentContainerStyle={styles.sheet}
+          >
+            <Text style={caption}>{t`${draft.source} draft`}</Text>
+            {shown.kind === "email" && shown.subject ? (
+              <Text style={subjectStyle}>{shown.subject}</Text>
+            ) : null}
+            <Text style={body}>{`${toLabel} ${shown.to}`}</Text>
+            <Text style={body}>{shown.body}</Text>
+            <Text style={caption}>{statusLabel}</Text>
+          </ScrollView>
+        </Modal>
+      </>
+    );
+  }
 
   return (
     <View style={[styles.card, { backgroundColor: tokens.card, borderColor: tokens.border }]}>
@@ -79,7 +138,7 @@ export function OutgoingDraftCard({
               placeholderTextColor={tokens.mutedForeground}
               value={values.subject}
               onChangeText={(subject) => setValues({ ...values, subject })}
-              style={[styles.input, ...subjectStyle]}
+              style={[styles.input, styles.field, ...subjectStyle]}
               editable={editable}
             />
           ) : shown.subject ? (
@@ -87,7 +146,7 @@ export function OutgoingDraftCard({
           ) : null
         ) : null}
         <View style={[styles.recipient, { borderBottomColor: tokens.border }]}>
-          <Text style={caption}>{toLabel}</Text>
+          <Text style={[caption, styles.toLabel]}>{toLabel}</Text>
           {open ? (
             <TextInput
               accessibilityLabel={toLabel}
@@ -111,7 +170,7 @@ export function OutgoingDraftCard({
             placeholderTextColor={tokens.mutedForeground}
             value={values.body}
             onChangeText={(body) => setValues({ ...values, body })}
-            style={[styles.input, styles.message, ...body]}
+            style={[styles.input, styles.field, styles.message, ...body]}
             editable={editable}
             multiline
           />
@@ -126,28 +185,22 @@ export function OutgoingDraftCard({
           <>
             <NativeActionButton
               label={t`Discard`}
-              prominence="quiet"
+              prominence="secondary"
+              fill
+              style={styles.action}
               disabled={answer.pending}
               onPress={() => answer.run({ runId, answer: "deny" })}
             />
             <NativeActionButton
               label={t`Send`}
+              fill
+              style={styles.action}
               busy={answer.pending && answer.input?.answer !== "deny"}
               disabled={answer.pending || !OutgoingDraftValues.safeParse(values).success}
               onPress={() => answer.run({ runId, answer: outgoingDraftAnswer(values) })}
             />
           </>
-        ) : (
-          <Text style={caption}>
-            {status === "expired"
-              ? t`Expired`
-              : status === "discarded"
-                ? t`Discarded`
-                : status === "approved"
-                  ? t`Approved`
-                  : t`No longer active`}
-          </Text>
-        )}
+        ) : null}
       </View>
       {answer.error ? (
         <Text accessibilityRole="alert" style={[styles.error, { color: tokens.destructive }]}>
@@ -160,6 +213,7 @@ export function OutgoingDraftCard({
 
 const styles = StyleSheet.create({
   card: {
+    width: "100%",
     maxWidth: 576,
     borderRadius: 18,
     borderWidth: StyleSheet.hairlineWidth,
@@ -169,24 +223,38 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   warning: { ...typeScale.secondary, borderStartWidth: 2, paddingStart: 10 },
   input: { padding: 0 },
+  field: { width: "100%" },
   recipient: {
     flexDirection: "row",
-    alignItems: "baseline",
+    alignItems: "center",
     gap: 10,
     paddingBottom: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  recipientValue: { flex: 1 },
+  toLabel: { flexShrink: 0 },
+  recipientValue: { flex: 1, minWidth: 0 },
   message: { minHeight: 72, textAlignVertical: "top" },
   footer: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    gap: 14,
+    alignItems: "stretch",
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
+  action: { flex: 1 },
+  compact: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    width: "100%",
+    maxWidth: 576,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  compactText: { flex: 1, minWidth: 0, gap: 2 },
+  sheet: { padding: 20, gap: 12 },
   error: { paddingHorizontal: 16, paddingBottom: 12 },
 });

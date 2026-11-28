@@ -20,7 +20,7 @@ import {
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useLingui } from "@lingui/react/macro";
-import { PlatformColor } from "react-native";
+import { I18nManager, PlatformColor } from "react-native";
 import type { MobileBot, MobileGroup } from "../../lib/api/mobile-types";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeInsetList, useInsetListEdges } from "../native/native-inset-list";
@@ -87,7 +87,7 @@ export function ArchivedBotList({
                       <Text modifiers={[foregroundStyle(tokens.foreground)]}>{bot.name}</Text>
                       <Spacer />
                       <Image
-                        systemName="chevron.right"
+                        systemName={I18nManager.isRTL ? "chevron.left" : "chevron.right"}
                         modifiers={[foregroundStyle({ type: "hierarchical", style: "tertiary" })]}
                       />
                     </HStack>

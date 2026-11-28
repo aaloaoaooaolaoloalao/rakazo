@@ -38,7 +38,7 @@ describe("row disclosure chevron", () => {
     ["android", false, true, "chevron-down"],
     ["android", true, true, "chevron-down"],
     ["ios", false, false, "chevron.right"],
-    ["ios", true, false, "chevron.right"],
+    ["ios", true, false, "chevron.left"],
     ["ios", true, true, "chevron.down"],
   ] as const)(
     "uses the expected icon on %s (RTL: %s, expanded: %s)",

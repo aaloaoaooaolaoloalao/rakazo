@@ -6,7 +6,7 @@ import { botColors } from "@rakazo/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
 import { createContext, memo, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import type { PressableProps } from "react-native";
-import { Platform, Pressable, Text, View } from "react-native";
+import { I18nManager, Platform, Pressable, Text, View } from "react-native";
 import Animated, {
   Easing,
   ReduceMotion,
@@ -32,6 +32,7 @@ import { GroupAvatar } from "../bots/group-avatar";
 import { NativeListRowContext } from "../native/native-list-row";
 import { NativeSymbol } from "../native/native-symbol";
 import { DragSafePressable } from "../ui/drag-safe-pressable";
+import { readingChevron } from "../ui/row-accessories";
 import type { BotOrganizationUpdate } from "./bot-organize-modal";
 import { ChatTileMenu } from "./chat-tile-menu";
 import { COMPACT_INBOX_ROW, createInboxStyles, INBOX_ROW, PINNED_TILE_GAP } from "./inbox-styles";
@@ -160,12 +161,7 @@ export function ArchivedChatsRow({ count, onPress }: { count: number; onPress: (
     >
       <Text style={styles.sectionTitle}>{t`Archived`}</Text>
       <Text style={styles.sectionCount}>{count}</Text>
-      <NativeSymbol
-        ios="chevron.right"
-        android="chevron-forward"
-        size={12}
-        color={native.tertiaryLabel}
-      />
+      <NativeSymbol {...readingChevron("forward")} size={12} color={native.tertiaryLabel} />
     </DragSafePressable>
   );
 }
@@ -210,14 +206,15 @@ export function SectionToggle({
 }
 
 export function SectionChevron({ collapsed }: { collapsed: boolean }) {
-  const rotation = useSharedValue(collapsed ? 0 : 90);
+  const collapsedAngle = I18nManager.isRTL ? 180 : 0;
+  const rotation = useSharedValue(collapsed ? collapsedAngle : 90);
   useEffect(() => {
-    rotation.value = withTiming(collapsed ? 0 : 90, {
+    rotation.value = withTiming(collapsed ? collapsedAngle : 90, {
       duration: 220,
       easing: Easing.out(Easing.cubic),
       reduceMotion: ReduceMotion.System,
     });
-  }, [collapsed, rotation]);
+  }, [collapsed, collapsedAngle, rotation]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }] }));
   return (
     <Animated.View style={style}>
@@ -359,6 +356,7 @@ export const PinnedTiles = memo(function PinnedTiles({
                   status={chat.bot.status}
                   muted={chat.bot.notifyOnFinish === false}
                   motion="lazy"
+                  activityDot
                 />
               ) : (
                 <GroupAvatar members={chat.group.members} size={avatarSize} />
@@ -544,6 +542,7 @@ export const BotRow = memo(function BotRow({
             status={bot.status}
             muted={bot.notifyOnFinish === false}
             motion="lazy"
+            activityDot
           />
         </AvatarRow>
       }

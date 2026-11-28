@@ -2,6 +2,7 @@ import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { readingChevron } from "../ui/row-accessories";
 import { GlassIconButton } from "./glass-icon-button";
 import { GlassSurface } from "./glass-surface";
 
@@ -48,8 +49,7 @@ export function SheetBarBack({ label, onPress }: { label: string; onPress: () =>
   return (
     <GlassIconButton
       accessibilityLabel={label}
-      ios="chevron.left"
-      android="chevron-back"
+      {...readingChevron("back")}
       size={44}
       fallbackStyle={{ backgroundColor: mobileTokens().muted }}
       onPress={onPress}

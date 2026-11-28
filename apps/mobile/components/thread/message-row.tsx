@@ -31,7 +31,11 @@ import {
   buildMessageContextMenu,
   messageMenuReaction,
 } from "../../lib/messages/message-context-menu";
-import { hasQuotableText, messageHasInlineControls } from "../../lib/messages/message-presentation";
+import {
+  hasQuotableText,
+  isCenteredAgentEvent,
+  messageHasInlineControls,
+} from "../../lib/messages/message-presentation";
 import { messageRowLayout } from "../../lib/messages/message-row-layout";
 import { canSelectMessage } from "../../lib/messages/message-selection";
 import { selectableTextFromMarkdown } from "../../lib/messages/selectable-text";
@@ -440,7 +444,10 @@ export const MessageRow = memo(function MessageRow({
           flexDirection: "row",
           alignItems: "flex-start",
           gap: 8,
-          justifyContent: message.role === "user" ? "flex-end" : "flex-start",
+          justifyContent:
+            message.role === "user" && !blocksOnAgentSide(message.blocks)
+              ? "flex-end"
+              : "flex-start",
         }}
       >
         {activityBotId ? (
@@ -465,7 +472,8 @@ export const MessageRow = memo(function MessageRow({
           style={{
             width: layout.width,
             maxWidth: layout.maxWidth,
-            flex: activityBotId ? 1 : undefined,
+            alignItems: isCenteredAgentEvent(message.blocks) ? "center" : undefined,
+            flex: activityBotId && !blocksOnAgentSide(message.blocks) ? 1 : undefined,
             flexShrink: 1,
           }}
         >
@@ -576,3 +584,8 @@ export const MessageRow = memo(function MessageRow({
     </View>
   );
 });
+
+/** A send draft belongs beside the agent, even when the ask is stored on a user turn. */
+function blocksOnAgentSide(blocks: MobileMessage["blocks"]): boolean {
+  return blocks.some((block) => block.kind === "ask" && block.outgoingDraft);
+}

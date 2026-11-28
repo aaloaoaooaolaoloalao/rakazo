@@ -36,7 +36,14 @@ function iosShareAppGroup(): string {
 function iosShareContainer(): Directory | null {
   if (Platform.OS !== "ios") return null;
   try {
-    return Paths.appleSharedContainers[iosShareAppGroup()] ?? null;
+    const containers = Paths.appleSharedContainers;
+    const preferred = containers[iosShareAppGroup()];
+    if (preferred) return preferred;
+    // SparkAI's group is not Rakazo's. A build can entitle one and leave the other name in config.
+    const fallback = Object.entries(containers).find(([group]) =>
+      /sparkai|rakazo\.app$/.test(group),
+    );
+    return fallback?.[1] ?? null;
   } catch {
     return null;
   }
