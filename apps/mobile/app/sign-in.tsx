@@ -37,6 +37,7 @@ import { loadSessionToken } from "../lib/api/session";
 import { credentialIssueText, errorText } from "../lib/api/user-error";
 import type { PasswordResetCapabilities } from "../lib/auth/api-auth";
 import {
+  checkPasswordResetCode,
   EmailVerificationRequired,
   passwordResetCapabilities,
   requestPasswordReset,
@@ -284,6 +285,21 @@ export default function SignIn() {
     }
   }
 
+  async function confirmResetCode(digits: string) {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      await checkPasswordResetCode(email.trim(), digits);
+      setResetOtp(digits);
+    } catch (err) {
+      setCode("");
+      setError(errorText(err, t`Could not continue`));
+    } finally {
+      setPending(false);
+    }
+  }
+
   function beginEmailVerification() {
     setCode("");
     setError(null);
@@ -297,8 +313,13 @@ export default function SignIn() {
     setPending(true);
     setError(null);
     try {
-      if (resetWithCode) await sendPasswordResetCode(email.trim());
-      else await sendEmailVerificationCode(email.trim());
+      if (resetWithCode) {
+        await sendPasswordResetCode(email.trim());
+        setResetOtp(null);
+        setCode("");
+        setNextPassword("");
+        setCodeSent(true);
+      } else await sendEmailVerificationCode(email.trim());
       setResendAt(Date.now() + 60_000);
     } catch (err) {
       setError(errorText(err, t`Could not continue`));
@@ -498,6 +519,25 @@ export default function SignIn() {
                       onPress={() => void submit()}
                       style={{ marginTop: 16 }}
                     />
+                    <NativeActionButton
+                      label={t`Request a new code`}
+                      prominence="quiet"
+                      disabled={pending || resendAt !== null}
+                      onPress={() => void resendVerification()}
+                      style={{ alignSelf: "center", marginTop: 8 }}
+                    />
+                    <NativeActionButton
+                      label={t`Back`}
+                      prominence="quiet"
+                      disabled={pending}
+                      onPress={() => {
+                        setResetOtp(null);
+                        setCode("");
+                        setNextPassword("");
+                        setError(null);
+                      }}
+                      style={{ alignSelf: "center", marginTop: 8 }}
+                    />
                   </>
                 ) : resetSent ? (
                   <View style={{ alignItems: "center", marginTop: 28 }}>
@@ -568,7 +608,7 @@ export default function SignIn() {
                             setCode(digits);
                             // iOS offers the code from Mail; a complete code signs in at once.
                             if (digits.length === CODE_LENGTH) {
-                              if (resetWithCode) setResetOtp(digits);
+                              if (resetWithCode) void confirmResetCode(digits);
                               else void submit(digits);
                             }
                           }}

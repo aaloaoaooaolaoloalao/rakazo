@@ -70,6 +70,7 @@ export function authErrorText(body: unknown, fallback: string): string {
   if (code === "PASSWORD_TOO_LONG")
     return t`Password must be ${ph({ max: MAX_PASSWORD_LENGTH })} characters or fewer`;
   if (code === "EMAIL_DELETION_UNAVAILABLE") return t`Could not continue`;
+  if (code === "OTP_RESEND_COOLDOWN") return t`Too many attempts. Try again in a few minutes.`;
   if (code === "INVALID_OTP") return t`Invalid code`;
   if (code === "OTP_EXPIRED" || code === "TOO_MANY_ATTEMPTS") return t`Request a new code`;
   return authErrorMessage(body, {

@@ -195,6 +195,7 @@ const CREDENTIAL_PATHS = [
   SEND_SIGN_IN_CODE_PATH,
   CODE_SIGN_IN_PATH,
   VERIFY_EMAIL_CODE_PATH,
+  "/email-otp/reset-password",
 ] as const;
 
 /** Sign-in codes are short-lived, single use and hashed at rest. */
@@ -220,7 +221,8 @@ function isUnusedEmailCodePath(
     verificationCodes &&
     (path === VERIFY_EMAIL_CODE_PATH ||
       path === "/email-otp/reset-password" ||
-      path === "/forget-password/email-otp")
+      path === "/forget-password/email-otp" ||
+      (path === "/email-otp/check-verification-otp" && body?.type === "forget-password"))
   )
     return false;
   return path.startsWith("/email-otp/") || path === "/forget-password/email-otp";
@@ -780,6 +782,13 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             code: "PASSWORD_AUTH_DISABLED",
             message: "Password authentication is disabled",
           });
+        }
+        if (ctx.path === "/email-otp/reset-password") {
+          const email =
+            typeof ctx.body?.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+          const found = email ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+          if (found && !found.user.emailVerified)
+            await revokeUnprovenCredentials(prisma, found.user.id);
         }
         if (ctx.path === "/reset-password") {
           // A reset proves the mailbox, not the logins someone added before it. Clean up

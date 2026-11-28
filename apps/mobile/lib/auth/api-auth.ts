@@ -162,13 +162,25 @@ export async function sendPasswordResetCode(email: string): Promise<void> {
   if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
 }
 
-/** Sets a new password from the emailed code and signs in. */
-export function resetPasswordWithCode(email: string, code: string, password: string) {
-  return authenticate(
-    "email-otp/reset-password",
-    { email, otp: code, password },
-    t`Sign-in did not return a session`,
-  );
+/** Checks a reset code without signing in. A wrong code spends one of its three tries. */
+export async function checkPasswordResetCode(email: string, code: string): Promise<void> {
+  const { response, body, invalidJson } = await postAuth("email-otp/check-verification-otp", {
+    email,
+    otp: code,
+    type: "forget-password",
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+}
+
+/** Sets a new password from the emailed code, then signs in with that password. */
+export async function resetPasswordWithCode(email: string, code: string, password: string) {
+  const { response, body, invalidJson } = await postAuth("email-otp/reset-password", {
+    email,
+    otp: code,
+    password,
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+  await signIn(email, password);
 }
 
 /** Confirms the code from the verification email and signs in. */
