@@ -126,18 +126,17 @@ export function ConversationRow({
         <Text style={[styles.preview, unread && styles.unreadPreview]} numberOfLines={1}>
           {preview}
         </Text>
-        {sparkProductEnabled() && !selected ? (
-          // SparkAI divides chats with a line from the text to the edge, as iOS lists do.
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={[
-              styles.rowDivider,
-              { end: -(compact ? COMPACT_INBOX_ROW.padding : INBOX_ROW.padding) },
-            ]}
-          />
-        ) : null}
       </View>
+      {sparkProductEnabled() && !selected ? (
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.rowDivider,
+            compact ? { start: COMPACT_INBOX_ROW.padding, end: COMPACT_INBOX_ROW.padding } : null,
+          ]}
+        />
+      ) : null}
     </DragSafePressable>
   );
 }
@@ -265,7 +264,10 @@ export const PinnedTiles = memo(function PinnedTiles({
   const rowWidth = useContext(NativeListRowContext)?.width ?? measuredWidth;
   const tileWidth =
     rowWidth > 0 ? Math.floor((rowWidth - 16 - 2 * PINNED_TILE_GAP) / 3) : undefined;
-  const avatarSize = tileWidth ? Math.min(PINNED_AVATAR_MAX, tileWidth - 12) : PINNED_AVATAR_MAX;
+  const avatarSize = tileWidth
+    ? Math.min(PINNED_AVATAR_MAX, Math.round((tileWidth - 12) * 0.72))
+    : PINNED_AVATAR_MAX;
+  const halo = avatarSize + 22;
   return (
     <PinnedTileGrid
       style={styles.pinnedTiles}
@@ -347,21 +349,28 @@ export const PinnedTiles = memo(function PinnedTiles({
                 pressed && styles.rowPressed,
               ]}
             >
-              {chat.kind === "bot" ? (
-                <BotAvatar
-                  color={chat.bot.color || FALLBACK_COLOR}
-                  avatarSet={chat.bot.avatarSet}
-                  identity={chat.bot.id}
-                  size={avatarSize}
-                  status={chat.bot.status}
-                  muted={chat.bot.notifyOnFinish === false}
-                  motion="lazy"
-                  activityDot
-                />
-              ) : (
-                <GroupAvatar members={chat.group.members} size={avatarSize} />
-              )}
-              <PinnedName chat={chat} name={name} />
+              <View
+                style={[
+                  styles.pinnedHalo,
+                  { width: halo, height: halo, borderRadius: halo / 2 },
+                ]}
+              >
+                {chat.kind === "bot" ? (
+                  <BotAvatar
+                    color={chat.bot.color || FALLBACK_COLOR}
+                    avatarSet={chat.bot.avatarSet}
+                    identity={chat.bot.id}
+                    size={avatarSize}
+                    status={chat.bot.status}
+                    muted={chat.bot.notifyOnFinish === false}
+                    motion="lazy"
+                    activityDot
+                  />
+                ) : (
+                  <GroupAvatar members={chat.group.members} size={avatarSize} />
+                )}
+              </View>
+              <PinnedName chat={chat} name={name} width={tileWidth} />
             </Pressable>
           </ChatTileMenu>
         );
@@ -369,17 +378,21 @@ export const PinnedTiles = memo(function PinnedTiles({
     />
   );
 });
-function PinnedName({ chat, name }: { chat: PinnedChat; name: string }) {
+function PinnedName({ chat, name, width }: { chat: PinnedChat; name: string; width?: number }) {
   const styles = useThemedStyles(createInboxStyles);
   const marked = chat.kind === "bot" ? chat.bot.unread : chat.group.unread;
   return (
-    <Text style={[styles.pinnedName, marked && styles.pinnedUnread]} numberOfLines={1}>
+    <Text
+      style={[styles.pinnedName, width ? { width: width - 12 } : null, marked && styles.pinnedUnread]}
+      numberOfLines={1}
+      ellipsizeMode="tail"
+    >
       {name}
     </Text>
   );
 }
 
-const PINNED_AVATAR_MAX = 120;
+const PINNED_AVATAR_MAX = 72;
 
 // The iOS row menu opens on a long press; a press handler without onLongPress would still open the
 // chat when the finger lifts.

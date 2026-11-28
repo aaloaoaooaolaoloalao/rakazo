@@ -60,16 +60,17 @@ export const GroupAvatar = memo(function GroupAvatar({
   }
 
   const pair = members.length === 2;
-  const miniSize = Math.round(size * (pair ? 0.65 : 0.54));
+  const miniSize = Math.round(size * (pair ? 0.52 : 0.4));
+  const inset = Math.round(size * 0.08);
   const positions: ViewStyle[] = pair
     ? [
-        { top: 0, left: 0 },
-        { right: 0, bottom: 0 },
+        { top: inset, left: inset },
+        { right: inset, bottom: inset },
       ]
     : [
-        { top: 0, left: (size - miniSize) / 2 },
-        { bottom: 0, left: 0 },
-        { right: 0, bottom: 0 },
+        { top: inset, left: (size - miniSize) / 2 },
+        { bottom: inset, left: inset },
+        { right: inset, bottom: inset },
       ];
   const visibleMembers = members.slice(0, pair || members.length === 3 ? members.length : 2);
 

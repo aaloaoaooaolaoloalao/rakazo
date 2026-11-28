@@ -112,7 +112,7 @@ export function createInboxStyles() {
       flexDirection: "row",
       alignItems: "center",
       paddingHorizontal: INBOX_ROW.padding,
-      paddingVertical: 10,
+      paddingVertical: 12,
       gap: INBOX_ROW.gap,
     },
     rowSelected: {
@@ -124,19 +124,24 @@ export function createInboxStyles() {
     pinnedTiles: {
       flexDirection: "row",
       flexWrap: "wrap",
-      // A short last row sits centred under the full one.
       justifyContent: "center",
       columnGap: PINNED_TILE_GAP,
-      paddingHorizontal: 8,
-      paddingTop: 12,
-      paddingBottom: 12,
+      rowGap: 8,
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 16,
     },
     pinnedTile: {
       alignItems: "center",
-      paddingVertical: 3,
-      paddingHorizontal: 4,
-      borderRadius: 16,
-      gap: 4,
+      paddingVertical: 6,
+      paddingHorizontal: 6,
+      gap: 6,
+    },
+    pinnedHalo: {
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: native.separator,
     },
     pinnedName: {
       color: native.label,
@@ -161,12 +166,13 @@ export function createInboxStyles() {
       minWidth: 0,
       gap: 2,
     },
-    // Sits at the bottom of the row: the row's vertical padding below the text.
+    // A full line under the avatar and the text, inset from both screen edges.
     rowDivider: {
       position: "absolute",
-      start: 0,
-      bottom: -10,
-      height: StyleSheet.hairlineWidth * 2,
+      start: INBOX_ROW.padding,
+      end: INBOX_ROW.padding,
+      bottom: 0,
+      height: StyleSheet.hairlineWidth,
       backgroundColor: native.separator,
     },
     rowTop: {
