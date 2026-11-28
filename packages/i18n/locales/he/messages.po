@@ -13471,3 +13471,87 @@ msgstr "ללא שמירת נתונים"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "מיקוד"
+
+#: apps/mobile/components/computers
+msgid "Clipboard"
+msgstr "לוח"
+
+#: apps/mobile/components/computers
+msgid "Copied to the phone"
+msgstr "הועתק לטלפון"
+
+#: apps/mobile/components/computers
+msgid "Copy to phone"
+msgstr "העתקה לטלפון"
+
+#: apps/mobile/components/computers
+msgid "Drag to move the pointer. Tap to click."
+msgstr "גוררים כדי להזיז את הסמן. מקישים כדי ללחוץ."
+
+#: apps/mobile/components/computers
+msgid "Help"
+msgstr "עזרה"
+
+#: apps/mobile/components/computers
+msgid "More options"
+msgstr "אפשרויות נוספות"
+
+#: apps/mobile/components/computers
+msgid "Nothing to paste. Copy text on the phone first."
+msgstr "אין מה להדביק. קודם מעתיקים טקסט בטלפון."
+
+#: apps/mobile/components/computers
+msgid "Nothing was copied yet. Select text on the computer, copy it there, then try again."
+msgstr "עוד לא הועתק כלום. בוחרים טקסט במחשב, מעתיקים אותו שם ומנסים שוב."
+
+#: apps/mobile/components/computers
+msgid "Paste from phone"
+msgstr "הדבקה מהטלפון"
+
+#: apps/mobile/components/computers
+msgid "Recenter pointer"
+msgstr "החזרת הסמן למרכז"
+
+#: apps/mobile/components/computers
+msgid "Reload screen"
+msgstr "טעינת המסך מחדש"
+
+#: apps/mobile/components/computers
+msgid "Reset erases what's stored on the bot's computer and starts fresh. This can't be undone."
+msgstr "האיפוס מוחק את מה שנשמר במחשב של הבוט ומתחיל מחדש. אי אפשר לבטל את זה."
+
+#: apps/mobile/components/computers
+msgid "Reset the computer?"
+msgstr "לאפס את המחשב?"
+
+#: apps/mobile/components/computers
+msgid "Reset view"
+msgstr "איפוס תצוגה"
+
+#: apps/mobile/components/computers
+msgid "Stop computer"
+msgstr "עצירת המחשב"
+
+#: apps/mobile/components/computers
+msgid "Stop the computer?"
+msgstr "לעצור את המחשב?"
+
+#: apps/mobile/components/computers
+msgid "Tap the screen to click. With the trackpad, drag to move the pointer and tap to click. Two fingers scroll, a two-finger tap is a right click, and pinching zooms. Close the screen to give control back."
+msgstr "מקישים על המסך כדי ללחוץ. במשטח המגע גוררים כדי להזיז את הסמן ומקישים כדי ללחוץ. שתי אצבעות גוללות, הקשה בשתי אצבעות היא לחיצה ימנית, וצביטה מגדילה ומקטינה. סוגרים את המסך כדי להחזיר את השליטה."
+
+#: apps/mobile/components/computers
+msgid "The computer shuts down, and the bot can't use it until it starts again."
+msgstr "המחשב ייכבה, והבוט לא יוכל להשתמש בו עד שיופעל שוב."
+
+#: apps/mobile/components/computers
+msgid "Trackpad"
+msgstr "משטח מגע"
+
+#: apps/mobile/components/computers
+msgid "Update computer"
+msgstr "עדכון המחשב"
+
+#: apps/mobile/components/computers
+msgid "When this is off, the bot can't open a browser or use the computer."
+msgstr "כשזה כבוי, הבוט לא יכול לפתוח דפדפן או להשתמש במחשב."
