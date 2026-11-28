@@ -113,6 +113,19 @@ async function authenticate(
   }
   return { verificationRequired: false };
 }
+/** Native Sign in with Apple. `nonce` is the raw value whose hash Apple put in the token. */
+export function signInWithAppleToken(token: string, nonce?: string) {
+  return authenticate(
+    "sign-in/social",
+    {
+      provider: "apple",
+      idToken: { token, ...(nonce ? { nonce } : {}) },
+      callbackURL: "rakazo://sign-in",
+      disableRedirect: true,
+    },
+    t`Sign-in did not return a session`,
+  );
+}
 export function signIn(email: string, password: string) {
   return authenticate("sign-in/email", { email, password }, t`Sign-in did not return a session`);
 }

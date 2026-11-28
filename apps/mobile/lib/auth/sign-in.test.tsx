@@ -90,8 +90,16 @@ vi.mock("react-native", () => {
         }}
       />
     ),
-    Pressable: ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
-      <button type="button" onClick={onPress}>
+    Pressable: ({
+      children,
+      onPress,
+      accessibilityLabel,
+    }: {
+      children: ReactNode;
+      onPress: () => void;
+      accessibilityLabel?: string;
+    }) => (
+      <button type="button" aria-label={accessibilityLabel} onClick={onPress}>
         {children}
       </button>
     ),
@@ -100,6 +108,9 @@ vi.mock("react-native", () => {
 });
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../components/native/native-symbol", () => ({
+  NativeSymbol: () => null,
 }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({

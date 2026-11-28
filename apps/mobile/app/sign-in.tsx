@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
+import type { SignInProvider } from "@rakazo/contracts";
 import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
@@ -27,6 +28,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { NativeProviderButton } from "../components/native/native-provider-button";
+import { NativeSymbol } from "../components/native/native-symbol";
 import { SocialSignInButtons } from "../components/settings/social-sign-in-buttons";
 import { currentApiBase } from "../lib/api/api";
 import { displayApiHost, usesCustomApiBase } from "../lib/api/endpoint";
@@ -44,6 +47,7 @@ import {
   signUp,
   verifyEmailCode,
 } from "../lib/auth/api-auth";
+import { signInWithApple } from "../lib/auth/apple-sign-in";
 import type { AuthMode } from "../lib/auth/auth-routing";
 import { initialAuthMode } from "../lib/auth/auth-routing";
 import { passkeysAvailable, signInWithPasskey } from "../lib/auth/passkey";
@@ -51,17 +55,20 @@ import { continueWithSso } from "../lib/auth/sso";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { hasIncomingShare } from "../lib/composer/incoming-share";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
-import { useMobileTokens } from "../lib/native/native";
+import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { queryClient, rpcQuery } from "../lib/query/query";
-import { showSignupSurvey } from "../lib/spark/product";
+import { showSignupSurvey, sparkProductEnabled } from "../lib/spark/product";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 const CODE_LENGTH = 6;
+const SPARK_APPLE = { id: "apple", name: "Apple" } as const satisfies SignInProvider;
 
 export default function SignIn() {
   const call = useContext(CallKeyboardContext);
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const dark = useResolvedAppearance() === "dark";
+  const spark = sparkProductEnabled();
   const router = useRouter();
   const { mode: requestedMode } = useLocalSearchParams<{ mode?: string | string[] }>();
   const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(requestedMode));
@@ -307,6 +314,23 @@ export default function SignIn() {
   }
 
   const custom = usesCustomApiBase(apiBase);
+  const offerApple =
+    spark && Platform.OS === "ios" && !providers.some((provider) => provider.id === "apple");
+  const appleButton = offerApple ? (
+    <NativeProviderButton
+      provider={SPARK_APPLE}
+      disabled={pending}
+      dark={dark}
+      fill
+      onPress={() => void externalSignIn(signInWithApple)}
+    >
+      <NativeActionButton
+        label={t`Continue with Apple`}
+        disabled={pending}
+        onPress={() => void externalSignIn(signInWithApple)}
+      />
+    </NativeProviderButton>
+  ) : null;
   // Inside the card, fields take the page color: the muted fill matches the card.
   const fieldBackground = presented ? tokens.background : tokens.muted;
 
@@ -392,15 +416,21 @@ export default function SignIn() {
                   {resetSent || codeStep
                     ? t`Check your email`
                     : chooser
-                      ? t`Welcome to Rakazo`
+                      ? spark
+                        ? t`Welcome to SparkAI`
+                        : t`Welcome to Rakazo`
                       : presented && mode === "in"
                         ? t`Welcome back`
                         : presented && mode === "up"
                           ? t`Create your account`
                           : mode === "in"
-                            ? t`Sign in to Rakazo`
+                            ? spark
+                              ? t`Sign in to SparkAI`
+                              : t`Sign in to Rakazo`
                             : mode === "up"
-                              ? t`Sign up for Rakazo`
+                              ? spark
+                                ? t`Create your account`
+                                : t`Sign up for Rakazo`
                               : t`Reset your password`}
                 </Text>
                 {chooser ? (
@@ -528,6 +558,7 @@ export default function SignIn() {
                       </>
                     ) : chooser ? (
                       <>
+                        {appleButton}
                         <SocialSignInButtons
                           providers={providers}
                           disabled={pending}
@@ -554,6 +585,7 @@ export default function SignIn() {
                       </>
                     ) : reset?.passwordAuth ? (
                       <>
+                        {appleButton}
                         {mode === "up" ? (
                           <TextInput
                             autoComplete="name"
@@ -633,23 +665,28 @@ export default function SignIn() {
                                 color: tokens.foreground,
                               }}
                             />
-                            <NativeActionButton
+                            <Pressable
+                              accessibilityRole="button"
                               accessibilityLabel={
                                 passwordVisible ? t`Hide password` : t`Show password`
                               }
-                              icon={{
-                                ios: passwordVisible ? "eye.slash" : "eye",
-                                android: passwordVisible ? "eye-off-outline" : "eye-outline",
-                              }}
-                              prominence="quiet"
+                              hitSlop={8}
                               onPress={() => setPasswordVisible((visible) => !visible)}
                               style={{
-                                alignSelf: "center",
-                                minWidth: 44,
-                                minHeight: 44,
-                                marginRight: 4,
+                                width: 44,
+                                height: 44,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                marginEnd: 4,
                               }}
-                            />
+                            >
+                              <NativeSymbol
+                                ios={passwordVisible ? "eye.slash" : "eye"}
+                                android={passwordVisible ? "eye-off-outline" : "eye-outline"}
+                                size={20}
+                                color={tokens.mutedForeground}
+                              />
+                            </Pressable>
                           </View>
                         ) : null}
                         {error ? (
@@ -740,37 +777,39 @@ export default function SignIn() {
                 )}
               </View>
             </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                custom
-                  ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
-                  : t`Use a custom server`
-              }
-              hitSlop={12}
-              onPress={() => router.push("/server")}
-              style={{
-                alignItems: "center",
-                paddingHorizontal: 24,
-                paddingBottom: 12,
-                paddingTop: 8,
-              }}
-            >
-              {custom ? (
-                <>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
-                    {t`Custom server`}
+            {spark ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  custom
+                    ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
+                    : t`Use a custom server`
+                }
+                hitSlop={12}
+                onPress={() => router.push("/server")}
+                style={{
+                  alignItems: "center",
+                  paddingHorizontal: 24,
+                  paddingBottom: 12,
+                  paddingTop: 8,
+                }}
+              >
+                {custom ? (
+                  <>
+                    <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
+                      {t`Custom server`}
+                    </Text>
+                    <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
+                      {displayApiHost(apiBase)}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
+                    {t`Use a custom server`}
                   </Text>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
-                    {displayApiHost(apiBase)}
-                  </Text>
-                </>
-              ) : (
-                <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
-                  {t`Use a custom server`}
-                </Text>
-              )}
-            </Pressable>
+                )}
+              </Pressable>
+            )}
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
