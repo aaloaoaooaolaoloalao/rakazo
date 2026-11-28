@@ -1,8 +1,6 @@
-import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
-import type { ComputerMode, ComputerReleaseReason } from "@rakazo/contracts";
-import { isComputerAllowanceUsed } from "@rakazo/contracts";
+import type { ComputerReleaseReason } from "@rakazo/contracts";
 import type { ScreenPageState } from "@rakazo/core";
 import {
   COMPUTER_CONTROL_HEARTBEAT_MS,
@@ -15,34 +13,37 @@ import {
 } from "@rakazo/core";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { botColors } from "@rakazo/ui-tokens";
+import * as Clipboard from "expo-clipboard";
+import { useLocalSearchParams } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Modal,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardAvoidingView } from "react-native-keyboard-controller";
-import {
-  initialWindowMetrics,
-  SafeAreaProvider,
-  SafeAreaView,
-} from "react-native-safe-area-context";
+import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
+import { BotAvatar } from "../components/bots/bot-avatar";
+import { ComputerHelpSheet } from "../components/computers/computer-help-sheet";
+import { ComputerHubMenu } from "../components/computers/computer-hub-menu";
 import { ComputerKeyboardBar } from "../components/computers/computer-keyboard-bar";
-import { ComputerModePicker } from "../components/computers/computer-mode-picker";
-import { GlassIconButton } from "../components/native/glass-icon-button";
+import type { ComputerSessionMenuAction } from "../components/computers/computer-session";
+import { ComputerSession } from "../components/computers/computer-session";
+import { ComputerTrackpad } from "../components/computers/computer-trackpad";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { SettingsGroup, SettingsSwitch } from "../components/settings/settings-group";
 import { currentApiBase, rpc } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
-import { stacksAtTextScale } from "../lib/appearance/text-scale";
+import { mobilePalette } from "../lib/appearance/appearance";
 import {
   COMPUTER_LIFECYCLE_TIMEOUT_MS,
   controlLabel,
@@ -63,24 +64,39 @@ import {
   isComputerKeyboardReadyMessage,
   NATIVE_COMPUTER_KEYBOARD_BOOT,
 } from "../lib/computers/computer-keyboard";
+import {
+  CLIPBOARD_BRIDGE_SCRIPT,
+  COMPUTER_BOT_TOOLS,
+  computerPageMessage,
+  DESKTOP_ZOOM,
+  desktopZoomScript,
+  FIT_DESKTOP_SCRIPT,
+  POINTER_GESTURES_SCRIPT,
+  PULL_CLIPBOARD_SCRIPT,
+  pasteTextScript,
+  TRACKPAD_INSTALL_SCRIPT,
+  trackpadScripts,
+} from "../lib/computers/computer-page-scripts";
+import { computerUpdates } from "../lib/computers/computer-updates";
 import { useComputerBoot } from "../lib/computers/use-computer-boot";
-import { tabletopLayout } from "../lib/layout/fold-layout";
-import { useFoldRegions } from "../lib/layout/fold-regions";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { useMobileTokens } from "../lib/native/native";
-import { iosAtLeast } from "../lib/native/native-controls";
+import { native, useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { useAppForeground } from "../lib/platform/app-foreground";
-import { showBilling } from "../lib/spark/product";
+import { rpcQuery, useSave } from "../lib/query/query";
+import { useScreenQuery } from "../lib/query/screen-query";
+
+function isComputerTool(tool: string) {
+  return (COMPUTER_BOT_TOOLS as readonly string[]).includes(tool);
+}
+
+/** The computer's screen is dark in every appearance, like the desktop it shows. */
+const SCREEN = mobilePalette("dark");
 
 export default function Computer() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const router = useRouter();
-  const windowSize = useWindowDimensions();
-  const stacked = stacksAtTextScale(windowSize.fontScale);
-  const folds = useFoldRegions();
   const { botId, name: nameParam } = useLocalSearchParams<{ botId?: string; name?: string }>();
   const name = displayName(nameParam, t`Bot`);
   const foreground = useAppForeground();
@@ -100,12 +116,33 @@ export default function Computer() {
     refreshController,
     bootComputer,
   } = useComputerBoot(botId);
-  const [cleaningUp, setCleaningUp] = useState(false);
   const [screenError, setScreenError] = useState<string | null>(null);
   const [screenOriginError, setScreenOriginError] = useState(false);
   const [switchingCount, setSwitchingCount] = useState(0);
   const switching = switchingCount > 0;
   const [computerOpen, setComputerOpen] = useState(false);
+  const [trackpadOn, setTrackpadOn] = useState(true);
+  const [keyboardOn, setKeyboardOn] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  // The desktop's pinch zoom, and where the pinch under way started from.
+  const zoom = useRef({ scale: 1, start: 1 });
+
+  const botRead = rpcQuery("bots/get", { botId: botId ?? "" });
+  const bot = useScreenQuery(botRead, { enabled: Boolean(botId) }).data;
+  const access = useSave({
+    save: async (allow: boolean, send) => {
+      if (!bot) return;
+      const others = bot.disabledBuiltinTools.filter((tool) => !isComputerTool(tool));
+      await send("bots/update", {
+        botId: bot.id,
+        disabledBuiltinTools: allow ? others : [...others, ...COMPUTER_BOT_TOOLS],
+      });
+    },
+    stale: [botRead.queryKey],
+  });
+  const botsMayUse = access.pending
+    ? Boolean(access.input)
+    : !bot?.disabledBuiltinTools.some(isComputerTool);
   // The keyboard closes on the Hand back tap, not when the server answers.
   const [releasing, setReleasing] = useState(false);
   const autoBooted = useRef<string | null>(null);
@@ -134,8 +171,7 @@ export default function Computer() {
     computer?.controlHolder === "user" &&
     computer.controlBotId === botId &&
     !computer.controlledByOther;
-  // Propped open like a laptop, the desktop stays above the fold and the keys go below it.
-  const tabletop = hasControl ? tabletopLayout(windowSize.width, windowSize.height, folds) : null;
+  const inControl = hasControl && computerOpen;
   const screenVisible =
     computerOpen && computer?.state === "running" && Boolean(embeddedScreenUrl) && !screenError;
   const loadedScreenUrl = nextLoadedScreenUrl(
@@ -171,9 +207,29 @@ export default function Computer() {
     for (const command of commands) webView.injectJavaScript(computerKeyboardScript(command));
   }
 
-  const label = computerLabel(computer?.mode, name);
+  /** Runs a script on the full-screen page, only while this person holds control of it. */
+  function injectPage(script: string) {
+    if (inControl) screenWebViewRef.current?.injectJavaScript(script);
+  }
 
-  useScreenHeader({ title: label });
+  const label = computerLabel(computer?.mode, name);
+  const running = computer?.state === "running";
+
+  useScreenHeader({
+    title: label,
+    action: {
+      kind: "menu",
+      label: t`More options`,
+      symbol: "ellipsis",
+      items: [
+        ...(running ? [{ id: "stop", label: t`Stop computer` }] : []),
+        ...(computer?.canUpdate ? [{ id: "update", label: t`Update computer` }] : []),
+        { id: "reset", label: t`Reset computer` },
+      ],
+      onSelect: (id) => maintain(id as "stop" | "update" | "reset"),
+      Fallback: ComputerHubMenu,
+    },
+  });
 
   const refresh = refreshController.refresh;
 
@@ -360,24 +416,67 @@ export default function Computer() {
     }
   }
 
-  function dismissDiskWarning() {
-    setComputer((current) => current && { ...current, diskFullPercent: undefined });
-    void rpc("computer/dismissDiskWarning", { botId: botId ?? "" }).catch(() => undefined);
+  /** Stop, update or reset the computer, after a confirmation for the two that lose work. */
+  function maintain(action: "stop" | "update" | "reset") {
+    if (!botId) return;
+    const run = async () => {
+      try {
+        if (action === "update") await computerUpdates.start(botId, "update");
+        else await rpc(`computer/${action}`, { botId });
+        setComputerOpen(false);
+        await refresh();
+      } catch (err) {
+        Alert.alert(t`Could not update computer`, errorText(err));
+      }
+    };
+    if (action === "update") {
+      void run();
+      return;
+    }
+    const stop = action === "stop";
+    Alert.alert(
+      stop ? t`Stop the computer?` : t`Reset the computer?`,
+      stop
+        ? t`The computer shuts down, and the bot can't use it until it starts again.`
+        : t`Reset erases what's stored on the bot's computer and starts fresh. This can't be undone.`,
+      [
+        { text: t`Cancel`, style: "cancel" },
+        {
+          text: stop ? t`Stop computer` : t`Reset computer`,
+          style: "destructive",
+          onPress: () => void run(),
+        },
+      ],
+    );
   }
 
-  async function cleanUpDisk() {
-    setCleaningUp(true);
-    try {
-      await rpc("threads/send", {
-        botId: botId ?? "",
-        text: t`Your computer's disk is nearly full. Free up space by removing build output and caches you no longer need.`,
-      });
-      dismissDiskWarning();
-    } catch (err) {
-      setError(errorText(err));
-    } finally {
-      setCleaningUp(false);
+  async function pasteFromPhone() {
+    const text = await Clipboard.getStringAsync();
+    if (!text) {
+      Alert.alert(t`Clipboard`, t`Nothing to paste. Copy text on the phone first.`);
+      return;
     }
+    injectPage(pasteTextScript(text));
+  }
+
+  function copyToPhone() {
+    injectKeyboardCommands(
+      keyboardGate.current.bridge.push({ type: "char", text: "c", control: true }),
+    );
+    injectPage(PULL_CLIPBOARD_SCRIPT);
+  }
+
+  function onSessionMenu(action: ComputerSessionMenuAction) {
+    if (action === "paste") void pasteFromPhone();
+    else if (action === "copy") copyToPhone();
+    else if (action === "resetView") {
+      zoom.current = { scale: 1, start: 1 };
+      injectPage(desktopZoomScript(1));
+      injectPage(FIT_DESKTOP_SCRIPT);
+      injectPage(trackpadScripts.recenter());
+    } else if (action === "recenter") injectPage(trackpadScripts.recenter());
+    else if (action === "reloadScreen") void reloadScreen();
+    else maintain(action);
   }
 
   async function releaseComputer(reason?: ComputerReleaseReason) {
@@ -401,132 +500,78 @@ export default function Computer() {
     }
   }
 
-  async function setComputerMode(mode: ComputerMode) {
-    if (!botId || !refreshController.isActive() || mode === computer?.mode) return;
-    const action = refreshController.beginAction();
-    setSwitchingCount((count) => count + 1);
-    setError(null);
-    try {
-      if (hasControl) {
-        await rpc("computer/release", {
-          botId,
-          reason: computer?.takeoverRequested ? "skipped" : undefined,
-        });
-      }
-      if (!action.isActive()) return;
-      await rpc("bots/setComputer", { botId, mode }, { timeoutMs: COMPUTER_LIFECYCLE_TIMEOUT_MS });
-      if (!action.isActive()) return;
-      setComputer(null);
-      setScreenUrl(null);
-      autoBooted.current = null;
-      await action.refresh();
-    } catch (err) {
-      if (!action.isActive()) return;
-      setError(errorText(err, t`Could not switch computer`));
-    } finally {
-      if (action.isActive()) setSwitchingCount((count) => count - 1);
-      action.finish();
-    }
-  }
-
-  const keyboardBar = hasControl ? (
+  const keyboardBar = (
     <ComputerKeyboardBar
-      active={computerOpen && !releasing}
+      active={inControl && !releasing}
+      keyboardOnly={{ open: keyboardOn, onClose: () => setKeyboardOn(false) }}
       onCommand={(command) => {
         injectKeyboardCommands(keyboardGate.current.bridge.push(command));
       }}
     />
-  ) : null;
+  );
   const placeholder =
-    (computer?.state === "running" || !screenOriginError ? screenError : null) ??
+    (running || !screenOriginError ? screenError : null) ??
     (unreachableScreen
       ? t`Could not load the desktop. This device cannot reach the screen URL.`
       : computerPreviewPlaceholder(computer?.state, booting, "takeControl"));
   // Booting shows in the preview; the header and Back stay, and leaving lets the boot finish.
   const bootPending = booting || computer?.state === "booting";
-  // Retrying cannot help once the hours are spent; only a plan change can.
-  const allowanceUsed = computer?.state !== "running" && isComputerAllowanceUsed(error);
-  const canRetry = !allowanceUsed && !bootPending && (bootFailed || computer?.state === "error");
-  const screenRetry =
-    unreachableScreen ||
-    (computer?.state === "running" && screenOriginError && Boolean(screenError));
-  const retryScreenAction = screenRetry ? (
-    <NativeActionButton
-      style={{ marginBottom: 16 }}
-      label={t`Retry screen`}
-      prominence="primary"
-      size="default"
-      onPress={() => {
-        // A pressed retry starts the screen's reconnects over, with their whole budget.
-        screenReconnect.reset();
-        void reloadScreen();
-      }}
-    />
-  ) : null;
+  const canRetry = !bootPending && (bootFailed || computer?.state === "error");
+  const screenRetry = unreachableScreen || (running && screenOriginError && Boolean(screenError));
+  function retryScreen() {
+    // A pressed retry starts the screen's reconnects over, with their whole budget.
+    screenReconnect.reset();
+    void reloadScreen();
+  }
+  const releaseActions =
+    computer?.takeoverRequested && hasControl ? (
+      <ComputerReleaseActions takeoverRequested onRelease={releaseComputer} />
+    ) : null;
+  // Two fingers pinch the desktop larger or smaller while this person holds control.
+  const pinch = Gesture.Pinch()
+    .enabled(inControl)
+    .runOnJS(true)
+    .onStart(() => {
+      zoom.current.start = zoom.current.scale;
+    })
+    .onUpdate((event) => {
+      const scale = Math.min(
+        DESKTOP_ZOOM.max,
+        Math.max(DESKTOP_ZOOM.min, zoom.current.start * event.scale),
+      );
+      zoom.current.scale = scale;
+      injectPage(desktopZoomScript(scale));
+    });
+  const screenFailed = () => {
+    refreshController.invalidateScreen();
+    setScreenOriginError(true);
+    setScreenError(t`Could not load the desktop. This device cannot reach the screen URL.`);
+  };
 
   return (
-    // The full window's Modal is a child of this scroll view. A tap there, on Close or on the
-    // native keyboard bar, must never just dismiss the computer keyboard; only the bar closes it.
+    // The full window's Modal is a child of this scroll view. A tap there must never just
+    // dismiss the computer keyboard; only the keyboard button closes it.
     <ScrollView
-      style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-      contentContainerStyle={{ padding: 24 }}
+      style={[{ flex: 1, backgroundColor: native.groupedPage }, sideInsets]}
+      contentContainerStyle={{ padding: 24, gap: 16 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="always"
     >
-      {canRetry && computer?.state !== "running" ? (
-        <View style={{ gap: 8, marginBottom: 16 }}>
-          <Text style={{ color: tokens.destructive, fontSize: 17, fontWeight: "600" }}>
-            {t`Couldn't start the computer`}
-          </Text>
-          <Text style={{ color: tokens.mutedForeground }}>
-            {t`Something went wrong while it was starting. Try again in a moment.`}
-          </Text>
-          {error ? (
-            <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>{error}</Text>
-          ) : null}
-        </View>
-      ) : error || canRetry ? (
-        <Text style={{ color: tokens.mutedForeground, marginBottom: 12 }}>
+      {error || canRetry ? (
+        <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
           {error ?? t`Something went wrong while it was starting. Try again in a moment.`}
         </Text>
       ) : null}
-      {retryScreenAction}
-      {allowanceUsed && showBilling() ? (
-        <NativeActionButton
-          label={t`Upgrade`}
-          prominence="primary"
-          size="default"
-          style={{ marginBottom: 16 }}
-          onPress={() => router.push("/billing")}
-        />
-      ) : null}
-      {canRetry ? (
-        <NativeActionButton
-          label={t`Try again`}
-          prominence="primary"
-          size="default"
-          style={{ marginBottom: 16 }}
-          onPress={() =>
-            void bootComputer({ takeControl: false, showProgress: true, force: true }).catch(
-              () => undefined,
-            )
-          }
-        />
-      ) : null}
       <View
         style={{
-          height: 360,
-          minHeight: 220,
-          borderRadius: 14,
+          height: 300,
+          borderRadius: 16,
+          borderCurve: "continuous",
           overflow: "hidden",
-          backgroundColor: tokens.card,
+          backgroundColor: SCREEN.background,
         }}
       >
-        {computerOpen ? (
-          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: tokens.mutedForeground }}>{t`Open in full window`}</Text>
-          </View>
-        ) : foreground && computer?.state === "running" && embeddedScreenUrl && !screenError ? (
+        {!computerOpen && foreground && running && embeddedScreenUrl && !screenError ? (
           <ScreenWebView
             key={screenReload}
             url={embeddedScreenUrl}
@@ -534,13 +579,7 @@ export default function Computer() {
             onScreenState={onScreenState}
             onLoadStart={onScreenLoadStart}
             onRendererLost={() => void reloadScreen()}
-            onError={() => {
-              refreshController.invalidateScreen();
-              setScreenOriginError(true);
-              setScreenError(
-                t`Could not load the desktop. This device cannot reach the screen URL.`,
-              );
-            }}
+            onError={screenFailed}
           />
         ) : (
           <View
@@ -552,219 +591,216 @@ export default function Computer() {
               padding: 16,
             }}
           >
-            {bootPending ? <ActivityIndicator size="large" color={tokens.mutedForeground} /> : null}
-            <Text style={{ color: tokens.mutedForeground, textAlign: "center" }}>
-              {placeholder}
+            {bootPending ? <ActivityIndicator color={SCREEN.foreground} /> : null}
+            <Text style={{ color: SCREEN.mutedForeground, textAlign: "center", fontSize: 15 }}>
+              {computerOpen ? t`Open in full window` : placeholder}
             </Text>
           </View>
         )}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={bootPending ? placeholder : t`Open computer`}
+          accessibilityLabel={bootPending ? placeholder : t`Open in full window`}
           accessibilityState={{ disabled: bootPending, busy: bootPending }}
           disabled={bootPending}
           onPress={() => void openComputer({ takeControl: false })}
           style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
         />
+        {screenRetry ? (
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <NativeActionButton
+              label={t`Retry screen`}
+              prominence="primary"
+              fill={false}
+              onPress={retryScreen}
+            />
+          </View>
+        ) : null}
       </View>
-      <View
-        style={{
-          marginTop: 16,
-          flexDirection: stacked ? "column" : "row",
-          alignItems: stacked ? "flex-start" : "center",
-          justifyContent: "space-between",
-          gap: 12,
-        }}
-      >
-        <Text
-          style={{
-            color: tokens.mutedForeground,
-            ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
-          }}
-        >
-          {controlLabel(computer, name)}
-        </Text>
-        {hasControl ? (
-          <ComputerReleaseActions
-            takeoverRequested={computer?.takeoverRequested ?? false}
-            onRelease={releaseComputer}
+      <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
+        {controlLabel(computer, name)}
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+        {canRetry ? (
+          <NativeActionButton
+            label={t`Try again`}
+            prominence="primary"
+            fill={false}
+            onPress={() =>
+              void bootComputer({ takeControl: false, showProgress: true, force: true }).catch(
+                () => undefined,
+              )
+            }
           />
         ) : (
           <NativeActionButton
+            label={t`Open in full window`}
+            prominence="primary"
+            fill={false}
+            disabled={bootPending}
+            onPress={() => void openComputer({ takeControl: false })}
+          />
+        )}
+        {hasControl ? null : (
+          <NativeActionButton
             label={t`Take control`}
             prominence="secondary"
+            fill={false}
             disabled={bootPending}
-            style={{ alignSelf: "center" }}
             onPress={() => void openComputer({ takeControl: true })}
           />
         )}
       </View>
-      {computer?.diskFullPercent !== undefined ? (
-        <View
-          style={{
-            marginTop: 16,
-            flexDirection: stacked ? "column" : "row",
-            alignItems: stacked ? "flex-start" : "center",
-            gap: 12,
-          }}
-        >
-          <Text
-            style={{ color: tokens.warning, ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }) }}
-          >
-            {t`Computer is ${ph({ percent: computer.diskFullPercent })}% full`}
-          </Text>
-          <NativeActionButton label={t`Dismiss`} prominence="plain" onPress={dismissDiskWarning} />
-          <NativeActionButton
-            label={t`Clean up`}
-            prominence="secondary"
-            busy={cleaningUp}
-            onPress={() => void cleanUpDisk()}
-          />
-        </View>
+      <SettingsGroup
+        footer={t`When this is off, the bot can't open a browser or use the computer.`}
+      >
+        <SettingsSwitch
+          label={t`Let bots use this computer`}
+          value={botsMayUse}
+          disabled={!bot || access.pending}
+          onChange={(allow) => access.run(allow)}
+        />
+      </SettingsGroup>
+      {access.error ? (
+        <Text style={{ color: tokens.destructive, fontSize: 13 }}>
+          {errorText(access.error, t`Could not save`)}
+        </Text>
       ) : null}
-      <ComputerModePicker
-        // Restacking the row above leaves the native picker at its old measured height; remount it.
-        key={stacked ? "stacked" : "row"}
-        value={computer?.mode}
-        disabled={switching || bootPending}
-        onChange={(mode) => void setComputerMode(mode)}
-      />
+      {hasControl && computer?.shared ? (
+        <Text
+          testID="computer-shared-browser"
+          style={{ color: tokens.mutedForeground, fontSize: 13 }}
+        >
+          {t`Sites you sign in to stay signed in for everyone in this space`}
+        </Text>
+      ) : null}
 
       <Modal
         visible={computerOpen}
         animationType="fade"
         presentationStyle="fullScreen"
+        statusBarTranslucent
         supportedOrientations={["portrait", "landscape-left", "landscape-right"]}
         onRequestClose={() => setComputerOpen(false)}
       >
-        <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-          <KeyboardAvoidingView
-            behavior="height"
-            enabled={!tabletop}
-            style={{ flex: 1, backgroundColor: tokens.background }}
-          >
-            <SafeAreaView
-              edges={["top", "left", "right"]}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                borderBottomWidth: iosAtLeast(26) ? 0 : 1,
-                borderBottomColor: tokens.border,
-                paddingHorizontal: 14,
-                paddingVertical: 4,
-              }}
+        <GestureHandlerRootView style={{ flex: 1 }}>
+          <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+            <KeyboardAvoidingView
+              behavior="height"
+              style={{ flex: 1, backgroundColor: SCREEN.background }}
             >
-              <View
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
+              <ComputerSession
+                avatar={
+                  bot ? (
+                    <BotAvatar
+                      color={bot.color || botColors[3]}
+                      avatarSet={bot.avatarSet}
+                      identity={bot.id}
+                      size={22}
+                    />
+                  ) : null
+                }
+                name={name}
+                caption={controlLabel(computer, name)}
+                inControl={inControl}
+                takeControlDisabled={bootPending || releasing}
+                running={running}
+                trackpadOn={trackpadOn}
+                keyboardOn={keyboardOn}
+                screen={
+                  foreground && loadedScreenUrl ? (
+                    <GestureDetector gesture={pinch}>
+                      <View style={{ flex: 1 }}>
+                        <ScreenWebView
+                          key={screenReload}
+                          url={loadedScreenUrl}
+                          interactive={hasControl}
+                          nativeKeyboard={hasControl}
+                          keyboardSession={keyboardSession}
+                          webViewRef={screenWebViewRef}
+                          onKeyboardMessage={(data) => {
+                            const message = computerPageMessage(data);
+                            if (message) {
+                              if ("clipboard" in message) {
+                                void Clipboard.setStringAsync(message.clipboard);
+                                Alert.alert(t`Clipboard`, t`Copied to the phone`);
+                              } else
+                                Alert.alert(
+                                  t`Clipboard`,
+                                  t`Nothing was copied yet. Select text on the computer, copy it there, then try again.`,
+                                );
+                              return;
+                            }
+                            const gate = keyboardGate.current;
+                            if (!isComputerKeyboardReadyMessage(data, String(gate.session))) return;
+                            injectKeyboardCommands(gate.bridge.ready());
+                          }}
+                          onScreenState={onScreenState}
+                          onLoadStart={onScreenLoadStart}
+                          onRendererLost={() => void reloadScreen()}
+                          onError={screenFailed}
+                        />
+                      </View>
+                    </GestureDetector>
+                  ) : (
+                    <View
+                      style={{
+                        flex: 1,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        padding: 16,
+                      }}
+                    >
+                      {bootPending ? <ActivityIndicator color={SCREEN.foreground} /> : null}
+                    </View>
+                  )
+                }
+                trackpad={
+                  <ComputerTrackpad
+                    onMove={(dx, dy) => injectPage(trackpadScripts.move(dx, dy))}
+                    onClick={() => injectPage(trackpadScripts.click())}
+                    onRightClick={() => injectPage(trackpadScripts.rightClick())}
+                    onScroll={(dy) => injectPage(trackpadScripts.scroll(dy))}
+                  />
+                }
+                keyboard={keyboardBar}
+                releaseActions={releaseActions}
+                fault={
+                  screenRetry || (error && !bootPending && !loadedScreenUrl)
+                    ? {
+                        message: screenError ?? error ?? placeholder,
+                        onRetry: retryScreen,
+                      }
+                    : null
+                }
+                onClose={() => {
+                  setKeyboardOn(false);
+                  setComputerOpen(false);
                 }}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    flexShrink: 1,
-                    color: tokens.foreground,
-                    fontSize: 15.5,
-                    fontWeight: "500",
-                  }}
-                >
-                  {label}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                {hasControl ? (
-                  <ComputerReleaseActions
-                    takeoverRequested={computer?.takeoverRequested ?? false}
-                    onRelease={releaseComputer}
-                  />
-                ) : (
-                  <NativeActionButton
-                    label={t`Take control`}
-                    prominence="secondary"
-                    fill={false}
-                    style={{ alignSelf: "center" }}
-                    onPress={() =>
-                      void bootComputer({ takeControl: true, showProgress: false }).catch(
-                        () => undefined,
-                      )
-                    }
-                  />
-                )}
-                <GlassIconButton
-                  accessibilityLabel={t`Close computer`}
-                  onPress={() => setComputerOpen(false)}
-                  ios="xmark"
-                  android="close"
-                  size={36}
-                  iconSize={16}
-                />
-              </View>
-            </SafeAreaView>
-            {hasControl && computer?.shared ? (
-              <Text
-                testID="computer-shared-browser"
-                style={[styles.sharedBrowser, { color: tokens.mutedForeground }]}
-              >
-                {t`Sites you sign in to stay signed in for everyone in this space`}
-              </Text>
-            ) : null}
-            <View style={{ flex: 1, backgroundColor: tokens.card }}>
-              {foreground && loadedScreenUrl ? (
-                <ScreenWebView
-                  key={screenReload}
-                  url={loadedScreenUrl}
-                  interactive={hasControl}
-                  nativeKeyboard={hasControl}
-                  keyboardSession={keyboardSession}
-                  webViewRef={screenWebViewRef}
-                  onKeyboardMessage={(data) => {
-                    const gate = keyboardGate.current;
-                    if (!isComputerKeyboardReadyMessage(data, String(gate.session))) return;
-                    injectKeyboardCommands(gate.bridge.ready());
-                  }}
-                  onScreenState={onScreenState}
-                  onLoadStart={onScreenLoadStart}
-                  onRendererLost={() => void reloadScreen()}
-                  onError={() => {
-                    refreshController.invalidateScreen();
-                    setScreenOriginError(true);
-                    setScreenError(
-                      t`Could not load the desktop. This device cannot reach the screen URL.`,
-                    );
-                  }}
-                />
-              ) : (
-                <View
-                  style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}
-                >
-                  <Text style={{ color: tokens.mutedForeground, textAlign: "center" }}>
-                    {placeholder}
-                  </Text>
-                  {retryScreenAction}
-                </View>
-              )}
-            </View>
-            {tabletop ? (
-              // A fixed lower half, so the keyboard lifts the bar without pushing the desktop.
-              <View style={{ height: windowSize.height - tabletop.top, paddingTop: tabletop.gap }}>
-                <KeyboardAvoidingView
-                  behavior="height"
-                  style={{ flex: 1, justifyContent: "flex-end" }}
-                >
-                  {keyboardBar}
-                </KeyboardAvoidingView>
-              </View>
-            ) : (
-              keyboardBar
-            )}
-          </KeyboardAvoidingView>
-        </SafeAreaProvider>
+                onHelp={() => setHelpOpen(true)}
+                onTakeControl={() =>
+                  void bootComputer({ takeControl: true, showProgress: false }).catch(
+                    () => undefined,
+                  )
+                }
+                onToggleTrackpad={() => setTrackpadOn((on) => !on)}
+                onToggleKeyboard={() => setKeyboardOn((on) => !on)}
+                onMenu={onSessionMenu}
+              />
+            </KeyboardAvoidingView>
+            <ComputerHelpSheet open={helpOpen} onClose={() => setHelpOpen(false)} />
+          </SafeAreaProvider>
+        </GestureHandlerRootView>
       </Modal>
     </ScrollView>
   );
@@ -852,10 +888,15 @@ function ScreenWebView({
       key={`${nativeKeyboard ? "keys" : "view"}:${sourceUrl.current}`}
       source={{ uri: sourceUrl.current }}
       injectedJavaScriptBeforeContentLoaded={
-        nativeKeyboard ? NATIVE_COMPUTER_KEYBOARD_BOOT : undefined
+        nativeKeyboard ? NATIVE_COMPUTER_KEYBOARD_BOOT + CLIPBOARD_BRIDGE_SCRIPT : undefined
       }
       injectedJavaScript={
-        nativeKeyboard && keyboardSession ? computerKeyboardReadyProbe(keyboardSession) : undefined
+        nativeKeyboard && keyboardSession
+          ? computerKeyboardReadyProbe(keyboardSession) +
+            FIT_DESKTOP_SCRIPT +
+            POINTER_GESTURES_SCRIPT +
+            TRACKPAD_INSTALL_SCRIPT
+          : undefined
       }
       onMessage={(event) => {
         const state = fromScreenPage(
@@ -897,7 +938,3 @@ function ScreenWebView({
     />
   );
 }
-
-const styles = StyleSheet.create({
-  sharedBrowser: { fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 },
-});
