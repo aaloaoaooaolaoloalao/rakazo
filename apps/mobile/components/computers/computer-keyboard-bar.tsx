@@ -21,10 +21,16 @@ const DELETE_KEY_PRESS_MS = 50;
 export function ComputerKeyboardBar({
   active,
   onCommand,
+  keyboardOnly,
 }: {
   /** False once the screen is closing; the bar can stay mounted while it animates away. */
   active: boolean;
   onCommand: (command: ComputerKeyboardCommand) => void;
+  /**
+   * Only the system keyboard, opened and closed from outside instead of from the bar, which
+   * shows no keys of its own; `onClose` follows the keyboard dismissed by the person.
+   */
+  keyboardOnly?: { open: boolean; onClose: () => void };
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -57,6 +63,14 @@ export function ComputerKeyboardBar({
     keepOpen.current = false;
     inputRef.current?.blur();
   }, [active]);
+
+  const openFromOutside = keyboardOnly?.open;
+  useLayoutEffect(() => {
+    if (openFromOutside === undefined) return;
+    keepOpen.current = openFromOutside && active;
+    if (keepOpen.current) inputRef.current?.focus();
+    else inputRef.current?.blur();
+  }, [openFromOutside, active]);
 
   function latch(next: boolean) {
     control.current = next;
@@ -103,11 +117,13 @@ export function ComputerKeyboardBar({
   }
 
   function onBlur() {
-    if (keepOpen.current) {
+    if (keepOpen.current && !keyboardOnly) {
       inputRef.current?.focus();
       return;
     }
+    keepOpen.current = false;
     setOpen(false);
+    keyboardOnly?.onClose();
   }
 
   function toggle() {
@@ -136,6 +152,31 @@ export function ComputerKeyboardBar({
     { name: "ArrowRight", label: "→", accessibilityLabel: t`Right` },
   ];
 
+  const input = (
+    <TextInput
+      ref={inputRef}
+      onChangeText={onChangeText}
+      onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
+      onSelectionChange={(event) =>
+        onSelectionChange(event.nativeEvent.selection.start, event.nativeEvent.selection.end)
+      }
+      onFocus={() => setOpen(true)}
+      onBlur={onBlur}
+      onSubmitEditing={() => press("Return")}
+      submitBehavior="submit"
+      autoCapitalize="none"
+      autoCorrect={false}
+      spellCheck={false}
+      // Landscape IMEs otherwise take the whole screen with an extract field, hiding
+      // the desktop being typed into.
+      disableFullscreenUI
+      keyboardAppearance={appearance}
+      accessibilityLabel={t`Computer keyboard`}
+      style={styles.input}
+    />
+  );
+  if (keyboardOnly) return <View style={styles.bare}>{input}</View>;
+
   return (
     <View
       style={[
@@ -147,27 +188,7 @@ export function ComputerKeyboardBar({
         },
       ]}
     >
-      <TextInput
-        ref={inputRef}
-        onChangeText={onChangeText}
-        onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
-        onSelectionChange={(event) =>
-          onSelectionChange(event.nativeEvent.selection.start, event.nativeEvent.selection.end)
-        }
-        onFocus={() => setOpen(true)}
-        onBlur={onBlur}
-        onSubmitEditing={() => press("Return")}
-        submitBehavior="submit"
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        // Landscape IMEs otherwise take the whole screen with an extract field, hiding
-        // the desktop being typed into.
-        disableFullscreenUI
-        keyboardAppearance={appearance}
-        accessibilityLabel={t`Computer keyboard`}
-        style={styles.input}
-      />
+      {input}
       <NativeActionButton
         accessibilityLabel={open ? t`Hide keyboard` : t`Show keyboard`}
         icon={{ ios: "keyboard", android: "keypad-outline" }}
@@ -233,6 +254,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
+  bare: { height: 0 },
   toggle: { width: 40 },
   key: { flex: 1, minWidth: 0 },
 });

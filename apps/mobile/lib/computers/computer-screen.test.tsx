@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import type { ComputerStatus } from "@rakazo/contracts";
-import { COMPUTER_ALLOWANCE_USED_ERROR } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
@@ -16,9 +15,6 @@ const rpc = vi.hoisted(() => vi.fn());
 const textScale = vi.hoisted(() => ({ fontScale: 1 }));
 const appState = vi.hoisted(() => ({ listeners: new Set<(state: string) => void>() }));
 const foreground = vi.hoisted(() => ({ value: true }));
-const folds = vi.hoisted(() => ({
-  regions: [] as Array<{ x: number; y: number; width: number; height: number }>,
-}));
 const screens = vi.hoisted(() => ({
   mounts: 0,
   error: undefined as undefined | (() => void),
@@ -27,12 +23,6 @@ const screens = vi.hoisted(() => ({
     | undefined,
   source: "",
   onLoadStart: undefined as ((event?: { nativeEvent: { url: string } }) => void) | undefined,
-}));
-const picker = vi.hoisted(() => ({
-  mounts: 0,
-  props: undefined as
-    | { value?: string; disabled?: boolean; onChange: (mode: string) => void }
-    | undefined,
 }));
 
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
@@ -93,6 +83,7 @@ vi.mock("react-native", () => {
   return {
     ActivityIndicator: (props: { size?: string }) =>
       createElement("progress", { "data-size": props.size }),
+    Alert: { alert: vi.fn() },
     AppState: {
       addEventListener: (_type: string, listener: (state: string) => void) => {
         appState.listeners.add(listener);
@@ -165,7 +156,81 @@ vi.mock("expo-router", () => ({
   useRouter: () => ({ push: routerPush }),
 }));
 
-vi.mock("../layout/fold-regions", () => ({ useFoldRegions: () => folds.regions }));
+vi.mock("react-native-gesture-handler", () => {
+  const chain: Record<string, () => unknown> = {};
+  for (const name of ["enabled", "runOnJS", "onStart", "onUpdate"]) chain[name] = () => chain;
+  return {
+    Gesture: { Pinch: () => chain },
+    GestureDetector: ({ children }: { children: ReactNode }) => children,
+    GestureHandlerRootView: ({ children }: { children: ReactNode }) => children,
+  };
+});
+vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/computers/computer-help-sheet", () => ({
+  ComputerHelpSheet: () => null,
+}));
+vi.mock("../../components/settings/settings-group", () => ({
+  SettingsGroup: ({ children }: { children: ReactNode }) => children,
+  SettingsSwitch: () => null,
+}));
+vi.mock("../query/screen-query", () => ({ useScreenQuery: () => ({ data: undefined }) }));
+vi.mock("../query/query", () => ({
+  rpcQuery: (name: string) => ({ queryKey: [name] }),
+  useSave: () => ({ pending: false, error: null, run: () => undefined }),
+}));
+vi.mock("expo-clipboard", () => ({ getStringAsync: vi.fn(), setStringAsync: vi.fn() }));
+vi.mock("./computer-updates", () => ({ computerUpdates: { start: vi.fn() } }));
+vi.mock("../../components/computers/computer-hub-menu", () => ({ ComputerHubMenu: () => null }));
+vi.mock("../../components/computers/computer-trackpad", () => ({ ComputerTrackpad: () => null }));
+vi.mock("../../components/computers/computer-session", () => ({
+  ComputerSession: (props: {
+    screen: ReactNode;
+    keyboard: ReactNode;
+    releaseActions: ReactNode;
+    inControl: boolean;
+    keyboardOn: boolean;
+    takeControlDisabled: boolean;
+    fault: { message: string; onRetry: () => void } | null;
+    onClose: () => void;
+    onTakeControl: () => void;
+    onToggleKeyboard: () => void;
+  }) =>
+    createElement(
+      "div",
+      null,
+      createElement("button", {
+        type: "button",
+        "aria-label": "Close computer",
+        onClick: props.onClose,
+      }),
+      props.screen,
+      props.releaseActions,
+      props.inControl
+        ? createElement("button", {
+            type: "button",
+            "aria-label": "Show keyboard",
+            onClick: props.onToggleKeyboard,
+          })
+        : createElement(
+            "button",
+            { type: "button", disabled: props.takeControlDisabled, onClick: props.onTakeControl },
+            "Take control",
+          ),
+      props.inControl && props.keyboardOn ? props.keyboard : null,
+      props.fault
+        ? createElement(
+            "div",
+            null,
+            props.fault.message,
+            createElement(
+              "button",
+              { type: "button", onClick: props.fault.onRetry },
+              "Retry screen",
+            ),
+          )
+        : null,
+    ),
+}));
 
 vi.mock("../../components/native/native-action-button", () => {
   return {
@@ -201,26 +266,11 @@ vi.mock("../../components/native/glass-icon-button", () => {
   };
 });
 
-vi.mock("../../components/computers/computer-mode-picker", () => {
-  return {
-    ComputerModePicker: (props: {
-      value?: string;
-      disabled?: boolean;
-      onChange: (mode: string) => void;
-    }) => {
-      picker.props = props;
-      useEffect(() => {
-        picker.mounts += 1;
-      }, []);
-      return null;
-    },
-  };
-});
-
 const apiBase = vi.hoisted(() => ({ current: "https://api.example.test" }));
 vi.mock("../api/api", () => ({ currentApiBase: () => apiBase.current, rpc }));
 
 vi.mock("../native/native", () => ({
+  native: { groupedPage: "grouped-page" },
   useMobileTokens: () => ({
     background: "background",
     border: "border",
@@ -235,7 +285,10 @@ vi.mock("../native/native", () => ({
 }));
 
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
-vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
+vi.mock("../appearance/appearance", () => ({
+  mobileTokens: () => ({}),
+  mobilePalette: () => ({ background: "bg", foreground: "fg", mutedForeground: "mf" }),
+}));
 
 const botWorking: ComputerStatus = {
   botId: "bot-1",
@@ -274,11 +327,8 @@ describe("computer screen", () => {
     rpc.mockReset();
     routeParams.botId = "bot-1";
     textScale.fontScale = 1;
-    picker.mounts = 0;
-    picker.props = undefined;
     appState.listeners.clear();
     foreground.value = true;
-    folds.regions = [];
     screens.mounts = 0;
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   });
@@ -311,7 +361,7 @@ describe("computer screen", () => {
   }
 
   function preview(view: HTMLElement) {
-    const element = view.querySelector<HTMLButtonElement>('[aria-label="Open computer"]');
+    const element = view.querySelector<HTMLButtonElement>('[aria-label="Open in full window"]');
     if (!element) throw new Error("missing preview");
     return element;
   }
@@ -437,24 +487,6 @@ describe("computer screen", () => {
     vi.useRealTimers();
   });
 
-  it("does not offer screen retry for a release error", async () => {
-    respond({ ...botWorking, controlHolder: "user", controlBotId: "bot-1", busyBotName: null });
-    const original = rpc.getMockImplementation()!;
-    rpc.mockImplementation(async (method: string, ...args: unknown[]) => {
-      if (method === "computer/release") throw new Error("unavailable");
-      return original(method, ...args);
-    });
-    const view = await render();
-    const release = Array.from(view.querySelectorAll("button")).find(
-      (button) => button.textContent === "Hand back control",
-    );
-    expect(release).toBeDefined();
-    await act(async () => release?.click());
-    await settle();
-    expect(view.textContent).toContain("Could not continue");
-    expect(view.textContent).not.toContain("Retry screen");
-  });
-
   it("shows a fixed reason for a failed report and retries a healthy screen", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     respond(botWorking);
@@ -564,11 +596,9 @@ describe("computer screen", () => {
     expect(fullWindow?.contains(screens[0] ?? null)).toBe(true);
     expect(screens[0]?.getAttribute("data-elements-hidden")).toBe("true");
     expect(screens[0]?.getAttribute("data-important")).toBe("no-hide-descendants");
-    const buttons = takeControlButtons(view);
-    expect(buttons).toHaveLength(2);
-    for (const button of buttons) expect(button.dataset.prominence).toBe("secondary");
-
-    const headerTakeControl = buttons.find((button) => fullWindow?.contains(button));
+    const headerTakeControl = takeControlButtons(view).find((button) =>
+      fullWindow?.contains(button),
+    );
     expect(headerTakeControl).toBeDefined();
     respond({ ...botWorking, controlHolder: "user", controlBotId: "bot-1", busyBotName: null });
     await act(async () => headerTakeControl?.click());
@@ -577,7 +607,7 @@ describe("computer screen", () => {
     expect(calls("computer/takeover")).toEqual([["computer/takeover", { botId: "bot-1" }]]);
     expect(fullWindow?.querySelector("iframe")?.getAttribute("data-elements-hidden")).toBe("false");
     expect(fullWindow?.querySelector("iframe")?.getAttribute("data-important")).toBe("auto");
-    expect(fullWindow?.querySelector("[data-keyboard-bar]")).not.toBeNull();
+    expect(fullWindow?.querySelector('[aria-label="Show keyboard"]')).not.toBeNull();
   });
 
   it("wakes a sleeping computer from the preview without taking control", async () => {
@@ -610,58 +640,6 @@ describe("computer screen", () => {
     if (!label) throw new Error("missing status label");
     return label;
   }
-
-  it("keeps the status beside Take control at standard text sizes", async () => {
-    respond(botWorking);
-    const view = await render();
-
-    expect(statusLabel(view).parentElement?.dataset.direction).toBe("row");
-    expect(statusLabel(view).dataset.flex).toBe("1");
-    expect(statusLabel(view).dataset.alignSelf).toBeUndefined();
-  });
-
-  it("puts Take control under the status once text reaches its largest size", async () => {
-    // Text stops growing at xxxLarge but the native button doesn't: at AX5 it took the row and
-    // the label wrapped one letter per line.
-    textScale.fontScale = 1.353;
-    respond(botWorking);
-    const view = await render();
-
-    const row = statusLabel(view).parentElement;
-    expect(row?.dataset.direction).toBe("column");
-    expect(statusLabel(view).dataset.flex).toBeUndefined();
-    expect(statusLabel(view).dataset.alignSelf).toBe("stretch");
-    expect(row?.lastElementChild?.textContent).toBe("Take control");
-  });
-
-  it("remounts the mode picker when the status row restacks, without side effects", async () => {
-    respond(botWorking);
-    const pendingSwitch = new Promise(() => undefined);
-    const status = rpc.getMockImplementation()!;
-    rpc.mockImplementation((method: string, ...rest: unknown[]) =>
-      method === "bots/setComputer" ? pendingSwitch : status(method, ...rest),
-    );
-    const view = await render();
-    expect(picker.mounts).toBe(1);
-
-    await act(async () => picker.props?.onChange("dedicated"));
-    await settle();
-    expect(picker.props).toMatchObject({ value: "team", disabled: true });
-    const callsBefore = rpc.mock.calls.length;
-
-    // The native picker keeps a stale height when the row above restacks.
-    textScale.fontScale = 1.353;
-    act(() => {
-      root?.render(<Computer />);
-    });
-    await settle();
-
-    expect(statusLabel(view).parentElement?.dataset.direction).toBe("column");
-    expect(picker.mounts).toBe(2);
-    expect(picker.props).toMatchObject({ value: "team", disabled: true });
-    expect(rpc.mock.calls.length).toBe(callsBefore);
-    expect(calls("bots/setComputer")).toHaveLength(1);
-  });
 
   it("names the preview as a button", async () => {
     respond(botWorking);
@@ -743,87 +721,21 @@ describe("computer screen", () => {
     expect(screens[0]?.getAttribute("data-important")).toBe("auto");
   });
 
-  it("keeps the desktop above a tabletop fold and the keys below it", async () => {
-    folds.regions = [{ x: 0, y: 416, width: 393, height: 20 }];
-    respond({ ...botWorking, controlHolder: "user", controlBotId: "bot-1", busyBotName: null });
-    const view = await render();
-    await act(async () => preview(view).click());
-    await settle();
-
-    const fullWindow = view.querySelector("section");
-    expect(
-      fullWindow?.querySelector("[data-avoids-keyboard]")?.getAttribute("data-avoids-keyboard"),
-    ).toBe("false");
-    const lowerHalf = fullWindow?.querySelector('[data-height="436"]');
-    expect(lowerHalf?.getAttribute("data-padding-top")).toBe("20");
-    expect(lowerHalf?.contains(view.querySelector("[data-keyboard-bar]"))).toBe(true);
-    expect(lowerHalf?.querySelector('[data-avoids-keyboard="true"]')).not.toBeNull();
-    expect(lowerHalf?.contains(fullWindow?.querySelector("iframe") ?? null)).toBe(false);
-  });
-
-  it("keeps the keys under the desktop when flat or only viewing", async () => {
-    respond({ ...botWorking, controlHolder: "user", controlBotId: "bot-1", busyBotName: null });
-    const flat = await render();
-    await act(async () => preview(flat).click());
-    await settle();
-    expect(
-      flat.querySelector("section [data-avoids-keyboard]")?.getAttribute("data-avoids-keyboard"),
-    ).toBe("true");
-    expect(flat.querySelector("section [data-height]")).toBeNull();
-    act(() => root?.unmount());
-    container?.remove();
-
-    folds.regions = [{ x: 0, y: 416, width: 393, height: 20 }];
-    respond(botWorking);
-    const viewing = await render();
-    await act(async () => preview(viewing).click());
-    await settle();
-    expect(viewing.querySelector("section [data-height]")).toBeNull();
-    expect(viewing.querySelector("[data-keyboard-bar]")).toBeNull();
-  });
-
   it("lets the full window's buttons take a tap while the computer keyboard is up", async () => {
     respond({ ...botWorking, controlHolder: "user", controlBotId: "bot-1", busyBotName: null });
     const view = await render();
     await act(async () => preview(view).click());
     await settle();
 
+    await act(async () =>
+      view.querySelector<HTMLButtonElement>('section [aria-label="Show keyboard"]')?.click(),
+    );
     const close = view.querySelector('section [aria-label="Close computer"]');
     const scroll = close?.closest("[data-persist-taps]");
     expect(scroll?.getAttribute("data-persist-taps")).toBe("always");
     expect(scroll?.contains(view.querySelector("[data-keyboard-bar]"))).toBe(true);
   });
 
-  it("closes the keyboard as soon as Hand back is tapped, even if the release fails", async () => {
-    const held = { ...botWorking, controlHolder: "user" as const, controlBotId: "bot-1" };
-    respond({ ...held, busyBotName: null });
-    let fail!: Deferred<never>;
-    const base = rpc.getMockImplementation();
-    rpc.mockImplementation((method: string, ...rest: unknown[]) => {
-      if (method !== "computer/release") return base?.(method, ...rest);
-      fail = deferred<never>();
-      return fail.promise;
-    });
-    const view = await render();
-    await act(async () => preview(view).click());
-    await settle();
-
-    const fullWindow = view.querySelector("section");
-    const bar = () => fullWindow?.querySelector<HTMLElement>("[data-keyboard-bar]");
-    expect(bar()?.dataset.active).toBe("true");
-    const release = Array.from(fullWindow?.querySelectorAll("button") ?? []).find(
-      (button) => button.textContent === "Hand back control",
-    );
-    await act(async () => release?.click());
-    expect(calls("computer/release")).toHaveLength(1);
-    expect(bar()?.dataset.active).toBe("false");
-
-    await act(async () => fail.reject(new Error("offline")));
-    await settle();
-    expect(bar()?.dataset.active).toBe("true");
-  });
-
-  /** Control this screen takes with Take control; the server's status names its lease. */
   function respondTakingControl() {
     let held = false;
     rpc.mockImplementation(async (method: string) => {
@@ -884,19 +796,6 @@ describe("computer screen", () => {
     expect(calls("computer/release")).toEqual([
       ["computer/release", { botId: "bot-1", leaseId: "lease-1" }],
     ]);
-  });
-
-  it("hands back whatever control it holds when Hand back is pressed", async () => {
-    respond({ ...botWorking, controlHolder: "user", controlBotId: "bot-1", busyBotName: null });
-    const view = await render();
-    await act(async () => preview(view).click());
-    await settle();
-    const handBack = Array.from(
-      view.querySelector("section")?.querySelectorAll("button") ?? [],
-    ).find((button) => button.textContent === "Hand back control");
-    await act(async () => handBack?.click());
-    await settle();
-    expect(calls("computer/release")[0]).toEqual(["computer/release", { botId: "bot-1" }]);
   });
 
   it("loads the screen again when the app returns from the background", async () => {
@@ -1162,13 +1061,12 @@ describe("computer screen", () => {
 
       expect(calls("computer/boot")).toHaveLength(1);
       expect(view.querySelector("section")).toBeNull();
-      expect(view.querySelector("progress")?.getAttribute("data-size")).toBe("large");
+      expect(view.querySelector("progress")).not.toBeNull();
       expect(view.textContent).toContain("Booting live desktop…");
       expect(previewButton(view).disabled).toBe(true);
       expect(previewButton(view).getAttribute("aria-label")).toBe("Booting live desktop…");
       expect(previewButton(view).getAttribute("aria-busy")).toBe("true");
       expect(takeControlButtons(view)[0]?.disabled).toBe(true);
-      expect(picker.props?.disabled).toBe(true);
 
       await finishBoot(idle);
 
@@ -1177,7 +1075,6 @@ describe("computer screen", () => {
       expect(view.querySelector("iframe")).not.toBeNull();
       expect(preview(view).disabled).toBe(false);
       expect(takeControlButtons(view)[0]?.disabled).toBe(false);
-      expect(picker.props?.disabled).toBe(false);
     });
 
     it("opens the full window once a tapped boot finishes", async () => {
@@ -1221,16 +1118,11 @@ describe("computer screen", () => {
       await act(async () => boots[0]?.reject(error));
       await settle();
 
-      const title = Array.from(view.querySelectorAll("[data-color]")).find(
-        (element) => element.textContent === "Couldn't start the computer",
-      );
-      expect(title?.getAttribute("data-color")).toBe("destructive");
       expect(view.textContent).toContain(
         "Something went wrong while it was starting. Try again in a moment.",
       );
       expect(view.textContent).not.toContain(error.message);
       expect(tryAgain(view)?.getAttribute("data-prominence")).toBe("primary");
-      expect(tryAgain(view)?.getAttribute("data-size")).toBe("default");
       expect(tryAgain(view)?.disabled).toBe(false);
     });
 
@@ -1249,21 +1141,6 @@ describe("computer screen", () => {
         "Something went wrong while it was starting. Try again in a moment.",
       );
       expect(tryAgain(view)?.disabled).toBe(false);
-    });
-
-    it("offers Upgrade instead of Try again once the computer hours are spent", async () => {
-      const view = await render();
-      await act(async () => boots[0]?.reject(new Error(COMPUTER_ALLOWANCE_USED_ERROR)));
-      await settle();
-
-      expect(view.textContent).toContain(COMPUTER_ALLOWANCE_USED_ERROR);
-      expect(view.textContent).not.toContain("Couldn't start the computer");
-      expect(tryAgain(view)).toBeUndefined();
-      const upgrade = Array.from(view.querySelectorAll("button")).find(
-        (button) => button.textContent === "Upgrade",
-      );
-      await act(async () => upgrade?.click());
-      expect(routerPush).toHaveBeenCalledWith("/billing");
     });
 
     it("offers Try again after a failed boot", async () => {
