@@ -59,6 +59,14 @@
         "EXPO_PUBLIC_SPARK": "1",
         "EXPO_PUBLIC_API_URL": "https://34-165-87-142.sslip.io"
       }
+    },
+    "spark-android-apk": {
+      "extends": "spark-production",
+      "distribution": "internal",
+      "channel": "spark-production",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {
