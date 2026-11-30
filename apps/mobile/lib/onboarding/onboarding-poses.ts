@@ -106,34 +106,40 @@ export function posesFor(kind: OnboardingStageKind): readonly OnboardingPose[] {
 }
 
 export function stageHeight(kind: OnboardingStageKind): number {
-  return kind === "listening" ? 170 : 260;
+  switch (kind) {
+    case "hero":
+      return 0;
+    case "listening":
+      return 96;
+    case "building":
+    case "celebrate":
+      return 140;
+    case "welcome":
+    case "around":
+    case "burden":
+    case "mailCalendar":
+    case "team":
+    case "calm":
+      return 112;
+    default: {
+      const unreachable: never = kind;
+      return unreachable;
+    }
+  }
 }
 
-export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+export type OnboardingStep = 1 | 2 | 3 | 4;
 
-export function stageKindFor(
-  step: OnboardingStep,
-  creating: "idle" | "building" | "ready",
-): OnboardingStageKind {
+export function stageKindFor(step: OnboardingStep): OnboardingStageKind {
   switch (step) {
     case 1:
-      return "welcome";
-    case 2:
       return "listening";
-    case 3:
+    case 2:
       return "around";
-    case 4:
-      return "burden";
-    case 5:
-      return "mailCalendar";
-    case 6:
+    case 3:
       return "team";
-    case 7:
+    case 4:
       return "hero";
-    case 8:
-      return creating === "building" ? "building" : creating === "ready" ? "celebrate" : "team";
-    case 9:
-      return "calm";
     default: {
       const unreachable: never = step;
       return unreachable;
@@ -141,6 +147,4 @@ export function stageKindFor(
   }
 }
 
-export function isStoryStep(step: OnboardingStep): boolean {
-  return step === 1 || step === 9;
-}
+export const ONBOARDING_STEP_COUNT = 4;

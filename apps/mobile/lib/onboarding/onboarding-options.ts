@@ -137,9 +137,45 @@ export function onboardingSuggestions(answers: {
   return picked.map((rule) => rule.id);
 }
 
+const ROLE_SHAPE: Record<OnboardingRole, number> = {
+  developer: 5,
+  owner: 2,
+  marketing: 8,
+  student: 9,
+  freelancer: 7,
+  other: 0,
+};
+
+const SHAPE_COUNT = 14;
+
+/** Keeps a Hebrew name and the English "'s agent" in one left-to-right run. */
+function leftToRight(value: string): string {
+  return `\u2066${value}\u2069`;
+}
+
 export function suggestedAgentName(name: string): string {
   const trimmed = name.trim();
-  return trimmed ? `${trimmed}'s agent` : "Agent";
+  return trimmed ? leftToRight(`${trimmed}'s agent`) : "Agent";
+}
+
+/** Every task the role can hand to the agent. Pains and tools no longer have their own screens. */
+export function helpForRole(role: OnboardingRole | null): readonly string[] {
+  if (!role) return [];
+  return SUGGESTIONS[role].map((rule) => rule.id);
+}
+
+/** Tone follows how much they asked for, so the look screen does not ask again. */
+export function toneForHelp(tasks: readonly string[]): OnboardingTone {
+  if (tasks.length >= 4) return "detailed";
+  if (tasks.length <= 1) return "short";
+  return "friendly";
+}
+
+/** Shape follows the role and the chosen help, so the look screen only asks for a color. */
+export function shapeForAnswers(role: OnboardingRole | null, tasks: readonly string[]): number {
+  const base = role ? ROLE_SHAPE[role] : 0;
+  const extra = tasks.reduce((sum, id) => sum + id.length, 0) % 3;
+  return (base + extra) % SHAPE_COUNT;
 }
 
 export function keptIds(selected: readonly string[], allowed: readonly string[]): string[] {

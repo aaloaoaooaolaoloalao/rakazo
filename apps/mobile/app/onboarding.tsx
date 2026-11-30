@@ -1,8 +1,10 @@
+import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import { resolveBotAvatarSet } from "@rakazo/contracts";
 import {
+  botLookState,
   botLookWithShape,
   newBotLook,
   newBotLookInput,
@@ -12,11 +14,22 @@ import {
 import { botColors } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
 import { Stack, useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
-import { BotLookPicker } from "../components/bots/bot-look-picker";
+import { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SparkHeroAvatar } from "../components/bots/spark-morph-avatar";
-import { OnboardingChoices, OnboardingField } from "../components/onboarding/onboarding-choice";
+import {
+  OnboardingChoices,
+  OnboardingColors,
+  OnboardingField,
+} from "../components/onboarding/onboarding-choice";
 import {
   OnboardingContinue,
   OnboardingProgress,
@@ -25,9 +38,10 @@ import {
   OnboardingTopBar,
 } from "../components/onboarding/onboarding-chrome";
 import { OnboardingStage } from "../components/onboarding/onboarding-stage";
+import { loadSessionToken } from "../lib/api/session";
 import { errorText } from "../lib/api/user-error";
+import { updateAccountName } from "../lib/auth/api-auth";
 import { createInboxBot } from "../lib/inbox/create-inbox-bot";
-import { hapticSuccess } from "../lib/native/haptics";
 import { useMobileTokens } from "../lib/native/native";
 import { registerPushToken } from "../lib/notifications/push";
 import {
@@ -36,29 +50,30 @@ import {
   useOnboardingScreenCopy,
   useOpeningMessage,
 } from "../lib/onboarding/onboarding-copy";
+import {
+  clearOnboardingDraft,
+  loadOnboardingDraft,
+  saveOnboardingDraft,
+} from "../lib/onboarding/onboarding-draft";
 import type { OnboardingAnswers, OnboardingRole } from "../lib/onboarding/onboarding-options";
 import {
   EMPTY_ONBOARDING_ANSWERS,
-  keptIds,
-  onboardingSuggestions,
-  painsForRole,
-  suggestedAgentName,
-  toolsForRole,
+  helpForRole,
+  shapeForAnswers,
+  toneForHelp,
 } from "../lib/onboarding/onboarding-options";
-import type { OnboardingStep } from "../lib/onboarding/onboarding-poses";
-import { isStoryStep, stageKindFor } from "../lib/onboarding/onboarding-poses";
+import type { OnboardingStageKind, OnboardingStep } from "../lib/onboarding/onboarding-poses";
+import { ONBOARDING_STEP_COUNT, stageKindFor } from "../lib/onboarding/onboarding-poses";
 import { markOnboardingSeen } from "../lib/onboarding/onboarding-seen";
 import { accountRpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { sparkProductEnabled } from "../lib/spark/product";
 import { sparkScreen } from "../lib/spark/spark-screen";
 
-const BLOB_SHAPE = 5;
-
 type Look = ReturnType<typeof newBotLook>;
+type FinishPhase = "creating" | "notify";
 
-function toggle(list: string[], id: string, multiple: boolean) {
-  if (!multiple) return [id];
+function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 }
 
@@ -69,32 +84,76 @@ export default function OnboardingRoute() {
 function Onboarding() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
-  const me = useScreenQuery(accountRpcQuery("me"));
+  const [hydrated, setHydrated] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const me = useScreenQuery(accountRpcQuery("me"), { enabled: signedIn });
   const [answers, setAnswers] = useState<OnboardingAnswers>(EMPTY_ONBOARDING_ANSWERS);
   const [step, setStep] = useState<OnboardingStep>(1);
+  const [phase, setPhase] = useState<"questions" | "awaiting-auth">("questions");
+  const [finish, setFinish] = useState<FinishPhase | null>(null);
   const [forward, setForward] = useState(true);
   const [width, setWidth] = useState(0);
   const [creating, setCreating] = useState<"idle" | "building" | "ready">("idle");
   const [look, setLook] = useState<Look>(() => {
     const fresh = newBotLook();
-    return { ...fresh, color: botLookWithShape(botColors[4], BLOB_SHAPE) };
+    return { ...fresh, color: botColors[4] };
   });
   const created = useRef(false);
   const chat = useRef<Href | null>(null);
+  const checkedBots = useRef(false);
   const avatarSet: BotAvatarSet = me.data ? resolveBotAvatarSet(me.data.botAvatarSet) : "organic";
   const copy = useOnboardingScreenCopy(answers);
   const labels = useOnboardingLabels();
   const opening = useOpeningMessage(answers);
-  const suggestions = onboardingSuggestions(answers);
-  const kind = stageKindFor(step, creating);
+  const plainColor = botLookState(look.color).color;
+  const shape = shapeForAnswers(answers.role, answers.tasks);
+  const shapedColor = botLookWithShape(plainColor, shape);
+  const previewLook = { ...look, color: shapedColor };
+  const kind: OnboardingStageKind =
+    finish === "notify"
+      ? "calm"
+      : finish === "creating"
+        ? creating === "ready"
+          ? "celebrate"
+          : "building"
+        : stageKindFor(step);
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([loadOnboardingDraft(), loadSessionToken()]).then(([draft, token]) => {
+      if (cancelled) return;
+      if (draft) {
+        setAnswers(draft.answers);
+        setStep(draft.step);
+        setPhase(draft.phase);
+        setLook({ id: draft.lookId, identity: draft.identity, color: draft.color });
+        if (draft.phase === "awaiting-auth" && token) setFinish("creating");
+      }
+      setSignedIn(Boolean(token));
+      setHydrated(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || finish) return;
+    void saveOnboardingDraft({
+      step,
+      phase,
+      answers,
+      color: plainColor,
+      lookId: look.id,
+      identity: look.identity,
+    });
+  }, [answers, finish, hydrated, look.id, look.identity, phase, plainColor, step]);
 
   useTimeout(
-    () => {
-      setForward(true);
-      setStep(9);
-    },
-    creating === "ready" && step === 8 ? 900 : null,
+    () => setFinish("notify"),
+    creating === "ready" && finish === "creating" ? 900 : null,
     creating,
   );
 
@@ -103,6 +162,9 @@ function Onboarding() {
       input: { name: string; color: string; id?: string; avatarFamily?: number },
       send,
     ) => {
+      const existing = await send("bots/list", undefined).catch(() => null);
+      if (existing === null) throw new Error(t`Could not create agent`);
+      if (existing.length > 0) return "exists" as const;
       const outcome = await createInboxBot({
         input,
         send,
@@ -120,78 +182,125 @@ function Onboarding() {
       return outcome;
     },
     onSaved: (outcome) => {
+      if (outcome === "exists") {
+        void leaveWithoutCreating();
+        return;
+      }
       if (outcome === "created") {
         created.current = true;
         setCreating("ready");
-        hapticSuccess();
         return;
       }
       setCreating("idle");
-      if (me.data?.userId) void markOnboardingSeen(me.data.userId);
-      router.replace("/");
+      setFinish(null);
     },
     onFailed: () => setCreating("idle"),
   });
 
+  useEffect(() => {
+    if (!hydrated || !signedIn || finish !== "creating" || checkedBots.current) return;
+    if (creating !== "idle" || created.current) return;
+    checkedBots.current = true;
+    setCreating("building");
+    const profileName = answers.name.trim();
+    if (profileName) void updateAccountName(profileName).catch(() => undefined);
+    creation.run({
+      name: agentNameFor(answers),
+      ...newBotLookInput(avatarSet, previewLook),
+      id: look.id,
+    });
+  }, [answers, avatarSet, creating, creation, hydrated, look.id, previewLook, signedIn, finish]);
+
   function go(next: OnboardingStep, isForward: boolean) {
-    if (isForward && next === 7) {
-      setAnswers((current) =>
-        current.agentName.trim()
-          ? current
-          : { ...current, agentName: suggestedAgentName(current.name) },
-      );
-    }
     setForward(isForward);
     setStep(next);
-  }
-
-  function skip() {
-    if (step === 9) {
-      void finish(false);
-      return;
-    }
-    if (step < 9) go((step + 1) as OnboardingStep, true);
+    setPhase("questions");
   }
 
   function next() {
-    if (step === 8) {
-      if (created.current) {
-        go(9, true);
+    if (finish === "notify") {
+      void finishFlow(true);
+      return;
+    }
+    if (step === 4) {
+      const nextAnswers = {
+        ...answers,
+        tone: toneForHelp(answers.tasks),
+      };
+      setAnswers(nextAnswers);
+      if (signedIn) {
+        checkedBots.current = false;
+        setCreating("idle");
+        setPhase("awaiting-auth");
+        void saveOnboardingDraft({
+          step: 4,
+          phase: "awaiting-auth",
+          answers: nextAnswers,
+          color: plainColor,
+          lookId: look.id,
+          identity: look.identity,
+        });
+        setFinish("creating");
         return;
       }
-      setCreating("building");
-      creation.run({
-        name: agentNameFor(answers),
-        ...newBotLookInput(avatarSet, look),
-        id: look.id,
-      });
+      setPhase("awaiting-auth");
+      void saveOnboardingDraft({
+        step: 4,
+        phase: "awaiting-auth",
+        answers: nextAnswers,
+        color: plainColor,
+        lookId: look.id,
+        identity: look.identity,
+      }).then(() => router.replace("/sign-in"));
       return;
     }
-    if (step === 9) {
-      void finish(true);
-      return;
-    }
-    if (step < 9) go((step + 1) as OnboardingStep, true);
+    go((step + 1) as OnboardingStep, true);
   }
 
-  async function finish(allow: boolean) {
+  async function leaveWithoutCreating() {
+    await clearOnboardingDraft();
+    if (me.data?.userId) await markOnboardingSeen(me.data.userId);
+    router.replace("/");
+  }
+
+  async function finishFlow(allow: boolean) {
     if (allow) await registerPushToken();
+    await clearOnboardingDraft();
     if (me.data?.userId) await markOnboardingSeen(me.data.userId);
     router.replace(chat.current ?? "/");
   }
 
-  const ready = canContinue(step, answers);
-  const showSkip = step !== 1 && step !== 8;
-  const continueLabel =
-    step === 1
-      ? copy.start
-      : step === 8
-        ? creation.pending
-          ? copy.creating
-          : copy.create
-        : step === 9
-          ? copy.allow
-          : copy.continue;
+  if (!hydrated) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: tokens.background,
+        }}
+      >
+        <ActivityIndicator color={tokens.mutedForeground} />
+      </View>
+    );
+  }
+
+  const questioning = finish === null;
+  const ready = questioning ? canContinue(step, answers) : true;
+  const continueLabel = finish === "notify" ? copy.allow : copy.continue;
+  const title =
+    finish === "notify"
+      ? copy.notifyTitle
+      : finish === "creating"
+        ? copy.creatingTitle
+        : titleFor(step, copy);
+  const body =
+    finish === "notify"
+      ? copy.notifyBody
+      : finish === "creating"
+        ? copy.creatingBody
+        : bodyFor(step, copy);
+  const motionKey = finish === "notify" ? 6 : finish === "creating" ? 5 : step;
 
   return (
     <KeyboardAvoidingView
@@ -199,48 +308,80 @@ function Onboarding() {
       style={{ flex: 1, backgroundColor: tokens.background }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
-      <Stack.Screen options={{ headerShown: false, gestureEnabled: step === 1 }} />
-      <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }}>
-        <OnboardingProgress step={step} />
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: step === 1 && questioning }} />
+      <View
+        style={{
+          flex: 1,
+          paddingHorizontal: 24,
+          paddingTop: insets.top + 4,
+          paddingBottom: Math.max(insets.bottom, 12),
+        }}
+      >
+        {questioning ? <OnboardingProgress step={step} total={ONBOARDING_STEP_COUNT} /> : null}
         <OnboardingTopBar
-          showBack={step > 1}
-          showSkip={showSkip}
+          showBack={questioning && step > 1}
+          showSkip={finish === "notify"}
           backLabel={copy.back}
-          skipLabel={step === 9 ? copy.later : copy.skip}
+          skipLabel={copy.later}
           onBack={() => go(Math.max(1, step - 1) as OnboardingStep, false)}
-          onSkip={skip}
+          onSkip={() => void finishFlow(false)}
         />
-        {width > 0 ? (
+        {width > 0 && kind !== "hero" ? (
           <OnboardingStage kind={kind} celebrate={kind === "celebrate"} width={width - 48} />
         ) : null}
-        <OnboardingScreenMotion stepKey={step} forward={forward}>
+        <OnboardingScreenMotion stepKey={motionKey} forward={forward}>
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: 24 }}
+            contentContainerStyle={{ paddingBottom: 12, flexGrow: finish ? 1 : undefined }}
           >
-            <OnboardingTitleBlock title={titleFor(step, copy)} body={bodyFor(step, copy)} />
-            <StepBody
-              step={step}
-              answers={answers}
-              suggestions={suggestions}
-              labels={labels}
-              look={look}
-              avatarSet={avatarSet}
-              agentName={agentNameFor(answers)}
-              error={creation.error ? errorText(creation.error, t`Could not create agent`) : null}
-              onAnswers={setAnswers}
-              onLook={setLook}
-            />
+            <OnboardingTitleBlock title={title} body={body} />
+            {questioning ? (
+              <StepBody
+                step={step}
+                answers={answers}
+                labels={labels}
+                look={previewLook}
+                avatarSet={avatarSet}
+                plainColor={plainColor}
+                colorLabel={(index) => t`Color ${ph({ number: index + 1 })}`}
+                onAnswers={setAnswers}
+                onColor={(color) => setLook((current) => ({ ...current, color }))}
+              />
+            ) : null}
+            {creation.error && finish === "creating" && creating === "idle" ? (
+              <Text accessibilityRole="alert" style={{ color: tokens.destructive, marginTop: 12 }}>
+                {errorText(creation.error, t`Could not create agent`)}
+              </Text>
+            ) : null}
           </ScrollView>
         </OnboardingScreenMotion>
-        <OnboardingContinue
-          label={continueLabel}
-          disabled={!ready}
-          busy={creation.pending}
-          wait={isStoryStep(step)}
-          stepKey={step}
-          onPress={next}
-        />
+        {finish === "creating" ? null : (
+          <OnboardingContinue
+            label={continueLabel}
+            disabled={!ready}
+            busy={creation.pending}
+            wait={false}
+            stepKey={motionKey}
+            onPress={next}
+          />
+        )}
+        {finish === "creating" && creating === "idle" && creation.error ? (
+          <OnboardingContinue
+            label={copy.continue}
+            disabled={false}
+            busy={false}
+            wait={false}
+            stepKey={motionKey}
+            onPress={() => {
+              setCreating("building");
+              creation.run({
+                name: agentNameFor(answers),
+                ...newBotLookInput(avatarSet, previewLook),
+                id: look.id,
+              });
+            }}
+          />
+        ) : null}
       </View>
     </KeyboardAvoidingView>
   );
@@ -249,22 +390,14 @@ function Onboarding() {
 function canContinue(step: OnboardingStep, answers: OnboardingAnswers) {
   switch (step) {
     case 1:
-    case 8:
-    case 9:
-      return true;
-    case 2:
       return answers.name.trim().length > 0;
-    case 3:
+    case 2:
       return (
         answers.role !== null && (answers.role !== "other" || answers.roleOther.trim().length > 0)
       );
+    case 3:
+      return answers.tasks.length > 0;
     case 4:
-      return answers.pains.length > 0;
-    case 5:
-      return answers.tools.length > 0;
-    case 6:
-      return answers.tasks.length > 0 || answers.taskOther.trim().length > 0;
-    case 7:
       return agentNameFor(answers).trim().length > 0;
     default: {
       const unreachable: never = step;
@@ -276,23 +409,13 @@ function canContinue(step: OnboardingStep, answers: OnboardingAnswers) {
 function titleFor(step: OnboardingStep, copy: ReturnType<typeof useOnboardingScreenCopy>) {
   switch (step) {
     case 1:
-      return copy.welcomeTitle;
-    case 2:
       return copy.nameTitle;
-    case 3:
+    case 2:
       return copy.roleTitle;
+    case 3:
+      return copy.helpTitle;
     case 4:
-      return copy.painTitle;
-    case 5:
-      return copy.toolsTitle;
-    case 6:
-      return copy.tasksTitle;
-    case 7:
       return copy.lookTitle;
-    case 8:
-      return copy.summaryTitle;
-    case 9:
-      return copy.notifyTitle;
     default: {
       const unreachable: never = step;
       return unreachable;
@@ -303,23 +426,13 @@ function titleFor(step: OnboardingStep, copy: ReturnType<typeof useOnboardingScr
 function bodyFor(step: OnboardingStep, copy: ReturnType<typeof useOnboardingScreenCopy>) {
   switch (step) {
     case 1:
-      return copy.welcomeBody;
-    case 2:
       return copy.nameBody;
-    case 3:
+    case 2:
       return copy.roleBody;
+    case 3:
+      return copy.helpBody;
     case 4:
-      return copy.painBody;
-    case 5:
-      return copy.toolsBody;
-    case 6:
-      return copy.tasksBody;
-    case 7:
       return copy.lookBody;
-    case 8:
-      return copy.summaryBody;
-    case 9:
-      return copy.notifyBody;
     default: {
       const unreachable: never = step;
       return unreachable;
@@ -330,32 +443,31 @@ function bodyFor(step: OnboardingStep, copy: ReturnType<typeof useOnboardingScre
 function StepBody({
   step,
   answers,
-  suggestions,
   labels,
   look,
   avatarSet,
-  agentName,
-  error,
+  plainColor,
+  colorLabel,
   onAnswers,
-  onLook,
+  onColor,
 }: {
   step: OnboardingStep;
   answers: OnboardingAnswers;
-  suggestions: string[];
   labels: ReturnType<typeof useOnboardingLabels>;
   look: Look;
   avatarSet: BotAvatarSet;
-  agentName: string;
-  error: string | null;
+  plainColor: string;
+  colorLabel: (index: number) => string;
   onAnswers: (
     next: OnboardingAnswers | ((current: OnboardingAnswers) => OnboardingAnswers),
   ) => void;
-  onLook: (next: Look | ((current: Look) => Look)) => void;
+  onColor: (color: string) => void;
 }) {
   const copy = useOnboardingScreenCopy(answers);
   const tokens = useMobileTokens();
   const identity = newBotPreviewIdentity(avatarSet, look);
-  if (step === 2) {
+  const shownName = agentNameFor(answers);
+  if (step === 1) {
     return (
       <OnboardingField
         autoFocus
@@ -366,7 +478,7 @@ function StepBody({
       />
     );
   }
-  if (step === 3) {
+  if (step === 2) {
     return (
       <>
         <OnboardingChoices
@@ -379,9 +491,8 @@ function StepBody({
             onAnswers((current) => ({
               ...current,
               role,
-              pains: keptIds(current.pains, painsForRole(role)),
-              tools: keptIds(current.tools, toolsForRole(role)),
               tasks: [],
+              tone: "friendly",
             }));
           }}
         />
@@ -396,128 +507,45 @@ function StepBody({
       </>
     );
   }
-  if (step === 4) {
+  if (step === 3) {
     return (
       <OnboardingChoices
-        ids={painsForRole(answers.role)}
-        label={(id) => labels.pains[id] ?? id}
-        selected={answers.pains}
+        ids={helpForRole(answers.role)}
+        label={(id) => labels.tasks[id] ?? id}
+        selected={answers.tasks}
         multiple
         onToggle={(id) =>
-          onAnswers((current) => ({ ...current, pains: toggle(current.pains, id, true) }))
+          onAnswers((current) => {
+            const tasks = toggle(current.tasks, id);
+            return { ...current, tasks, tone: toneForHelp(tasks) };
+          })
         }
       />
     );
   }
-  if (step === 5) {
-    return (
-      <OnboardingChoices
-        ids={toolsForRole(answers.role)}
-        label={(id) => labels.tools[id] ?? id}
-        selected={answers.tools}
-        multiple
-        onToggle={(id) =>
-          onAnswers((current) => ({ ...current, tools: toggle(current.tools, id, true) }))
-        }
-      />
-    );
-  }
-  if (step === 6) {
-    return (
-      <>
-        <OnboardingChoices
-          ids={suggestions}
-          label={(id) => labels.tasks[id] ?? id}
-          selected={answers.tasks}
-          multiple
-          onToggle={(id) =>
-            onAnswers((current) => ({ ...current, tasks: toggle(current.tasks, id, true) }))
-          }
-        />
-        <OnboardingField
-          label={copy.taskPlaceholder}
-          placeholder={copy.taskPlaceholder}
-          value={answers.taskOther}
-          onChangeText={(taskOther) => onAnswers((current) => ({ ...current, taskOther }))}
-        />
-      </>
-    );
-  }
-  if (step === 7) {
-    return (
-      <>
-        <View style={{ alignItems: "center", marginTop: 8 }}>
-          <SparkHeroAvatar color={look.color} identity={identity} size={120} />
-        </View>
-        <OnboardingField
-          label={copy.agentNameLabel}
-          placeholder={copy.agentNameLabel}
-          value={answers.agentName}
-          onChangeText={(agentName) => onAnswers((current) => ({ ...current, agentName }))}
-        />
-        <OnboardingChoices
-          ids={["short", "friendly", "detailed"]}
-          label={(id) => labels.tones[id as "short" | "friendly" | "detailed"]}
-          selected={[answers.tone]}
-          multiple={false}
-          onToggle={(id) =>
-            onAnswers((current) => ({
-              ...current,
-              tone: id as OnboardingAnswers["tone"],
-            }))
-          }
-        />
-        <View style={{ marginTop: 20 }}>
-          <BotLookPicker
-            value={look.color}
-            identity={identity}
-            avatarSet={avatarSet}
-            onChange={(color, picked) =>
-              onLook((current) => ({ ...current, color, identity: picked ?? current.identity }))
-            }
-          />
-        </View>
-      </>
-    );
-  }
-  if (step === 8) {
-    const role = answers.role ? labels.roles[answers.role] : "";
-    const work = [
-      ...answers.tasks.map((id) => labels.tasks[id]).filter(Boolean),
-      answers.taskOther.trim(),
-    ].filter(Boolean);
-    return (
-      <View
-        style={{
-          marginTop: 20,
-          borderRadius: 18,
-          padding: 16,
-          backgroundColor: tokens.card,
-          alignItems: "center",
-        }}
-      >
-        <SparkHeroAvatar color={look.color} identity={identity} size={88} />
-        <Text style={{ color: tokens.foreground, fontSize: 22, fontWeight: "600", marginTop: 12 }}>
-          {agentName}
+  return (
+    <View>
+      <View style={{ alignItems: "center", marginTop: 8 }}>
+        <SparkHeroAvatar color={look.color} identity={identity} size={96} />
+        <Text
+          style={{
+            color: tokens.foreground,
+            fontSize: 20,
+            fontWeight: "600",
+            marginTop: 8,
+            textAlign: "center",
+          }}
+        >
+          {shownName}
         </Text>
-        {role ? (
-          <Text style={{ color: tokens.mutedForeground, fontSize: 16, marginTop: 4 }}>{role}</Text>
-        ) : null}
-        {work.map((line) => (
-          <Text
-            key={line}
-            style={{ color: tokens.foreground, fontSize: 16, marginTop: 8, textAlign: "center" }}
-          >
-            {line}
-          </Text>
-        ))}
-        {error ? (
-          <Text accessibilityRole="alert" style={{ color: tokens.destructive, marginTop: 12 }}>
-            {error}
-          </Text>
-        ) : null}
       </View>
-    );
-  }
-  return null;
+      <OnboardingField
+        label={copy.agentNameLabel}
+        placeholder={shownName}
+        value={answers.agentName}
+        onChangeText={(agentName) => onAnswers((current) => ({ ...current, agentName }))}
+      />
+      <OnboardingColors label={colorLabel} color={plainColor} onChange={onColor} />
+    </View>
+  );
 }

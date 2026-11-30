@@ -91,37 +91,30 @@ export function useOnboardingLabels() {
 export function useOnboardingScreenCopy(answers: OnboardingAnswers) {
   const { t } = useLingui();
   const name = answers.name.trim();
-  const roleQuestion = name ? t`Nice to meet you, ${name}. What do you do?` : t`What do you do?`;
+  // The name is inserted here, so a catalog placeholder cannot show up instead of it.
+  const roleTitle = name
+    ? `${t`Nice to meet you`}, ${name}. ${t`What do you do?`}`
+    : t`What do you do?`;
   return {
-    welcomeTitle: t`A personal AI agent that works for you, even when you're away`,
-    welcomeBody: t`Four helpers stay with you. You only tell them what matters.`,
     nameTitle: t`What's your name?`,
     nameBody: t`Your agent will use it when it talks to you.`,
-    roleTitle: roleQuestion,
+    roleTitle,
     roleBody: t`Pick the closest one. You can change this later.`,
-    painTitle: t`What takes the most time?`,
-    painBody: t`Pick everything that fits.`,
-    toolsTitle: t`Which tools do you use?`,
-    toolsBody: t`This is only so the suggestions fit. Nothing connects yet.`,
-    tasksTitle: t`What should your agent do?`,
-    tasksBody: t`Pick a few, or write your own.`,
-    lookTitle: t`Name your agent`,
-    lookBody: t`Pick a tone, a shape, and a color.`,
-    summaryTitle: t`Here's your agent`,
-    summaryBody: t`Create it when it looks right.`,
-    notifyTitle: t`Your agent will update you when something's ready`,
-    notifyBody: t`Allow notifications, or decide later.`,
-    start: t`Let's start`,
+    helpTitle: t`What should your agent help with?`,
+    helpBody: t`Pick everything that fits.`,
+    lookTitle: t`Your agent`,
+    lookBody: t`Name it and pick a color.`,
+    creatingTitle: t`Creating your agent`,
+    creatingBody: t`This takes a moment.`,
+    notifyTitle: t`Allow notifications`,
+    notifyBody: t`So your agent can tell you when something is ready.`,
     continue: t`Continue`,
-    create: t`Create agent`,
-    creating: t`Creating…`,
     allow: t`Allow`,
     later: t`Maybe later`,
-    skip: t`Skip`,
     back: t`Back`,
     otherPlaceholder: t`Tell us in a few words`,
-    taskPlaceholder: t`Write your own`,
     agentNameLabel: t`Agent name`,
+    colorLabel: t`Color`,
   };
 }
 

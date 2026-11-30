@@ -14,21 +14,21 @@ import { useMobileTokens } from "../../lib/native/native";
 import { GlassIconButton } from "../native/glass-icon-button";
 import { NativeActionButton } from "../native/native-action-button";
 
-export function OnboardingProgress({ step }: { step: number }) {
+export function OnboardingProgress({ step, total }: { step: number; total: number }) {
   const tokens = useMobileTokens();
   const reduced = useReducedMotion() === true;
-  const width = useSharedValue(step / 9);
+  const width = useSharedValue(step / total);
   useEffect(() => {
     width.value = reduced
-      ? withTiming(step / 9, { duration: 200 })
-      : withTiming(step / 9, { duration: 450 });
-  }, [reduced, step, width]);
+      ? withTiming(step / total, { duration: 200 })
+      : withTiming(step / total, { duration: 450 });
+  }, [reduced, step, total, width]);
   const fill = useAnimatedStyle(() => ({ width: `${width.value * 100}%` }));
   return (
     <View
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 1, max: 9, now: step }}
-      style={{ height: 4, borderRadius: 2, backgroundColor: tokens.border, overflow: "hidden" }}
+      accessibilityValue={{ min: 1, max: total, now: step }}
+      style={{ height: 3, borderRadius: 2, backgroundColor: tokens.border, overflow: "hidden" }}
     >
       <Animated.View
         style={[{ height: 4, borderRadius: 2, backgroundColor: tokens.primary }, fill]}
@@ -60,12 +60,12 @@ export function OnboardingTitleBlock({ title, body }: { title: string; body: str
   return (
     <Animated.View style={style}>
       <Text
-        style={{ color: tokens.foreground, fontSize: 28, fontWeight: "600", textAlign: "left" }}
+        style={{ color: tokens.foreground, fontSize: 24, fontWeight: "600", textAlign: "auto" }}
       >
         {title}
       </Text>
       <Text
-        style={{ color: tokens.mutedForeground, fontSize: 17, marginTop: 8, textAlign: "left" }}
+        style={{ color: tokens.mutedForeground, fontSize: 16, marginTop: 6, textAlign: "auto" }}
       >
         {body}
       </Text>
@@ -117,7 +117,7 @@ export function OnboardingContinue({
         disabled={disabled || !ready}
         label={label}
         onPress={onPress}
-        style={{ minHeight: 52, borderRadius: 26 }}
+        style={{ minHeight: 48, borderRadius: 24 }}
       />
     </Animated.View>
   );
@@ -144,7 +144,7 @@ export function OnboardingTopBar({
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        minHeight: 44,
+        minHeight: 40,
       }}
     >
       {showBack ? (

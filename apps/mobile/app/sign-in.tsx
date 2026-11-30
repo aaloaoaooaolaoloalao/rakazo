@@ -59,7 +59,8 @@ import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { hasIncomingShare } from "../lib/composer/incoming-share";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useMobileTokens } from "../lib/native/native";
-import { shouldShowSparkOnboarding } from "../lib/onboarding/onboarding-seen";
+import { loadOnboardingDraft } from "../lib/onboarding/onboarding-draft";
+import { hrefAfterAuth } from "../lib/onboarding/onboarding-gate";
 import { queryClient, rpcQuery } from "../lib/query/query";
 import { showSignupSurvey, sparkProductEnabled } from "../lib/spark/product";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
@@ -334,8 +335,9 @@ export default function SignIn() {
   async function openApp() {
     if (hasIncomingShare()) return router.replace("/share");
     const me = await fetchFresh(queryClient, rpcQuery("me")).catch(() => null);
-    if (sparkProductEnabled() && me?.userId && (await shouldShowSparkOnboarding(me.userId))) {
-      router.replace("/onboarding");
+    const draft = sparkProductEnabled() ? await loadOnboardingDraft() : null;
+    if (draft) {
+      router.replace(hrefAfterAuth({ spark: true, hasDraft: true }));
       return;
     }
     router.replace(showSignupSurvey() && me?.needsSignupSurvey ? "/signup-survey" : "/");

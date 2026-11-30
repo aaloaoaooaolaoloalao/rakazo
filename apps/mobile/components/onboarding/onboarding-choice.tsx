@@ -1,3 +1,4 @@
+import { BOT_COLORS } from "@rakazo/contracts";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 
@@ -16,7 +17,7 @@ export function OnboardingChoices({
 }) {
   const tokens = useMobileTokens();
   return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 20 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }}>
       {ids.map((id) => {
         const on = selected.includes(id);
         return (
@@ -72,14 +73,64 @@ export function OnboardingField({
       placeholder={placeholder}
       placeholderTextColor={tokens.mutedForeground}
       style={{
-        marginTop: 20,
-        minHeight: 52,
+        marginTop: 16,
+        minHeight: 48,
         borderRadius: 14,
         paddingHorizontal: 16,
         backgroundColor: tokens.card,
         color: tokens.foreground,
         fontSize: 17,
+        textAlign: "auto",
       }}
     />
+  );
+}
+
+export function OnboardingColors({
+  label,
+  color,
+  onChange,
+}: {
+  label: (index: number) => string;
+  color: string;
+  onChange: (color: string) => void;
+}) {
+  const tokens = useMobileTokens();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 }}
+    >
+      {BOT_COLORS.map((option, index) => {
+        const selected = color.toLowerCase() === option.toLowerCase();
+        return (
+          <Pressable
+            key={option}
+            accessibilityRole="radio"
+            accessibilityLabel={label(index)}
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option)}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              padding: 3,
+              borderWidth: 2,
+              borderColor: selected ? tokens.foreground : "transparent",
+            }}
+          >
+            <View
+              style={{
+                flex: 1,
+                borderRadius: 18,
+                backgroundColor: option,
+                borderWidth: 1,
+                borderColor: tokens.border,
+              }}
+            />
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

@@ -14,7 +14,7 @@ import { ONBOARDING_CAST, posesFor, stageHeight } from "../../lib/onboarding/onb
 import { SparkDotAvatar } from "../bots/spark-dot-avatar";
 
 const SPRING = { duration: 700, dampingRatio: 0.7 } as const;
-const AVATAR = 72;
+const AVATAR = 56;
 
 function move(value: number, delay: number, reduced: boolean) {
   if (reduced) return withTiming(value, { duration: 200 });
