@@ -1,5 +1,4 @@
 import * as SecureStore from "expo-secure-store";
-import { rpc } from "../api/api";
 
 const KEY_PREFIX = "spark.onboarding.seen.";
 
@@ -23,21 +22,15 @@ export async function markOnboardingSeen(userId: string): Promise<void> {
   }
 }
 
-/**
- * Spark sign-in opens onboarding once, and never for an account that already has agents.
- * A roster that cannot be read stays on the home path so sign-in is not trapped.
- */
-export async function shouldShowSparkOnboarding(userId: string): Promise<boolean> {
-  if (await onboardingWasSeen(userId)) return false;
-  let bots: unknown;
+export async function clearOnboardingSeen(userId: string): Promise<void> {
   try {
-    bots = await rpc("bots/list", undefined);
+    await SecureStore.deleteItemAsync(key(userId));
   } catch {
-    return false;
+    // The route still opens. The flag may remain for the next launch.
   }
-  if (Array.isArray(bots) && bots.length > 0) {
-    await markOnboardingSeen(userId);
-    return false;
-  }
-  return true;
+}
+
+/** The first open for this account, until the flow finishes or is left at the end. */
+export async function shouldShowSparkOnboarding(userId: string): Promise<boolean> {
+  return !(await onboardingWasSeen(userId));
 }

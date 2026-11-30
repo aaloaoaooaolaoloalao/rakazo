@@ -12,7 +12,7 @@ import {
 import { botColors } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
 import { Stack, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
 import { BotLookPicker } from "../components/bots/bot-look-picker";
 import { SparkHeroAvatar } from "../components/bots/spark-morph-avatar";
@@ -48,7 +48,7 @@ import {
 import type { OnboardingStep } from "../lib/onboarding/onboarding-poses";
 import { isStoryStep, stageKindFor } from "../lib/onboarding/onboarding-poses";
 import { markOnboardingSeen } from "../lib/onboarding/onboarding-seen";
-import { accountRpcQuery, rpcQuery, useSave } from "../lib/query/query";
+import { accountRpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { sparkProductEnabled } from "../lib/spark/product";
 import { sparkScreen } from "../lib/spark/spark-screen";
@@ -71,7 +71,6 @@ function Onboarding() {
   const tokens = useMobileTokens();
   const router = useRouter();
   const me = useScreenQuery(accountRpcQuery("me"));
-  const bots = useScreenQuery(rpcQuery("bots/list"), { onForeground: false });
   const [answers, setAnswers] = useState<OnboardingAnswers>(EMPTY_ONBOARDING_ANSWERS);
   const [step, setStep] = useState<OnboardingStep>(1);
   const [forward, setForward] = useState(true);
@@ -89,11 +88,6 @@ function Onboarding() {
   const opening = useOpeningMessage(answers);
   const suggestions = onboardingSuggestions(answers);
   const kind = stageKindFor(step, creating);
-
-  useEffect(() => {
-    if (created.current || !me.data?.userId || !bots.data?.length) return;
-    void markOnboardingSeen(me.data.userId).then(() => router.replace("/"));
-  }, [bots.data, me.data, router]);
 
   useTimeout(
     () => {

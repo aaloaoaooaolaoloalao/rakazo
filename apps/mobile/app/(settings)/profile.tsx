@@ -34,6 +34,7 @@ import { continueWithSso } from "../../lib/auth/sso";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import { clearOnboardingSeen } from "../../lib/onboarding/onboarding-seen";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
@@ -308,6 +309,19 @@ export default function Profile() {
                 <SettingsRow accessible accessibilityRole="button" title={site} />
               </MenuView>
             ))}
+          </SettingsGroup>
+        ) : null}
+
+        {__DEV__ ? (
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="button"
+              onPress={() => {
+                if (!me?.userId) return;
+                void clearOnboardingSeen(me.userId).then(() => router.push("/onboarding"));
+              }}
+              title={t`Show onboarding`}
+            />
           </SettingsGroup>
         ) : null}
 

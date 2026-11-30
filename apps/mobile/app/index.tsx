@@ -104,6 +104,7 @@ import { native, useThemedStyles } from "../lib/native/native";
 import { iosAtLeast } from "../lib/native/native-controls";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
+import { shouldShowSparkOnboarding } from "../lib/onboarding/onboarding-seen";
 import { askForReviewIfDue } from "../lib/platform/store-review";
 import { loadActivityMode, saveActivityMode } from "../lib/preferences/activity-mode";
 import { usePublishSearchInbox } from "../lib/search/use-publish-search-inbox";
@@ -113,7 +114,11 @@ import {
   subscribeOrganizationSwitch,
   useOrganizations,
 } from "../lib/spaces/organizations";
-import { showActivity as activityAvailable, showOrganizations } from "../lib/spark/product";
+import {
+  showActivity as activityAvailable,
+  showOrganizations,
+  sparkProductEnabled,
+} from "../lib/spark/product";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 /** A row counts as on screen as soon as any of it shows. */
@@ -210,6 +215,8 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   const [spaceBusy, setSpaceBusy] = useState(false);
   const [spaceRecoveryId, setSpaceRecoveryId] = useState<string | null>(null);
   const userId = me?.userId;
+  const spark = sparkProductEnabled();
+  const [showOnboarding, setShowOnboarding] = useState(false);
   const { collapsed, toggleCollapsed, loaded: collapsedLoaded } = useCollapsedSections(userId);
   // Collapsed sections and the view load before the inbox first renders, so neither jumps on launch.
   const ready = sessionLoaded && collapsedLoaded && activityModeLoaded;
@@ -271,6 +278,22 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
     if (!hasSession || onShareSelect) return;
     void registerPushToken().catch(() => undefined);
   }, [hasSession, onShareSelect]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!spark || !hasSession || !userId || onShareSelect) {
+        setShowOnboarding(false);
+        return;
+      }
+      let cancelled = false;
+      void shouldShowSparkOnboarding(userId).then((show) => {
+        if (!cancelled) setShowOnboarding(show);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [hasSession, onShareSelect, spark, userId]),
+  );
 
   // Show the inbox saved on this device until the first live load replaces it.
   useEffect(() => {
@@ -790,6 +813,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
     );
   }
   if (!hasSession) return <Redirect href={returningUser ? explicitSignInRoute : "/sign-in"} />;
+  if (showOnboarding) return <Redirect href="/onboarding" />;
   // With nothing to show, the failure takes the screen; over saved chats it stays one line.
   // Headings of empty saved Spaces are not chats, so they do not hide the failure.
   const showLoadFailure = Boolean(loadFailure) && inboxHasNoChats(listData);
