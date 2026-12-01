@@ -96,6 +96,7 @@ export default function SignIn() {
   const [resetWithCode, setResetWithCode] = useState(false);
   const [resetOtp, setResetOtp] = useState<string | null>(null);
   const [nextPassword, setNextPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [emailStep, setEmailStep] = useState(false);
   useTimeout(
@@ -137,6 +138,7 @@ export default function SignIn() {
     setResetWithCode(false);
     setResetOtp(null);
     setNextPassword("");
+    setConfirmPassword("");
     setResendAt(null);
     void passwordResetCapabilities()
       .then((capabilities) => {
@@ -229,6 +231,10 @@ export default function SignIn() {
             setResendAt(Date.now() + 60_000);
             return;
           }
+          if (nextPassword !== confirmPassword) {
+            setError(t`Passwords do not match`);
+            return;
+          }
           if (!(await confirmUnsentSendLoss("sign-in"))) return;
           await resetPasswordWithCode(email.trim(), resetOtp, nextPassword);
           await openApp();
@@ -318,6 +324,7 @@ export default function SignIn() {
         setResetOtp(null);
         setCode("");
         setNextPassword("");
+        setConfirmPassword("");
         setCodeSent(true);
       } else await sendEmailVerificationCode(email.trim());
       setResendAt(Date.now() + 60_000);
@@ -510,11 +517,30 @@ export default function SignIn() {
                         color: tokens.foreground,
                       }}
                     />
+                    <TextInput
+                      accessibilityLabel={t`Confirm password`}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      placeholder={t`Confirm password`}
+                      placeholderTextColor={tokens.mutedForeground}
+                      secureTextEntry
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      onSubmitEditing={() => void submit()}
+                      style={{
+                        marginTop: 12,
+                        backgroundColor: fieldBackground,
+                        borderRadius: 13,
+                        padding: 16,
+                        color: tokens.foreground,
+                      }}
+                    />
                     {error ? (
                       <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text>
                     ) : null}
                     <NativeActionButton
-                      disabled={pending || nextPassword.length < 1}
+                      disabled={pending || nextPassword.length < 1 || confirmPassword.length < 1}
                       label={pending ? t`Working…` : t`Reset password`}
                       onPress={() => void submit()}
                       style={{ marginTop: 16 }}
@@ -534,6 +560,7 @@ export default function SignIn() {
                         setResetOtp(null);
                         setCode("");
                         setNextPassword("");
+                        setConfirmPassword("");
                         setError(null);
                       }}
                       style={{ alignSelf: "center", marginTop: 8 }}
