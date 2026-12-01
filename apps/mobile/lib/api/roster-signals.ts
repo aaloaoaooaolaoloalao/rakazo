@@ -68,6 +68,7 @@ async function follow(signal: AbortSignal) {
             void refreshRpcQueries("autoReview/get");
             void refreshRpcQueries("spaceSettings/overrides");
           }
+          if (kind === "announcements") void refreshRpcQueries("announcements/active");
           if (kind === "deploymentModel") {
             void refreshRpcQueries("me");
             void refreshRpcQueries("models/role");

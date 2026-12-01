@@ -28,6 +28,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import { KeyboardAvoidingView, KeyboardProvider } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RestrictionGate } from "../components/announcements/restriction-gate";
 import { CallCard } from "../components/calls/CallCard";
 import { IncomingCall } from "../components/calls/IncomingCall";
 import { VoicePlayerBar } from "../components/calls/voice-player-bar";
@@ -681,6 +682,7 @@ function LayoutContent() {
               <MessageMenuHost />
               <MessageActionSheetHost />
               <IncomingCall />
+              <RestrictionGate enabled={!["/sign-in"].includes(pathname)} />
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

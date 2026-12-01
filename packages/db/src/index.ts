@@ -9,6 +9,7 @@ export * from "./account/chat-preferences.js";
 export * from "./account/product-email-sends.js";
 export * from "./account/security-events.js";
 export * from "./account/sessions.js";
+export * from "./account/user-restrictions.js";
 export * from "./artifacts/artifact-versions.js";
 export * from "./artifacts/board.js";
 export * from "./artifacts/board-live.js";

@@ -8,6 +8,11 @@ import { SettingsScopeSchema } from "../settings-scope.js";
 import { ExportManifestSchema } from "./account-export.js";
 import { AiConsentQuerySchema, AiConsentStatusSchema } from "./ai-consent.js";
 import { AnalyticsModelSignInStepInput, AnalyticsScreenInput } from "./analytics.js";
+import {
+  ActiveAnnouncementsSchema,
+  AnnouncementAppealInputSchema,
+  AnnouncementDismissInputSchema,
+} from "./announcements.js";
 import { AuditEventListInputSchema, AuditEventPageSchema } from "./audit-events.js";
 import { AppBootstrapSchema, MeSchema, SignupSurveySchema } from "./me.js";
 import {
@@ -19,6 +24,13 @@ import {
 import { SecurityEventListInputSchema, SecurityEventSchema } from "./security-events.js";
 
 export const accountRpc = {
+  announcements: {
+    /** The banners this account has not dismissed, and the restriction on it, if any. */
+    active: oc.output(ActiveAnnouncementsSchema),
+    dismiss: oc.input(AnnouncementDismissInputSchema).output(z.object({ ok: z.literal(true) })),
+    /** A restricted account's one appeal. */
+    appeal: oc.input(AnnouncementAppealInputSchema).output(z.object({ ok: z.literal(true) })),
+  },
   analytics: {
     screen: oc.input(AnalyticsScreenInput).output(z.object({ ok: z.literal(true) })),
     /** A step of a subscription sign-in only the app can see. */

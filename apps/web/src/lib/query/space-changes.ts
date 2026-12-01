@@ -12,6 +12,7 @@ type Procedure = {
 
 const READS: Record<ReadChangeKind, readonly Procedure[]> = {
   deploymentModel: [],
+  announcements: [["announcements", "active"]],
   preferences: [
     ["approvalRules", "list"],
     ["approvalRules", "effective"],

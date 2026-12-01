@@ -8,6 +8,10 @@ const IDLE_WAIT_MS = 60_000;
 
 export const deploymentModelChangesScope = "deployment:model";
 export const accountPreferencesChangesScope = (userId: string) => `preferences:${userId}`;
+/** Announcements and restrictions that reach every account. */
+export const announcementsChangesScope = "announcements:all";
+/** Announcements and restrictions addressed to one account. */
+export const accountAnnouncementsChangesScope = (userId: string) => `announcements:${userId}`;
 
 const spaceChangesTopic = (spaceId: string) => `space-changes:${spaceId}`;
 

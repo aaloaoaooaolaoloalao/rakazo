@@ -102,6 +102,15 @@ export async function asTenant<T extends { output: unknown }>(
   return { ...result, output: scoped };
 }
 
+/** What a restricted account may still call: the block screen's reads, its appeal and the stream. */
+function keepsRestrictedAccess(path: readonly string[]): boolean {
+  return (
+    path[0] === "announcements" ||
+    path[0] === "health" ||
+    path.join(".") === "notifications.subscribe"
+  );
+}
+
 export function createRouterContext(deps: RouterDeps) {
   const os = implement(appContract).$context<{
     actor: Actor | null;
@@ -630,6 +639,9 @@ export function createRouterContext(deps: RouterDeps) {
       const userId = context.actor?.userId;
       if (!userId) throw new ORPCError("UNAUTHORIZED");
       await assertAgentCapabilityAllowed(deps.prisma, userId, path, input);
+      // A restricted account keeps only what its block screen needs: reading why, appealing,
+      // and the live stream that tells it the block was lifted.
+      if (!keepsRestrictedAccess(path)) await deps.announcements?.assertNotRestricted(userId);
       return next();
     })
     .use(async ({ context, next, path }, input) => {

@@ -22,6 +22,9 @@ model AiDataConsent {
 }
 
 model User {
+  announcements Announcement[]
+  announcementDismissals AnnouncementDismissal[]
+  restrictions UserRestriction[]
   meetingSessions MeetingSession[]
   nativeCalendarRequests NativeCalendarRequest[]
   aiDataConsents AiDataConsent[]
@@ -577,6 +580,59 @@ model AccessGrant {
   @@index([email])
   @@index([createdAt])
   @@map("access_grants")
+}
+
+/// A banner the operator writes for everyone (`userId` null) or for one account. Read through
+/// system context with an explicit audience filter; apps ignore kinds they do not know.
+model Announcement {
+  id           String    @id @default(cuid())
+  kind         String    @default("banner")
+  titleHe      String?
+  titleEn      String?
+  bodyHe       String?
+  bodyEn       String?
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startsAt     DateTime  @default(now())
+  endsAt       DateTime?
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  dismissals   AnnouncementDismissal[]
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("announcements")
+}
+
+/// Banners stay up until the account dismisses them.
+model AnnouncementDismissal {
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dismissedAt    DateTime     @default(now())
+
+  @@id([announcementId, userId])
+  @@index([userId])
+  @@map("announcement_dismissals")
+}
+
+/// Blocks an account from the app until `expiresAt` or until it is lifted.
+/// A blocked person can send one appeal, kept on the row.
+model UserRestriction {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reasonHe   String?
+  reasonEn   String?
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime?
+  liftedAt   DateTime?
+  appealText String?
+  appealedAt DateTime?
+
+  @@index([userId])
+  @@map("user_restrictions")
 }
 
 model ComputerAllowanceGrant {
