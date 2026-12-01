@@ -23,6 +23,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SparkHeroAvatar } from "../components/bots/spark-morph-avatar";
 import {
@@ -37,6 +38,8 @@ import {
   OnboardingTitleBlock,
   OnboardingTopBar,
 } from "../components/onboarding/onboarding-chrome";
+import { OnboardingIntro } from "../components/onboarding/onboarding-intro";
+import type { OnboardingStageTarget } from "../components/onboarding/onboarding-stage";
 import { OnboardingStage } from "../components/onboarding/onboarding-stage";
 import { loadSessionToken } from "../lib/api/session";
 import { errorText } from "../lib/api/user-error";
@@ -95,6 +98,10 @@ function Onboarding() {
   const [finish, setFinish] = useState<FinishPhase | null>(null);
   const [forward, setForward] = useState(true);
   const [width, setWidth] = useState(0);
+  const reducedMotion = useReducedMotion() === true;
+  // The opening plays once, on a fresh start. A resumed flow goes straight to its screen.
+  const [intro, setIntro] = useState(false);
+  const [introTarget, setIntroTarget] = useState<OnboardingStageTarget | null>(null);
   const [creating, setCreating] = useState<"idle" | "building" | "ready">("idle");
   const [look, setLook] = useState<Look>(() => {
     const fresh = newBotLook();
@@ -124,6 +131,7 @@ function Onboarding() {
     let cancelled = false;
     void Promise.all([loadOnboardingDraft(), loadSessionToken()]).then(([draft, token]) => {
       if (cancelled) return;
+      setIntro(!reducedMotion && (!draft || (draft.step === 1 && draft.phase === "questions")));
       if (draft) {
         setAnswers(draft.answers);
         setStep(draft.step);
@@ -150,6 +158,9 @@ function Onboarding() {
       identity: look.identity,
     });
   }, [answers, finish, hydrated, look.id, look.identity, phase, plainColor, step]);
+
+  // If the stage never reports where it is, the opening still ends.
+  useTimeout(() => setIntro(false), intro ? 4500 : null);
 
   useTimeout(
     () => setFinish("notify"),
@@ -326,14 +337,23 @@ function Onboarding() {
           onBack={() => go(Math.max(1, step - 1) as OnboardingStep, false)}
           onSkip={() => void finishFlow(false)}
         />
-        {width > 0 && kind !== "hero" ? (
-          <OnboardingStage kind={kind} celebrate={kind === "celebrate"} width={width - 48} />
-        ) : null}
-        <OnboardingScreenMotion stepKey={motionKey} forward={forward}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: 12, flexGrow: finish ? 1 : undefined }}
-          >
+        <ScrollView
+          style={{ flex: 1 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 12, flexGrow: 1 }}
+        >
+          {width > 0 && kind !== "hero" ? (
+            <OnboardingStage
+              kind={kind}
+              celebrate={kind === "celebrate"}
+              width={width - 48}
+              hold={intro}
+              onMeasured={(target) => setIntroTarget((current) => current ?? target)}
+            />
+          ) : null}
+          <OnboardingScreenMotion stepKey={motionKey} forward={forward}>
             <OnboardingTitleBlock title={title} body={body} />
             {questioning ? (
               <StepBody
@@ -353,8 +373,8 @@ function Onboarding() {
                 {errorText(creation.error, t`Could not create agent`)}
               </Text>
             ) : null}
-          </ScrollView>
-        </OnboardingScreenMotion>
+          </OnboardingScreenMotion>
+        </ScrollView>
         {finish === "creating" ? null : (
           <OnboardingContinue
             label={continueLabel}
@@ -383,6 +403,7 @@ function Onboarding() {
           />
         ) : null}
       </View>
+      {intro ? <OnboardingIntro target={introTarget} onDone={() => setIntro(false)} /> : null}
     </KeyboardAvoidingView>
   );
 }

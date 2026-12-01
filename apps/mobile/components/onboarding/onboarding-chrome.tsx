@@ -195,7 +195,7 @@ export function OnboardingScreenMotion({
       key={stepKey}
       entering={reduced ? fade(true) : travel(inset, 0.97, true)}
       exiting={reduced ? fade(false) : travel(-inset * 0.6, 0.99, false)}
-      style={{ flex: 1 }}
+      style={{ flexGrow: 1 }}
     >
       {children}
     </Animated.View>
