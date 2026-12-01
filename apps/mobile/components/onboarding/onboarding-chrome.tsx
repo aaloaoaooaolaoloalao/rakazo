@@ -213,9 +213,10 @@ function fade(entering: boolean) {
 }
 
 function travel(x: number, fromScale: number, entering: boolean) {
-  return (values: { targetOriginX: number }) => {
+  return (values: { targetOriginX?: number; currentOriginX?: number }) => {
     "worklet";
-    const origin = values.targetOriginX;
+    // A screen that is leaving reports where it is now; only one arriving has a target.
+    const origin = (entering ? values.targetOriginX : values.currentOriginX) ?? 0;
     const startScale = entering ? fromScale : 1;
     const endScale = entering ? 1 : fromScale;
     return {
