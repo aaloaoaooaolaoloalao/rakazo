@@ -460,19 +460,14 @@ extension View {
   }
 }
 
-private struct ShareBottomAnchor: ViewModifier {
-  func body(content: Content) -> some View {
-    if #available(iOS 17.0, *) { content.defaultScrollAnchor(.bottom) } else { content }
-  }
-}
-
 struct ShareComposerView: View {
   @ObservedObject var model: ShareComposerModel
   let title: String
   let onClose: () -> Void
   let onOpenApp: () -> Void
   let onSent: () -> Void
-  @FocusState private var toFocused: Bool
+  private enum Field { case to, note }
+  @FocusState private var focus: Field?
 
   var body: some View {
     VStack(spacing: 0) {
@@ -486,15 +481,16 @@ struct ShareComposerView: View {
       } else {
         toField
         ZStack(alignment: .top) {
-          conversation
-          if toFocused && !model.matches.isEmpty { suggestions }
+          // Tapping the empty space puts the keyboard away from the recipient field.
+          Color.clear.contentShape(Rectangle()).onTapGesture { focus = nil }
+          if focus == .to && !model.matches.isEmpty { suggestions }
         }
         status
         composer
       }
     }
     .background(ShareSheetColor.background)
-    .onAppear { toFocused = true }
+    .onAppear { focus = .to }
     .task(id: model.phase) {
       guard model.phase == .sent else { return }
       try? await Task.sleep(nanoseconds: 700_000_000)
@@ -546,7 +542,9 @@ struct ShareComposerView: View {
             .foregroundStyle(ShareSheetColor.ink)
           }
           TextField("Search agents", text: $model.query)
-            .focused($toFocused)
+            .focused($focus, equals: .to)
+            .submitLabel(.next)
+            .onSubmit { focus = .note }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             .foregroundStyle(ShareSheetColor.ink)
@@ -560,61 +558,38 @@ struct ShareComposerView: View {
     .padding(.horizontal, 12)
   }
 
-  /// The agents to pick from, as a menu under the field that filters while you type.
+  /// The agents to pick from, as a small menu under the field that filters while you type.
   private var suggestions: some View {
     ScrollView {
       VStack(spacing: 0) {
         ForEach(Array(model.matches.enumerated()), id: \.element.key) { index, target in
           Button { model.toggle(target) } label: {
-            HStack(spacing: 12) {
-              ShareAgentAvatar(target: target, size: 34)
-              Text(target.name).lineLimit(1)
-              Spacer()
+            HStack(spacing: 10) {
+              ShareAgentAvatar(target: target, size: 26)
+              Text(target.name).font(.subheadline).lineLimit(1)
+              Spacer(minLength: 8)
               if target.kind == "group" {
-                Text("Group").font(.caption).foregroundStyle(ShareSheetColor.muted)
+                Text("Group").font(.caption2).foregroundStyle(ShareSheetColor.muted)
               }
             }
             .foregroundStyle(ShareSheetColor.ink)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
           if index < model.matches.count - 1 {
-            Divider().overlay(ShareSheetColor.stroke).padding(.leading, 60)
+            Divider().overlay(ShareSheetColor.stroke).padding(.leading, 48)
           }
         }
       }
     }
-    .frame(maxHeight: 280)
+    .frame(maxHeight: 4 * 42)
     .fixedSize(horizontal: false, vertical: true)
-    .shareFrame(radius: 20, fill: ShareSheetColor.card)
-    .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
+    .shareFrame(radius: 16, fill: ShareSheetColor.card)
+    .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
     .padding(.horizontal, 12)
-    .padding(.top, 8)
-  }
-
-  /// What will be sent, drawn like a message of yours in a chat.
-  private var conversation: some View {
-    ScrollView {
-      VStack(alignment: .trailing, spacing: 8) {
-        ForEach(Array(model.payload.enumerated()), id: \.offset) { _, item in
-          SharePreviewBubble(item: item)
-        }
-        if !model.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-          Text(model.note)
-            .foregroundStyle(ShareSheetColor.ink)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .shareFrame(radius: 20, fill: ShareSheetColor.chip)
-            .frame(maxWidth: 300, alignment: .trailing)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .trailing)
-      .padding(.horizontal, 16)
-      .padding(.vertical, 16)
-    }
-    .modifier(ShareBottomAnchor())
+    .padding(.top, 6)
   }
 
   @ViewBuilder
@@ -649,27 +624,40 @@ struct ShareComposerView: View {
     }
   }
 
+  /// One frame, like the message box in a chat: what is shared sits inside it, above the note.
   private var composer: some View {
-    HStack(alignment: .bottom, spacing: 10) {
-      TextField("Add a note", text: $model.note, axis: .vertical)
-        .lineLimit(1...4)
-        .foregroundStyle(ShareSheetColor.ink)
-        .padding(.vertical, 8)
-      Button { model.send() } label: {
-        Image(systemName: "arrow.up")
-          .font(.body.weight(.bold))
-          .frame(width: 36, height: 36)
-          .background(model.selected.isEmpty ? ShareSheetColor.chip : Color.white, in: Circle())
-          .foregroundStyle(model.selected.isEmpty ? ShareSheetColor.muted : Color.black)
+    VStack(alignment: .leading, spacing: 8) {
+      if !model.payload.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(Array(model.payload.enumerated()), id: \.offset) { _, item in
+              SharePreviewBubble(item: item)
+            }
+          }
+        }
       }
-      .buttonStyle(.plain)
-      .disabled(model.selected.isEmpty || model.phase == .sending || model.phase == .sent)
-      .accessibilityLabel("Send")
+      HStack(alignment: .bottom, spacing: 10) {
+        TextField("Add a note", text: $model.note, axis: .vertical)
+          .lineLimit(1...4)
+          .focused($focus, equals: .note)
+          .foregroundStyle(ShareSheetColor.ink)
+          .padding(.vertical, 8)
+        Button { model.send() } label: {
+          Image(systemName: "arrow.up")
+            .font(.body.weight(.bold))
+            .frame(width: 36, height: 36)
+            .background(model.selected.isEmpty ? ShareSheetColor.chip : Color.white, in: Circle())
+            .foregroundStyle(model.selected.isEmpty ? ShareSheetColor.muted : Color.black)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.selected.isEmpty || model.phase == .sending || model.phase == .sent)
+        .accessibilityLabel("Send")
+      }
     }
-    .padding(.leading, 16)
+    .padding(.leading, 12)
     .padding(.trailing, 8)
-    .padding(.vertical, 6)
-    .shareFrame(radius: 26)
+    .padding(.vertical, 8)
+    .shareFrame(radius: 24)
     .padding(.horizontal, 12)
     .padding(.bottom, 12)
   }
@@ -698,9 +686,9 @@ private struct SharePreviewBubble: View {
 
   var body: some View {
     content
-      .padding(item.type == .image && thumbnail != nil ? 4 : 12)
-      .shareFrame(radius: 22, fill: ShareSheetColor.chip)
-      .frame(maxWidth: 300, alignment: .trailing)
+      .padding(item.type == .image && thumbnail != nil ? 3 : 8)
+      .shareFrame(radius: 14, fill: ShareSheetColor.chip)
+      .frame(maxWidth: 280, alignment: .leading)
       .task {
         guard item.type == .image, let url = URL(string: item.value) else { return }
         thumbnail = await Task.detached { ShareThumbnail.load(url) }.value
@@ -715,16 +703,16 @@ private struct SharePreviewBubble: View {
         Image(uiImage: thumbnail)
           .resizable()
           .scaledToFit()
-          .frame(maxHeight: 240)
-          .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+          .frame(maxHeight: 120)
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       } else {
         fileRow(symbol: "photo")
       }
     case .url:
       let url = URL(string: item.value)
-      HStack(spacing: 12) {
+      HStack(spacing: 10) {
         Image(systemName: "link")
-          .frame(width: 40, height: 40)
+          .frame(width: 34, height: 34)
           .background(ShareSheetColor.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         VStack(alignment: .leading, spacing: 2) {
           Text(url?.host ?? item.value).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -741,10 +729,10 @@ private struct SharePreviewBubble: View {
   }
 
   private func fileRow(symbol: String) -> some View {
-    HStack(spacing: 12) {
+    HStack(spacing: 10) {
       Image(systemName: symbol)
-        .font(.title3)
-        .frame(width: 40, height: 40)
+        .font(.body)
+        .frame(width: 34, height: 34)
         .background(ShareSheetColor.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       VStack(alignment: .leading, spacing: 2) {
         Text(item.metadata?.originalName ?? "File").font(.subheadline.weight(.semibold)).lineLimit(1)
