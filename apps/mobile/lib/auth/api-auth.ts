@@ -37,6 +37,7 @@ import {
 import { authResponseErrorText, sessionSaveErrorText } from "../api/user-error";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { resumeLiveNotifications } from "../notifications/live-notifications";
+import { clearShareComposer } from "../share/share-extension-sync";
 
 /** Password sign-in refused because the address still needs the emailed code. */
 export class EmailVerificationRequired extends Error {
@@ -368,6 +369,7 @@ export async function signOut() {
   // The local session clears first: a server that accepts the connection but never answers
   // must not keep this device signed in for the delivery's request timeout.
   const sessionCleared = await clearSessionToken();
+  clearShareComposer();
   const spaceCleared = await clearSpace();
   if (!sessionCleared || !spaceCleared) throw new Error(t`Could not clear the local session`);
   // Delivery waits on the same silent server, so it cannot hold the visible sign-out either.
@@ -397,6 +399,7 @@ export async function deleteAccount(password?: string, token?: string) {
     );
   }
   await clearSessionToken();
+  clearShareComposer();
   await clearSpace();
 }
 export async function fetchAccountSecurity(): Promise<AccountSecurity> {
