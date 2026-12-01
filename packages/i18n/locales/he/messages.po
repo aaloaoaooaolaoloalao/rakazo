@@ -13555,3 +13555,371 @@ msgstr "עדכון המחשב"
 #: apps/mobile/components/computers
 msgid "When this is off, the bot can't open a browser or use the computer."
 msgstr "כשזה כבוי, הבוט לא יכול לפתוח דפדפן או להשתמש במחשב."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Agent name"
+msgstr "שם הסוכן"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Allow notifications"
+msgstr "אישור התראות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Analytics"
+msgstr "ניתוח נתונים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Ask me what to help with first."
+msgstr "תשאל אותי קודם במה לעזור."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Bookkeeping"
+msgstr "הנהלת חשבונות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Bugs and incidents"
+msgstr "באגים ותקלות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Calendar"
+msgstr "יומן"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Campaigns to keep moving"
+msgstr "קמפיינים שצריך להזיז"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Check which campaigns need a push"
+msgstr "לבדוק אילו קמפיינים צריכים דחיפה"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Client messages"
+msgstr "הודעות מלקוחות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Content to draft"
+msgstr "תוכן לכתיבה"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Could not create agent"
+msgstr "לא הצלחנו ליצור את הסוכן"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Creating your agent"
+msgstr "יוצרים את הסוכן שלך"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Customer replies"
+msgstr "תגובות ללקוחות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Deadlines"
+msgstr "דדליינים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Detailed"
+msgstr "מפורט"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Draft a short weekly report"
+msgstr "לנסח דוח שבועי קצר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Draft customer replies for me to send"
+msgstr "לנסח תגובות ללקוחות כדי שאשלח"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Draft follow-ups to clients"
+msgstr "לנסח הודעות מעקב ללקוחות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Drive"
+msgstr "Drive"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Freelancer"
+msgstr "פרילנסר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Friendly"
+msgstr "ידידותי"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "GitHub"
+msgstr "GitHub"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Give detailed replies."
+msgstr "תענה בפירוט."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Give me a morning brief"
+msgstr "לתת לי תקציר בוקר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Give me a morning standup"
+msgstr "לתת לי סטנדאפ בוקר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Gmail"
+msgstr "Gmail"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Help draft proposals"
+msgstr "לעזור בניסוח הצעות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Help me prepare quotes"
+msgstr "לעזור לי להכין הצעות מחיר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Help me research a topic"
+msgstr "לעזור לי לחקור נושא"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "I have not picked a role."
+msgstr "לא בחרתי תפקיד."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "I have not shared my name."
+msgstr "לא שיתפתי את השם שלי."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "I work as {roleText}."
+msgstr "העיסוק שלי: {roleText}."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Instagram"
+msgstr "Instagram"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Invoices"
+msgstr "חשבוניות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Keep a friendly tone."
+msgstr "תשמור על טון ידידותי."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Keep a short task list"
+msgstr "לנהל רשימת משימות קצרה"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Keep my task list moving"
+msgstr "לדאוג שרשימת המשימות שלי תתקדם"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Keep replies short and direct."
+msgstr "תענה בקצרה ובצורה ישירה."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Lay out my week"
+msgstr "לסדר לי את השבוע"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Linear"
+msgstr "Linear"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Marketing & content"
+msgstr "שיווק ותוכן"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Maybe later"
+msgstr "אולי אחר כך"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "My name is {name}."
+msgstr "קוראים לי {name}."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "My schedule"
+msgstr "לוח הזמנים שלי"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Name it and pick a color."
+msgstr "תנו לו שם ובחרו צבע."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Nice to meet you"
+msgstr "נעים להכיר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Notes and readings"
+msgstr "הערות וקריאה"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Notion"
+msgstr "Notion"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Other"
+msgstr "אחר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Pick everything that fits."
+msgstr "בחרו כל מה שמתאים."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Pick the closest one. You can change this later."
+msgstr "בחרו את הקרוב ביותר. אפשר לשנות את זה אחר כך."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Plan my morning"
+msgstr "לתכנן לי את הבוקר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Please help with: {work}."
+msgstr "אשמח לעזרה עם: {work}."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Proposals"
+msgstr "הצעות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Pull a short research brief when I ask"
+msgstr "להכין תקציר מחקר קצר כשאבקש"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Quotes and estimates"
+msgstr "הצעות מחיר והערכות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Recap my notes into something I can review"
+msgstr "לסכם את ההערות שלי למשהו שאפשר לעבור עליו"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Remind me about invoices"
+msgstr "להזכיר לי על חשבוניות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Remind me before deadlines"
+msgstr "להזכיר לי לפני דדליינים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Remind me what bookkeeping is waiting"
+msgstr "להזכיר לי מה מחכה בהנהלת החשבונות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Reporting"
+msgstr "דוחות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Round up social posts that need a reply"
+msgstr "לאסוף פוסטים ברשתות שצריכים תגובה"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Save a short research note"
+msgstr "לשמור הערת מחקר קצרה"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Scheduling"
+msgstr "תיאום ולוחות זמנים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Short & direct"
+msgstr "קצר וישיר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Slack"
+msgstr "Slack"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Small business owner"
+msgstr "עסק קטן"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "So your agent can tell you when something is ready."
+msgstr "כדי שהסוכן שלך יוכל לעדכן אותך כשמשהו מוכן."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Social posts"
+msgstr "פוסטים ברשתות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Spreadsheets"
+msgstr "גיליונות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Student"
+msgstr "סטודנט/ית"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Suggest content from what I am working on"
+msgstr "להציע תוכן לפי העבודה שלי"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Summarize client email every morning"
+msgstr "לסכם כל בוקר את המיילים מלקוחות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Summarize important emails"
+msgstr "לסכם מיילים חשובים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Summarize important emails every morning"
+msgstr "לסכם כל בוקר מיילים חשובים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Summarize school email"
+msgstr "לסכם מיילים מבית הספר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Summarize the morning inbox"
+msgstr "לסכם את תיבת הדואר של הבוקר"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Task tracking"
+msgstr "מעקב משימות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Tech research"
+msgstr "מחקר טכנולוגי"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Tell me what is on today"
+msgstr "לספר לי מה יש היום"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Tell us in a few words"
+msgstr "ספרו לנו במילים ספורות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "This takes a moment."
+msgstr "זה לוקח רגע."
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Too many emails"
+msgstr "יותר מדי מיילים"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Watch new bugs and tell me what matters"
+msgstr "לעקוב אחרי באגים חדשים ולהגיד לי מה חשוב"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Watch the schedule and flag clashes"
+msgstr "לעקוב אחרי לוח הזמנים ולסמן התנגשויות"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "What do you do?"
+msgstr "מה העיסוק שלך?"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "What should your agent help with?"
+msgstr "במה הסוכן שלך צריך לעזור?"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "What's your name?"
+msgstr "איך קוראים לך?"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Your agent"
+msgstr "הסוכן שלך"
+
+#: apps/mobile/app/onboarding.tsx
+msgid "Your agent will use it when it talks to you."
+msgstr "הסוכן שלך ישתמש בו כשהוא מדבר איתך."
