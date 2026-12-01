@@ -1,7 +1,7 @@
 import type { Href } from "expo-router";
 import { explicitSignInRoute } from "../auth/auth-routing";
-import { clearOnboardingDraft } from "./onboarding-draft";
 import type { OnboardingDraftPhase } from "./onboarding-draft";
+import { clearOnboardingDraft } from "./onboarding-draft";
 import { clearOnboardingSeen } from "./onboarding-seen";
 
 /** Where a signed-out launch goes. Finished questions wait on sign-in; Spark opens onboarding. */

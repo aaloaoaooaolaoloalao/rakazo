@@ -361,6 +361,7 @@ function Onboarding() {
                 answers={answers}
                 labels={labels}
                 look={previewLook}
+                focusName={!intro}
                 avatarSet={avatarSet}
                 plainColor={plainColor}
                 colorLabel={(index) => t`Color ${ph({ number: index + 1 })}`}
@@ -403,7 +404,9 @@ function Onboarding() {
           />
         ) : null}
       </View>
-      {intro ? <OnboardingIntro target={introTarget} onDone={() => setIntro(false)} /> : null}
+      {intro ? (
+        <OnboardingIntro title={copy.welcome} target={introTarget} onDone={() => setIntro(false)} />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -466,6 +469,7 @@ function StepBody({
   answers,
   labels,
   look,
+  focusName,
   avatarSet,
   plainColor,
   colorLabel,
@@ -476,6 +480,7 @@ function StepBody({
   answers: OnboardingAnswers;
   labels: ReturnType<typeof useOnboardingLabels>;
   look: Look;
+  focusName: boolean;
   avatarSet: BotAvatarSet;
   plainColor: string;
   colorLabel: (index: number) => string;
@@ -491,7 +496,7 @@ function StepBody({
   if (step === 1) {
     return (
       <OnboardingField
-        autoFocus
+        autoFocus={focusName}
         label={copy.nameTitle}
         placeholder={copy.nameTitle}
         value={answers.name}

@@ -96,6 +96,7 @@ export function useOnboardingScreenCopy(answers: OnboardingAnswers) {
     ? `${t`Nice to meet you`}, ${name}. ${t`What do you do?`}`
     : t`What do you do?`;
   return {
+    welcome: t`Welcome to SparkAI`,
     nameTitle: t`What's your name?`,
     nameBody: t`Your agent will use it when it talks to you.`,
     roleTitle,

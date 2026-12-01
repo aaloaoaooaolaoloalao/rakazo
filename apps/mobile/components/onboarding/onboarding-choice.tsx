@@ -1,4 +1,6 @@
 import { BOT_COLORS } from "@rakazo/contracts";
+import type { ComponentRef } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 
@@ -59,13 +61,18 @@ export function OnboardingField({
   value: string;
   placeholder: string;
   onChangeText: (value: string) => void;
+  /** Opens the keyboard once this turns true, so it can wait for an animation to end. */
   autoFocus?: boolean;
 }) {
   const tokens = useMobileTokens();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (autoFocus) input.current?.focus();
+  }, [autoFocus]);
   return (
     <TextInput
+      ref={input}
       accessibilityLabel={label}
-      autoFocus={autoFocus}
       autoCapitalize="words"
       autoCorrect={false}
       value={value}
