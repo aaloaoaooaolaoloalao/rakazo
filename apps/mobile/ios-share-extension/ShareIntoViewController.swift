@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import MobileCoreServices
 import Social
 import SwiftUI
@@ -262,14 +263,17 @@ final class ShareComposerModel: ObservableObject {
     let files = files
     Task {
       do {
-        try await ShareSendClient(session: session).deliver(
-          text: text, files: files, targets: targets
-        ) { [weak self] fraction, label in
-          Task { @MainActor in
-            self?.progress = fraction
-            self?.status = label
+        // The encoding and upload run off the main thread so the sheet keeps responding.
+        try await Task.detached { [weak self] in
+          try await ShareSendClient(session: session).deliver(
+            text: text, files: files, targets: targets
+          ) { fraction, label in
+            Task { @MainActor in
+              self?.progress = fraction
+              self?.status = label
+            }
           }
-        }
+        }.value
         phase = .sent
       } catch {
         phase = .failed
@@ -315,19 +319,48 @@ struct ShareSendClient {
   private func upload(
     _ file: SharePayload, target: ShareComposerTarget, sent: @escaping (Double) -> Void
   ) async throws -> String {
-    guard let url = URL(string: file.value), let data = try? Data(contentsOf: url) else {
+    guard let url = URL(string: file.value),
+      let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int
+    else {
       throw ShareSendError("Could not read the shared file.")
     }
-    if data.count > maxBytes { throw ShareSendError("That file is too large to share.") }
-    var body: [String: Any] = [
+    if size > maxBytes { throw ShareSendError("That file is too large to share.") }
+    var fields: [String: Any] = [
       "name": file.metadata?.originalName ?? url.lastPathComponent,
       "mimeType": file.mimeType,
-      "contentBase64": data.base64EncodedString(),
       "clientNonce": UUID().uuidString,
     ]
-    if target.kind == "group" { body["groupId"] = target.id } else { body["botId"] = target.id }
-    let artifact: ArtifactCreated = try await rpc("artifacts/create", body, sent: sent)
+    if target.kind == "group" { fields["groupId"] = target.id } else { fields["botId"] = target.id }
+    // The request body is built on disk in small pieces. A share extension has little memory,
+    // and the file would otherwise be held in memory several times over while encoding it.
+    let body = try Self.writeBody(fields: fields, file: url)
+    defer { try? FileManager.default.removeItem(at: body) }
+    let artifact: ArtifactCreated = try await rpc("artifacts/create", bodyFile: body, sent: sent)
     return artifact.id
+  }
+
+  private static func writeBody(fields: [String: Any], file: URL) throws -> URL {
+    let body = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+    guard FileManager.default.createFile(atPath: body.path, contents: nil) else {
+      throw ShareSendError("Could not prepare the file.")
+    }
+    let out = try FileHandle(forWritingTo: body)
+    let input = try FileHandle(forReadingFrom: file)
+    defer {
+      try? out.close()
+      try? input.close()
+    }
+    let head = try JSONSerialization.data(withJSONObject: fields)
+    // `head` ends with "}": reopen the object and add the file as its last field.
+    try out.write(contentsOf: Data("{\"json\":".utf8))
+    try out.write(contentsOf: head.dropLast())
+    try out.write(contentsOf: Data(",\"contentBase64\":\"".utf8))
+    // A multiple of three bytes keeps every piece's base64 free of padding until the last one.
+    while let chunk = try input.read(upToCount: 3 * 87_381), !chunk.isEmpty {
+      try out.write(contentsOf: chunk.base64EncodedData())
+    }
+    try out.write(contentsOf: Data("\"}}".utf8))
+    return body
   }
 
   private func send(text: String, artifactIds: [String], target: ShareComposerTarget, image: Bool) async throws {
@@ -340,7 +373,8 @@ struct ShareSendClient {
   }
 
   private func rpc<T: Decodable>(
-    _ procedure: String, _ input: [String: Any], sent: @escaping (Double) -> Void
+    _ procedure: String, _ input: [String: Any] = [:], bodyFile: URL? = nil,
+    sent: @escaping (Double) -> Void
   ) async throws -> T {
     guard let url = URL(string: "\(session.apiBase)/rpc/\(procedure)") else {
       throw ShareSendError("The server address is missing.")
@@ -353,10 +387,16 @@ struct ShareSendClient {
     if let spaceId = session.spaceId, !spaceId.isEmpty {
       request.setValue(spaceId, forHTTPHeaderField: "x-rakazo-space-id")
     }
-    request.httpBody = try JSONSerialization.data(withJSONObject: ["json": input])
     let box = ShareUploadProgress(sent)
     let transport = URLSession(configuration: .ephemeral, delegate: box, delegateQueue: nil)
-    let (data, response) = try await transport.data(for: request)
+    defer { transport.finishTasksAndInvalidate() }
+    let (data, response): (Data, URLResponse)
+    if let bodyFile {
+      (data, response) = try await transport.upload(for: request, fromFile: bodyFile)
+    } else {
+      request.httpBody = try JSONSerialization.data(withJSONObject: ["json": input])
+      (data, response) = try await transport.data(for: request)
+    }
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
     guard (200..<300).contains(status) else {
       throw ShareSendError(status == 401 ? "Sign in again in the app." : "Could not send.")
