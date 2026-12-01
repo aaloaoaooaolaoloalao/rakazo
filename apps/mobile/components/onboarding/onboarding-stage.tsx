@@ -2,7 +2,7 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { botColors } from "@rakazo/ui-tokens";
 import type { ComponentRef } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { I18nManager, Pressable, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -22,6 +22,8 @@ import { SparkDotAvatar } from "../bots/spark-dot-avatar";
 const SPRING = { duration: 700, dampingRatio: 0.7 } as const;
 export const ONBOARDING_AVATAR = 56;
 const AVATAR = ONBOARDING_AVATAR;
+/** Poses are written left to right; a right-to-left layout mirrors them. */
+const SIDE = I18nManager.isRTL ? -1 : 1;
 
 /** Where the main character stands on the stage, in window coordinates. */
 export type OnboardingStageTarget = { x: number; y: number; size: number };
@@ -116,7 +118,7 @@ function CastMember({
   const style = useAnimatedStyle(() => ({
     opacity: opacity.value,
     transform: [
-      { translateX: x.value * width * 0.5 + driftX.value },
+      { translateX: x.value * SIDE * width * 0.5 + driftX.value },
       { translateY: y.value * height * 0.5 + driftY.value },
       { scale: scale.value * pop.value },
       { rotate: `${tilt.value}deg` },
@@ -200,7 +202,7 @@ export function stageTarget(
 ): OnboardingStageTarget {
   const lead = posesFor(kind)[0];
   return {
-    x: box.x + box.width / 2 + (lead?.x ?? 0) * box.width * 0.5,
+    x: box.x + box.width / 2 + (lead?.x ?? 0) * SIDE * box.width * 0.5,
     y: box.y + box.height / 2 + (lead?.y ?? 0) * box.height * 0.5,
     size: AVATAR * (lead?.scale ?? 1),
   };
