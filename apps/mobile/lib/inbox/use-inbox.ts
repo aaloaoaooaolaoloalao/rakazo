@@ -20,6 +20,7 @@ import { forgetReferrals, rememberReferral } from "../billing/referral";
 import { checkDeviceTimezone } from "../i18n/device-timezone";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { appBadgeGeneration } from "../notifications/app-badge";
+import { shareAvatar } from "../share/share-composer-targets";
 import { writeShareComposer } from "../share/share-extension-sync";
 import { ensureOrganizations } from "../spaces/organizations";
 import { showBilling } from "../spark/product";
@@ -118,6 +119,7 @@ export function useInbox(spaceActionRef: RefObject<{ busy: boolean; recoveryId: 
             kind: "bot" as const,
             id: bot.id,
             name: bot.name,
+            ...shareAvatar(bot),
           })),
           ...navigation.current.groups.map((group) => ({
             kind: "group" as const,

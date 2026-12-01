@@ -1,4 +1,6 @@
 import AVFoundation
+import Combine
+import ImageIO
 import MobileCoreServices
 import Social
 import SwiftUI
@@ -189,6 +191,9 @@ struct ShareComposerTarget: Codable, Hashable {
   var kind: String
   var id: String
   var name: String
+  /// How the app draws this agent. Older files and groups have neither.
+  var shape: String?
+  var color: String?
   var key: String { "\(kind):\(id)" }
 }
 
@@ -262,14 +267,17 @@ final class ShareComposerModel: ObservableObject {
     let files = files
     Task {
       do {
-        try await ShareSendClient(session: session).deliver(
-          text: text, files: files, targets: targets
-        ) { [weak self] fraction, label in
-          Task { @MainActor in
-            self?.progress = fraction
-            self?.status = label
+        // The encoding and upload run off the main thread so the sheet keeps responding.
+        try await Task.detached { [weak self] in
+          try await ShareSendClient(session: session).deliver(
+            text: text, files: files, targets: targets
+          ) { fraction, label in
+            Task { @MainActor in
+              self?.progress = fraction
+              self?.status = label
+            }
           }
-        }
+        }.value
         phase = .sent
       } catch {
         phase = .failed
@@ -315,19 +323,48 @@ struct ShareSendClient {
   private func upload(
     _ file: SharePayload, target: ShareComposerTarget, sent: @escaping (Double) -> Void
   ) async throws -> String {
-    guard let url = URL(string: file.value), let data = try? Data(contentsOf: url) else {
+    guard let url = URL(string: file.value),
+      let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int
+    else {
       throw ShareSendError("Could not read the shared file.")
     }
-    if data.count > maxBytes { throw ShareSendError("That file is too large to share.") }
-    var body: [String: Any] = [
+    if size > maxBytes { throw ShareSendError("That file is too large to share.") }
+    var fields: [String: Any] = [
       "name": file.metadata?.originalName ?? url.lastPathComponent,
       "mimeType": file.mimeType,
-      "contentBase64": data.base64EncodedString(),
       "clientNonce": UUID().uuidString,
     ]
-    if target.kind == "group" { body["groupId"] = target.id } else { body["botId"] = target.id }
-    let artifact: ArtifactCreated = try await rpc("artifacts/create", body, sent: sent)
+    if target.kind == "group" { fields["groupId"] = target.id } else { fields["botId"] = target.id }
+    // The request body is built on disk in small pieces. A share extension has little memory,
+    // and the file would otherwise be held in memory several times over while encoding it.
+    let body = try Self.writeBody(fields: fields, file: url)
+    defer { try? FileManager.default.removeItem(at: body) }
+    let artifact: ArtifactCreated = try await rpc("artifacts/create", bodyFile: body, sent: sent)
     return artifact.id
+  }
+
+  private static func writeBody(fields: [String: Any], file: URL) throws -> URL {
+    let body = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+    guard FileManager.default.createFile(atPath: body.path, contents: nil) else {
+      throw ShareSendError("Could not prepare the file.")
+    }
+    let out = try FileHandle(forWritingTo: body)
+    let input = try FileHandle(forReadingFrom: file)
+    defer {
+      try? out.close()
+      try? input.close()
+    }
+    let head = try JSONSerialization.data(withJSONObject: fields)
+    // `head` ends with "}": reopen the object and add the file as its last field.
+    try out.write(contentsOf: Data("{\"json\":".utf8))
+    try out.write(contentsOf: head.dropLast())
+    try out.write(contentsOf: Data(",\"contentBase64\":\"".utf8))
+    // A multiple of three bytes keeps every piece's base64 free of padding until the last one.
+    while let chunk = try input.read(upToCount: 3 * 87_381), !chunk.isEmpty {
+      try out.write(contentsOf: chunk.base64EncodedData())
+    }
+    try out.write(contentsOf: Data("\"}}".utf8))
+    return body
   }
 
   private func send(text: String, artifactIds: [String], target: ShareComposerTarget, image: Bool) async throws {
@@ -340,7 +377,8 @@ struct ShareSendClient {
   }
 
   private func rpc<T: Decodable>(
-    _ procedure: String, _ input: [String: Any], sent: @escaping (Double) -> Void
+    _ procedure: String, _ input: [String: Any] = [:], bodyFile: URL? = nil,
+    sent: @escaping (Double) -> Void
   ) async throws -> T {
     guard let url = URL(string: "\(session.apiBase)/rpc/\(procedure)") else {
       throw ShareSendError("The server address is missing.")
@@ -353,10 +391,16 @@ struct ShareSendClient {
     if let spaceId = session.spaceId, !spaceId.isEmpty {
       request.setValue(spaceId, forHTTPHeaderField: "x-rakazo-space-id")
     }
-    request.httpBody = try JSONSerialization.data(withJSONObject: ["json": input])
     let box = ShareUploadProgress(sent)
     let transport = URLSession(configuration: .ephemeral, delegate: box, delegateQueue: nil)
-    let (data, response) = try await transport.data(for: request)
+    defer { transport.finishTasksAndInvalidate() }
+    let (data, response): (Data, URLResponse)
+    if let bodyFile {
+      (data, response) = try await transport.upload(for: request, fromFile: bodyFile)
+    } else {
+      request.httpBody = try JSONSerialization.data(withJSONObject: ["json": input])
+      (data, response) = try await transport.data(for: request)
+    }
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
     guard (200..<300).contains(status) else {
       throw ShareSendError(status == 401 ? "Sign in again in the app." : "Could not send.")
@@ -390,10 +434,30 @@ private final class ShareUploadProgress: NSObject, URLSessionTaskDelegate {
 
 private enum ShareSheetColor {
   static let background = Color(white: 0.07)
+  static let card = Color(white: 0.12)
   static let field = Color(white: 0.16)
+  static let stroke = Color(white: 0.28)
   static let ink = Color.white
   static let muted = Color(white: 0.62)
   static let chip = Color(white: 0.22)
+}
+
+private struct ShareFrame: ViewModifier {
+  let radius: CGFloat
+  let fill: Color
+  func body(content: Content) -> some View {
+    content
+      .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+          .stroke(ShareSheetColor.stroke, lineWidth: 1))
+  }
+}
+
+extension View {
+  fileprivate func shareFrame(radius: CGFloat = 20, fill: Color = ShareSheetColor.field) -> some View {
+    modifier(ShareFrame(radius: radius, fill: fill))
+  }
 }
 
 struct ShareComposerView: View {
@@ -402,7 +466,8 @@ struct ShareComposerView: View {
   let onClose: () -> Void
   let onOpenApp: () -> Void
   let onSent: () -> Void
-  @FocusState private var toFocused: Bool
+  private enum Field { case to, note }
+  @FocusState private var focus: Field?
 
   var body: some View {
     VStack(spacing: 0) {
@@ -415,17 +480,20 @@ struct ShareComposerView: View {
         fallback
       } else {
         toField
-        matches
-        Spacer(minLength: 0)
-        attachment
+        ZStack(alignment: .top) {
+          // Tapping the empty space puts the keyboard away from the recipient field.
+          Color.clear.contentShape(Rectangle()).onTapGesture { focus = nil }
+          if focus == .to && !model.matches.isEmpty { suggestions }
+        }
+        status
         composer
       }
     }
     .background(ShareSheetColor.background)
-    .onAppear { toFocused = true }
+    .onAppear { focus = .to }
     .task(id: model.phase) {
       guard model.phase == .sent else { return }
-      try? await Task.sleep(nanoseconds: 600_000_000)
+      try? await Task.sleep(nanoseconds: 700_000_000)
       onSent()
     }
   }
@@ -437,8 +505,9 @@ struct ShareComposerView: View {
         Spacer()
         Button(action: onClose) {
           Image(systemName: "xmark").font(.body.weight(.semibold))
-            .frame(width: 32, height: 32)
+            .frame(width: 34, height: 34)
             .background(ShareSheetColor.chip, in: Circle())
+            .overlay(Circle().stroke(ShareSheetColor.stroke, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .foregroundStyle(ShareSheetColor.ink)
@@ -447,110 +516,148 @@ struct ShareComposerView: View {
     }
     .padding(.horizontal, 16)
     .padding(.top, 14)
-    .padding(.bottom, 8)
+    .padding(.bottom, 10)
   }
 
   private var toField: some View {
-    HStack(alignment: .center, spacing: 8) {
+    HStack(alignment: .center, spacing: 10) {
       Text("To:").foregroundStyle(ShareSheetColor.muted)
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 6) {
           ForEach(model.selected, id: \.key) { target in
             Button { model.toggle(target) } label: {
-              HStack(spacing: 4) {
+              HStack(spacing: 6) {
+                ShareAgentAvatar(target: target, size: 22)
                 Text(target.name).lineLimit(1)
-                Image(systemName: "xmark").font(.caption2)
+                Image(systemName: "xmark").font(.caption2.weight(.bold))
+                  .foregroundStyle(ShareSheetColor.muted)
               }
-              .padding(.horizontal, 8)
+              .padding(.leading, 5)
+              .padding(.trailing, 9)
               .padding(.vertical, 4)
               .background(ShareSheetColor.chip, in: Capsule())
+              .overlay(Capsule().stroke(ShareSheetColor.stroke, lineWidth: 1))
             }
             .buttonStyle(.plain)
             .foregroundStyle(ShareSheetColor.ink)
           }
-          TextField("Agents", text: $model.query)
-            .focused($toFocused)
+          TextField("Search agents", text: $model.query)
+            .focused($focus, equals: .to)
+            .submitLabel(.next)
+            .onSubmit { focus = .note }
             .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
             .foregroundStyle(ShareSheetColor.ink)
-            .frame(minWidth: 80)
+            .frame(minWidth: 110)
         }
       }
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
-    .background(ShareSheetColor.field, in: RoundedRectangle(cornerRadius: 22))
+    .shareFrame(radius: 22)
     .padding(.horizontal, 12)
   }
 
-  private var matches: some View {
+  /// The agents to pick from, as a small menu under the field that filters while you type.
+  private var suggestions: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(model.matches, id: \.key) { target in
+      VStack(spacing: 0) {
+        ForEach(Array(model.matches.enumerated()), id: \.element.key) { index, target in
           Button { model.toggle(target) } label: {
-            HStack {
-              Image(systemName: target.kind == "group" ? "person.3" : "sparkle")
-              Text(target.name).lineLimit(1)
-              Spacer()
+            HStack(spacing: 10) {
+              ShareAgentAvatar(target: target, size: 26)
+              Text(target.name).font(.subheadline).lineLimit(1)
+              Spacer(minLength: 8)
+              if target.kind == "group" {
+                Text("Group").font(.caption2).foregroundStyle(ShareSheetColor.muted)
+              }
             }
             .foregroundStyle(ShareSheetColor.ink)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
+          if index < model.matches.count - 1 {
+            Divider().overlay(ShareSheetColor.stroke).padding(.leading, 48)
+          }
         }
       }
-      .padding(.horizontal, 20)
     }
-    .frame(maxHeight: 220)
+    .frame(maxHeight: 4 * 42)
+    .fixedSize(horizontal: false, vertical: true)
+    .shareFrame(radius: 16, fill: ShareSheetColor.card)
+    .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+    .padding(.horizontal, 12)
+    .padding(.top, 6)
   }
 
-  private var attachment: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if model.phase == .sending || model.progress > 0 && model.phase != .idle {
-        Text(model.status.isEmpty ? "Sending" : model.status)
+  @ViewBuilder
+  private var status: some View {
+    if model.phase == .sending || model.phase == .sent || model.error != nil {
+      VStack(alignment: .leading, spacing: 8) {
+        if model.phase == .sent {
+          Label("Sent", systemImage: "checkmark.circle.fill")
+            .font(.body.weight(.semibold))
+            .foregroundStyle(ShareSheetColor.ink)
+            .frame(maxWidth: .infinity)
+        } else if model.phase == .sending {
+          HStack {
+            Text(model.status.isEmpty ? "Sending" : model.status)
+              .lineLimit(1)
+              .truncationMode(.middle)
+            Spacer()
+            Text("\(Int(model.progress * 100))%").monospacedDigit()
+          }
           .font(.footnote)
           .foregroundStyle(ShareSheetColor.muted)
-          .lineLimit(1)
-        ProgressView(value: model.progress)
-          .tint(ShareSheetColor.ink)
-      }
-      if model.phase == .sent {
-        Label("Sent", systemImage: "checkmark.circle.fill")
-          .foregroundStyle(ShareSheetColor.ink)
-      }
-      ForEach(Array(model.files.enumerated()), id: \.offset) { _, file in
-        HStack {
-          Image(systemName: file.type == .image ? "photo" : "doc")
-          Text(file.metadata?.originalName ?? "File").lineLimit(1)
+          ProgressView(value: model.progress).tint(ShareSheetColor.ink)
         }
-        .foregroundStyle(ShareSheetColor.muted)
-        .font(.footnote)
+        if let error = model.error {
+          Text(error).font(.footnote).foregroundStyle(.red)
+        }
       }
-      if let error = model.error {
-        Text(error).font(.footnote).foregroundStyle(.red)
-      }
+      .padding(14)
+      .shareFrame(radius: 18, fill: ShareSheetColor.card)
+      .padding(.horizontal, 12)
+      .padding(.bottom, 8)
     }
-    .padding(.horizontal, 16)
-    .padding(.bottom, 8)
   }
 
+  /// One frame, like the message box in a chat: what is shared sits inside it, above the note.
   private var composer: some View {
-    HStack(alignment: .bottom, spacing: 10) {
-      TextField("Add a note", text: $model.note, axis: .vertical)
-        .lineLimit(1...4)
-        .foregroundStyle(ShareSheetColor.ink)
-      Button { model.send() } label: {
-        Image(systemName: "arrow.up")
-          .font(.body.weight(.bold))
-          .frame(width: 36, height: 36)
-          .background(model.selected.isEmpty ? ShareSheetColor.chip : Color.white, in: Circle())
-          .foregroundStyle(model.selected.isEmpty ? ShareSheetColor.muted : Color.black)
+    VStack(alignment: .leading, spacing: 8) {
+      if !model.payload.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 8) {
+            ForEach(Array(model.payload.enumerated()), id: \.offset) { _, item in
+              SharePreviewBubble(item: item)
+            }
+          }
+        }
       }
-      .buttonStyle(.plain)
-      .disabled(model.selected.isEmpty || model.phase == .sending || model.phase == .sent)
-      .accessibilityLabel("Send")
+      HStack(alignment: .bottom, spacing: 10) {
+        TextField("Add a note", text: $model.note, axis: .vertical)
+          .lineLimit(1...4)
+          .focused($focus, equals: .note)
+          .foregroundStyle(ShareSheetColor.ink)
+          .padding(.vertical, 8)
+        Button { model.send() } label: {
+          Image(systemName: "arrow.up")
+            .font(.body.weight(.bold))
+            .frame(width: 36, height: 36)
+            .background(model.selected.isEmpty ? ShareSheetColor.chip : Color.white, in: Circle())
+            .foregroundStyle(model.selected.isEmpty ? ShareSheetColor.muted : Color.black)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.selected.isEmpty || model.phase == .sending || model.phase == .sent)
+        .accessibilityLabel("Send")
+      }
     }
-    .padding(12)
-    .background(ShareSheetColor.field, in: RoundedRectangle(cornerRadius: 18))
+    .padding(.leading, 12)
+    .padding(.trailing, 8)
+    .padding(.vertical, 8)
+    .shareFrame(radius: 24)
     .padding(.horizontal, 12)
     .padding(.bottom, 12)
   }
@@ -570,3 +677,281 @@ struct ShareComposerView: View {
     }
   }
 }
+
+// MARK: - Preview of what is shared
+
+private struct SharePreviewBubble: View {
+  let item: SharePayload
+  @State private var thumbnail: UIImage?
+
+  var body: some View {
+    content
+      .padding(item.type == .image && thumbnail != nil ? 3 : 8)
+      .shareFrame(radius: 14, fill: ShareSheetColor.chip)
+      .frame(maxWidth: 280, alignment: .leading)
+      .task {
+        guard item.type == .image, let url = URL(string: item.value) else { return }
+        thumbnail = await Task.detached { ShareThumbnail.load(url) }.value
+      }
+  }
+
+  @ViewBuilder
+  private var content: some View {
+    switch item.type {
+    case .image:
+      if let thumbnail {
+        Image(uiImage: thumbnail)
+          .resizable()
+          .scaledToFit()
+          .frame(maxHeight: 120)
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+      } else {
+        fileRow(symbol: "photo")
+      }
+    case .url:
+      let url = URL(string: item.value)
+      HStack(spacing: 10) {
+        Image(systemName: "link")
+          .frame(width: 34, height: 34)
+          .background(ShareSheetColor.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        VStack(alignment: .leading, spacing: 2) {
+          Text(url?.host ?? item.value).font(.subheadline.weight(.semibold)).lineLimit(1)
+          Text(item.value).font(.caption).foregroundStyle(ShareSheetColor.muted).lineLimit(2)
+        }
+      }
+      .foregroundStyle(ShareSheetColor.ink)
+    case .text:
+      Text(item.value).foregroundStyle(ShareSheetColor.ink).lineLimit(8)
+    case .video: fileRow(symbol: "video")
+    case .audio: fileRow(symbol: "waveform")
+    default: fileRow(symbol: "doc")
+    }
+  }
+
+  private func fileRow(symbol: String) -> some View {
+    HStack(spacing: 10) {
+      Image(systemName: symbol)
+        .font(.body)
+        .frame(width: 34, height: 34)
+        .background(ShareSheetColor.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      VStack(alignment: .leading, spacing: 2) {
+        Text(item.metadata?.originalName ?? "File").font(.subheadline.weight(.semibold)).lineLimit(1)
+          .truncationMode(.middle)
+        if let size = item.metadata?.size {
+          Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+            .font(.caption).foregroundStyle(ShareSheetColor.muted)
+        }
+      }
+    }
+    .foregroundStyle(ShareSheetColor.ink)
+  }
+}
+
+/// A small copy of a photo, so a large one is never decoded in full inside the extension.
+private enum ShareThumbnail {
+  static func load(_ url: URL) -> UIImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: 900,
+    ]
+    guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+    return UIImage(cgImage: image)
+  }
+}
+
+// MARK: - Agent avatars (the halftone characters the app draws)
+
+private struct ShareAgentAvatar: View {
+  let target: ShareComposerTarget
+  let size: CGFloat
+
+  var body: some View {
+    if target.kind == "group" {
+      Image(systemName: "person.2.fill")
+        .font(.system(size: size * 0.45))
+        .foregroundStyle(ShareSheetColor.ink)
+        .frame(width: size, height: size)
+        .background(ShareSheetColor.chip, in: Circle())
+        .overlay(Circle().stroke(ShareSheetColor.stroke, lineWidth: 1))
+    } else {
+      ShareHalftone(
+        shape: target.shape ?? "blob",
+        tint: Color(shareHex: target.color ?? "") ?? .white,
+        size: size)
+    }
+  }
+}
+
+private extension Color {
+  init?(shareHex: String) {
+    let digits = shareHex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+    guard digits.count == 6, let value = UInt32(digits, radix: 16) else { return nil }
+    self.init(
+      red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255,
+      blue: Double(value & 255) / 255)
+  }
+}
+
+/// One still frame of the halftone character: dots lit like a ball, with hollow eyes.
+private struct ShareHalftone: View {
+  let shape: String
+  let tint: Color
+  let size: CGFloat
+
+  var body: some View {
+    Canvas { context, _ in
+      let cells = size < 18 ? 7 : size < 28 ? 9 : 13
+      let eyeColumns = cells == 7 ? [2, 4] : cells == 9 ? [3, 6] : [4, 8]
+      let eyeRows = cells == 13 ? [4, 5, 6] : cells == 9 ? [3, 4] : [2, 3]
+      let step = size / CGFloat(cells)
+      let outline = ShareCharacterShape(kind: shape).path(in: CGRect(x: 0, y: 0, width: size, height: size))
+      let half = size / 2
+      let lx = sin(-0.7) * 0.8, ly = 0.55, lz = cos(-0.7) * 0.5 + 0.6
+      let ll = (lx * lx + ly * ly + lz * lz).squareRoot()
+      for row in 0..<cells {
+        for column in 0..<cells {
+          let point = CGPoint(x: (CGFloat(column) + 0.5) * step, y: (CGFloat(row) + 0.5) * step)
+          guard outline.contains(point) else { continue }
+          if eyeColumns.contains(column) && eyeRows.contains(row) { continue }
+          let u = (point.x - half) / half, v = (half - point.y) / half
+          let z = max(0.2, 1 - u * u - v * v).squareRoot()
+          let length = (u * u + v * v + z * z).squareRoot()
+          let shade = 0.3 + 0.7 * max(0, (u * lx + v * ly + z * lz) / (length * ll))
+          let radius = step * 0.42 * (0.55 + 0.45 * shade)
+          let ink = cells < 13 ? 0.4 + 0.4 * shade : 0.2 + 0.4 * min(1, shade / 0.7)
+          let tinted = shade > 0.6 ? (shade - 0.6) / 0.4 : 0
+          let dot = Path(ellipseIn: CGRect(x: point.x - radius, y: point.y - radius, width: radius * 2, height: radius * 2))
+          context.fill(dot, with: .color(Color.white.opacity(ink)))
+          if tinted > 0 { context.fill(dot, with: .color(tint.opacity(tinted))) }
+        }
+      }
+    }
+    .frame(width: size, height: size)
+    .accessibilityHidden(true)
+  }
+}
+
+/// The character silhouettes, ported from the earlier iOS app.
+private extension Path {
+  /// Merges two outlines. Older systems lack the boolean union, so the parts are layered instead.
+  func shareUnion(_ other: Path) -> Path {
+    if #available(iOS 17.0, *) { return union(other) }
+    var combined = self
+    combined.addPath(other)
+    return combined
+  }
+}
+
+private struct ShareCharacterShape: Shape {
+    let kind: String
+
+    init(kind: String) { self.kind = kind }
+
+    func path(in r: CGRect) -> Path {
+        let w = r.width, h = r.height
+        switch kind {
+        case "pebble":
+            return Path(ellipseIn: r.insetBy(dx: 0, dy: h * 0.1))
+        case "squircle":
+            return Path(roundedRect: r.insetBy(dx: w * 0.04, dy: h * 0.04), cornerRadius: w * 0.3, style: .continuous)
+        case "tablet":
+            return Path(roundedRect: r.insetBy(dx: w * 0.14, dy: 0), cornerRadius: w * 0.22, style: .continuous)
+        case "wedge":
+            var p = Path()
+            p.move(to: CGPoint(x: w * 0.5, y: h * 0.04))
+            p.addQuadCurve(to: CGPoint(x: w * 0.98, y: h * 0.86), control: CGPoint(x: w * 0.9, y: h * 0.4))
+            p.addQuadCurve(to: CGPoint(x: w * 0.02, y: h * 0.86), control: CGPoint(x: w * 0.5, y: h * 1.04))
+            p.addQuadCurve(to: CGPoint(x: w * 0.5, y: h * 0.04), control: CGPoint(x: w * 0.1, y: h * 0.4))
+            return p
+        case "hex":
+            var p = Path()
+            for i in 0..<6 {
+                let a = Double(i) * .pi / 3 - .pi / 2
+                let pt = CGPoint(x: w / 2 + cos(a) * w * 0.49, y: h / 2 + sin(a) * h * 0.49)
+                i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+            }
+            p.closeSubpath()
+            return p.strokedPath(.init(lineWidth: w * 0.08, lineJoin: .round)).shareUnion(p)
+        case "cloud":
+            var p = Path()
+            p.addEllipse(in: CGRect(x: 0, y: h * 0.3, width: w * 0.55, height: h * 0.55))
+            p.addEllipse(in: CGRect(x: w * 0.45, y: h * 0.3, width: w * 0.55, height: h * 0.55))
+            p.addEllipse(in: CGRect(x: w * 0.18, y: h * 0.08, width: w * 0.64, height: h * 0.64))
+            p.addRoundedRect(in: CGRect(x: w * 0.1, y: h * 0.5, width: w * 0.8, height: h * 0.35), cornerSize: CGSize(width: w * 0.15, height: w * 0.15))
+            return p
+        case "star":
+            var p = Path()
+            for i in 0..<10 {
+                let a = Double(i) * .pi / 5 - .pi / 2
+                let radius = i.isMultiple(of: 2) ? 0.46 : 0.26
+                let pt = CGPoint(x: w / 2 + cos(a) * w * radius, y: h * 0.54 + sin(a) * h * radius)
+                i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+            }
+            p.closeSubpath()
+            return p.strokedPath(.init(lineWidth: w * 0.08, lineJoin: .round)).shareUnion(p)
+        case "heart":
+            var tip = Path()
+            tip.move(to: CGPoint(x: w * 0.05, y: h * 0.44))
+            tip.addLine(to: CGPoint(x: w * 0.95, y: h * 0.44))
+            tip.addLine(to: CGPoint(x: w * 0.5, y: h * 0.94))
+            tip.closeSubpath()
+            return Self.merged([
+                Path(ellipseIn: CGRect(x: w * 0.04, y: h * 0.1, width: w * 0.5, height: h * 0.5)),
+                Path(ellipseIn: CGRect(x: w * 0.46, y: h * 0.1, width: w * 0.5, height: h * 0.5)),
+                tip.strokedPath(.init(lineWidth: w * 0.06, lineJoin: .round)).shareUnion(tip),
+            ])
+        case "diamond":
+            var p = Path()
+            p.move(to: CGPoint(x: w * 0.5, y: h * 0.04))
+            p.addLine(to: CGPoint(x: w * 0.96, y: h * 0.5))
+            p.addLine(to: CGPoint(x: w * 0.5, y: h * 0.96))
+            p.addLine(to: CGPoint(x: w * 0.04, y: h * 0.5))
+            p.closeSubpath()
+            return p.strokedPath(.init(lineWidth: w * 0.06, lineJoin: .round)).shareUnion(p)
+        case "flower":
+            let petals = (0..<5).map { i -> Path in
+                let a = Double(i) * 2 * .pi / 5 - .pi / 2
+                let c = CGPoint(x: w / 2 + cos(a) * w * 0.25, y: h / 2 + sin(a) * h * 0.25)
+                return Path(ellipseIn: CGRect(x: c.x - w * 0.23, y: c.y - h * 0.23, width: w * 0.46, height: h * 0.46))
+            }
+            return Self.merged(petals + [Path(ellipseIn: r.insetBy(dx: w * 0.24, dy: h * 0.24))])
+        case "ghost":
+            let feet = [0.25, 0.5, 0.75].map { x in
+                Path(ellipseIn: CGRect(x: w * (x - 0.13), y: h * 0.72, width: w * 0.26, height: h * 0.24))
+            }
+            return Self.merged([
+                Path(ellipseIn: CGRect(x: w * 0.12, y: h * 0.04, width: w * 0.76, height: h * 0.76)),
+                Path(CGRect(x: w * 0.12, y: h * 0.42, width: w * 0.76, height: h * 0.42)),
+            ] + feet)
+        case "pill":
+            return Path(roundedRect: CGRect(x: w * 0.02, y: h * 0.24, width: w * 0.96, height: h * 0.52), cornerRadius: h * 0.26, style: .continuous)
+        case "teardrop":
+            var p = Path()
+            p.move(to: CGPoint(x: w * 0.5, y: 0))
+            p.addCurve(to: CGPoint(x: w * 0.94, y: h * 0.62), control1: CGPoint(x: w * 0.62, y: h * 0.2), control2: CGPoint(x: w * 0.94, y: h * 0.38))
+            p.addArc(center: CGPoint(x: w * 0.5, y: h * 0.62), radius: w * 0.44, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
+            p.addCurve(to: CGPoint(x: w * 0.5, y: 0), control1: CGPoint(x: w * 0.06, y: h * 0.38), control2: CGPoint(x: w * 0.38, y: h * 0.2))
+            return p
+        default: // blob
+            var p = Path()
+            let c = CGPoint(x: w / 2, y: h / 2)
+            let steps = 64
+            for i in 0...steps {
+                let a = Double(i) / Double(steps) * 2 * .pi
+                let rr = 0.46 + 0.035 * sin(a * 3 + 0.6)
+                let pt = CGPoint(x: c.x + cos(a) * w * rr, y: c.y + sin(a) * h * rr)
+                i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+            }
+            p.closeSubpath()
+            return p
+        }
+    }
+
+    /// Boolean union, so overlapping parts never cancel out under the nonzero fill rule.
+    private static func merged(_ parts: [Path]) -> Path {
+        parts.dropFirst().reduce(parts[0]) { $0.shareUnion($1) }
+    }
+}
+
