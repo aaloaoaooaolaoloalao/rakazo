@@ -58,6 +58,7 @@ import {
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { signOut } from "../lib/auth/api-auth";
+import { sparkSignOutDestination } from "../lib/onboarding/onboarding-gate";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
 import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
@@ -572,11 +573,17 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
       if (!(await confirmUnsentSendLoss("sign-out"))) return;
       // A rejected session cannot sign out on the server; clearing it here is what matters.
       await signOut().catch(() => undefined);
-      router.replace("/sign-in");
+      if (spark) {
+        const returning = await hasSignedInBefore();
+        const href = await sparkSignOutDestination(returning);
+        router.replace(href);
+      } else {
+        router.replace("/sign-in");
+      }
     } finally {
       signingInAgain.current = false;
     }
-  }, [router]);
+  }, [router, spark]);
 
   const chooseInboxSpace = useCallback(
     async (spaceId: string) => {

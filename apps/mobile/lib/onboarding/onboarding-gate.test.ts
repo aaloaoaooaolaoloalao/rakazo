@@ -22,8 +22,11 @@ describe("onboarding gate", () => {
     );
   });
 
-  it("sends someone who already signed in to sign-in", () => {
-    expect(signedOutOnboardingHref({ spark: true, returning: true, phase: null })).toEqual(
+  it("sends Spark to onboarding even when this device signed in before", () => {
+    expect(signedOutOnboardingHref({ spark: true, returning: true, phase: null })).toBe(
+      "/onboarding",
+    );
+    expect(signedOutOnboardingHref({ spark: false, returning: true, phase: null })).toEqual(
       explicitSignInRoute,
     );
   });
