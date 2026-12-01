@@ -34,6 +34,8 @@ import { continueWithSso } from "../../lib/auth/sso";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import { reopenOnboarding } from "../../lib/onboarding/onboarding-gate";
+import { sparkProductEnabled } from "../../lib/spark/product";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
@@ -308,6 +310,21 @@ export default function Profile() {
                 <SettingsRow accessible accessibilityRole="button" title={site} />
               </MenuView>
             ))}
+          </SettingsGroup>
+        ) : null}
+
+        {sparkProductEnabled() ? (
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="button"
+              onPress={() => {
+                void reopenOnboarding(me?.userId).then(() => {
+                  router.dismissTo("/");
+                  router.replace("/onboarding");
+                });
+              }}
+              title={t`Show onboarding`}
+            />
           </SettingsGroup>
         ) : null}
 

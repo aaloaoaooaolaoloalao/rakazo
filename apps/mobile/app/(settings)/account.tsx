@@ -28,6 +28,8 @@ import type { MobileMe } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { signOut } from "../../lib/auth/api-auth";
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
+import { hasSignedInBefore } from "../../lib/auth/returning-user";
+import { reopenOnboarding, sparkSignOutDestination } from "../../lib/onboarding/onboarding-gate";
 import { selfHosted, showSelfHostedSupport } from "../../lib/billing/self-hosted-support";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
@@ -50,6 +52,7 @@ import {
   showSpendingLimits,
   showVoiceSettings,
   showWallet,
+  sparkProductEnabled,
 } from "../../lib/spark/product";
 import { confirmUnsentSendLoss } from "../../lib/thread/send/unsent-send-warning";
 
@@ -252,7 +255,14 @@ export default function Account() {
       // Hang up while the session still exists, so the server records the call's end.
       await endCallBeforeSessionEnd();
       await signOut();
-      replaceWithSignIn();
+      if (sparkProductEnabled()) {
+        const returning = await hasSignedInBefore();
+        const href = await sparkSignOutDestination(returning);
+        router.dismissTo("/");
+        router.replace(href);
+      } else {
+        replaceWithSignIn();
+      }
     } catch (err) {
       setSignOutError(errorText(err, t`Could not sign out`));
       setSigningOut(false);
@@ -477,6 +487,23 @@ export default function Account() {
                 onPress={openWriteReview}
               />
             ) : null}
+          </SettingsGroup>
+        ) : null}
+
+        {sparkProductEnabled() ? (
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="button"
+              disabled={signingOut}
+              onPress={() => {
+                const userId = me?.userId;
+                void reopenOnboarding(userId).then(() => {
+                  router.dismissTo("/");
+                  router.replace("/onboarding");
+                });
+              }}
+              title={t`Show onboarding`}
+            />
           </SettingsGroup>
         ) : null}
 

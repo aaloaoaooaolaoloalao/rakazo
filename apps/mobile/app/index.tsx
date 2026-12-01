@@ -58,7 +58,7 @@ import {
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { signOut } from "../lib/auth/api-auth";
-import { explicitSignInRoute } from "../lib/auth/auth-routing";
+import { sparkSignOutDestination } from "../lib/onboarding/onboarding-gate";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
 import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
@@ -104,6 +104,8 @@ import { native, useThemedStyles } from "../lib/native/native";
 import { iosAtLeast } from "../lib/native/native-controls";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
+import { loadOnboardingDraft } from "../lib/onboarding/onboarding-draft";
+import { signedOutOnboardingHref } from "../lib/onboarding/onboarding-gate";
 import { askForReviewIfDue } from "../lib/platform/store-review";
 import { loadActivityMode, saveActivityMode } from "../lib/preferences/activity-mode";
 import { usePublishSearchInbox } from "../lib/search/use-publish-search-inbox";
@@ -113,7 +115,11 @@ import {
   subscribeOrganizationSwitch,
   useOrganizations,
 } from "../lib/spaces/organizations";
-import { showActivity as activityAvailable, showOrganizations } from "../lib/spark/product";
+import {
+  showActivity as activityAvailable,
+  showOrganizations,
+  sparkProductEnabled,
+} from "../lib/spark/product";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 /** A row counts as on screen as soon as any of it shows. */
@@ -210,6 +216,9 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   const [spaceBusy, setSpaceBusy] = useState(false);
   const [spaceRecoveryId, setSpaceRecoveryId] = useState<string | null>(null);
   const userId = me?.userId;
+  const spark = sparkProductEnabled();
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const [signedOutHref, setSignedOutHref] = useState<Href | null>(null);
   const { collapsed, toggleCollapsed, loaded: collapsedLoaded } = useCollapsedSections(userId);
   // Collapsed sections and the view load before the inbox first renders, so neither jumps on launch.
   const ready = sessionLoaded && collapsedLoaded && activityModeLoaded;
@@ -271,6 +280,40 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
     if (!hasSession || onShareSelect) return;
     void registerPushToken().catch(() => undefined);
   }, [hasSession, onShareSelect]);
+
+  useEffect(() => {
+    if (!sessionLoaded || hasSession) return;
+    let cancelled = false;
+    void loadOnboardingDraft().then((draft) => {
+      if (cancelled) return;
+      setSignedOutHref(
+        signedOutOnboardingHref({
+          spark,
+          returning: returningUser,
+          phase: draft?.phase ?? null,
+        }),
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasSession, returningUser, sessionLoaded, spark]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!spark || !hasSession || onShareSelect) {
+        setShowOnboarding(false);
+        return;
+      }
+      let cancelled = false;
+      void loadOnboardingDraft().then((draft) => {
+        if (!cancelled) setShowOnboarding(draft?.phase === "awaiting-auth");
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [hasSession, onShareSelect, spark]),
+  );
 
   // Show the inbox saved on this device until the first live load replaces it.
   useEffect(() => {
@@ -530,11 +573,17 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
       if (!(await confirmUnsentSendLoss("sign-out"))) return;
       // A rejected session cannot sign out on the server; clearing it here is what matters.
       await signOut().catch(() => undefined);
-      router.replace("/sign-in");
+      if (spark) {
+        const returning = await hasSignedInBefore();
+        const href = await sparkSignOutDestination(returning);
+        router.replace(href);
+      } else {
+        router.replace("/sign-in");
+      }
     } finally {
       signingInAgain.current = false;
     }
-  }, [router]);
+  }, [router, spark]);
 
   const chooseInboxSpace = useCallback(
     async (spaceId: string) => {
@@ -782,14 +831,15 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
     toggleCollapsed,
   });
 
-  if (!ready) {
+  if (!ready || (!hasSession && !signedOutHref)) {
     return (
       <View style={[styles.screen, styles.centered]}>
         <ActivityIndicator color={native.secondaryLabel} />
       </View>
     );
   }
-  if (!hasSession) return <Redirect href={returningUser ? explicitSignInRoute : "/sign-in"} />;
+  if (!hasSession && signedOutHref) return <Redirect href={signedOutHref} />;
+  if (showOnboarding) return <Redirect href="/onboarding" />;
   // With nothing to show, the failure takes the screen; over saved chats it stays one line.
   // Headings of empty saved Spaces are not chats, so they do not hide the failure.
   const showLoadFailure = Boolean(loadFailure) && inboxHasNoChats(listData);
