@@ -138,18 +138,6 @@ vi.mock("../../components/native/glass-icon-button", () => ({
     createElement("button", { type: "button", onClick: onPress }, "Close"),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../../app/index", () => ({
-  HomeSession: ({
-    onShareSelect,
-  }: {
-    onShareSelect: (bot: { id: string; name: string }) => void;
-  }) =>
-    createElement(
-      "button",
-      { type: "button", onClick: () => onShareSelect({ id: "example", name: "Bot" }) },
-      "Chat",
-    ),
-}));
 
 import ShareRoute from "../../app/share";
 
@@ -206,65 +194,10 @@ describe("share route", () => {
     expect(state.cancel).toHaveBeenCalledOnce();
     expect(routeNames()).toEqual(["index"]);
   });
-  it("opens the selected thread while preserving a protected screen and the share", async () => {
-    shareOnStack("index", "note");
-    state.protect.add("note");
-    const share = {
-      text: "",
-      files: [{ uri: "file:///shared/example.png", name: "example.png", mimeType: "image/png" }],
-      arrivedAt: 0,
-      generation: 1,
-    };
-    state.pending = share;
+  it("keeps the share for the sheet instead of opening a chat", async () => {
     await render();
-    await act(async () => click(1));
-    expect(state.prevented.has("share")).toBe(false);
-    expect(state.cancel).not.toHaveBeenCalled();
-    expect(state.pending).toBe(share);
-    expect(state.choose).toHaveBeenCalledExactlyOnceWith("example");
-    expect(routeNames()).toEqual(["index", "note", "thread"]);
-    expect(stack.routes.at(-1)?.params).toEqual({ botId: "example", name: "Bot" });
-  });
-  it("reports dropped navigation and lets the user close the picker", async () => {
-    vi.useFakeTimers();
-    state.dropNextAction = true;
-    await render();
-    await act(async () => click(1));
+    expect(container.textContent).toContain("Send from the share sheet");
+    expect(state.choose).not.toHaveBeenCalled();
     expect(routeNames()).toEqual(["index", "share"]);
-    expect(state.breadcrumb).toHaveBeenCalledWith("select");
-    await act(async () => vi.runOnlyPendingTimersAsync());
-    expect(state.releaseChoice).toHaveBeenCalledOnce();
-    expect(state.report).toHaveBeenCalledExactlyOnceWith(expect.any(Error), "mobile.share", {
-      screen: "share",
-      action: "select",
-    });
-    await act(async () => click(0));
-    expect(routeNames()).toEqual(["index"]);
-  });
-  it("keeps the choice when navigation succeeded and the picker is still mounted", async () => {
-    vi.useFakeTimers();
-    await render();
-    await act(async () => click(1));
-    expect(routeNames()).toEqual(["index", "thread"]);
-    await act(async () => vi.runOnlyPendingTimersAsync());
-    expect(state.releaseChoice).not.toHaveBeenCalled();
-    expect(state.report).not.toHaveBeenCalled();
-  });
-  it("returns to the existing chat when the picker is above the selected chat", async () => {
-    shareOnStack("index", "thread");
-    stack.routes[1] = { name: "thread", key: "thread", params: { botId: "example" } };
-    await render();
-    await act(async () => click(1));
-    expect(routeNames()).toEqual(["index", "thread"]);
-    expect(stack.routes[1]?.key).toBe("thread");
-  });
-  it("ignores a second selection before leaving the picker", async () => {
-    await render();
-    await act(async () => {
-      click(1);
-      click(1);
-    });
-    expect(state.choose).toHaveBeenCalledOnce();
-    expect(state.cancel).not.toHaveBeenCalled();
   });
 });

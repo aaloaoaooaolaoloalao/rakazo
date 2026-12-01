@@ -7,7 +7,7 @@ import {
   legacyAuthCapabilitiesSchema,
   SIGNUP_SURFACE_HEADER,
 } from "@rakazo/contracts";
-import { displayName, signupRequiresEmailVerification } from "@rakazo/core";
+import { displayName, errorCode, signupRequiresEmailVerification } from "@rakazo/core";
 import { Platform } from "react-native";
 import type { PendingSignOut } from "../api/api";
 import {
@@ -37,6 +37,15 @@ import {
 import { authResponseErrorText, sessionSaveErrorText } from "../api/user-error";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { resumeLiveNotifications } from "../notifications/live-notifications";
+import { clearShareComposer } from "../share/share-extension-sync";
+
+/** Password sign-in refused because the address still needs the emailed code. */
+export class EmailVerificationRequired extends Error {
+  constructor() {
+    super("EMAIL_NOT_VERIFIED");
+    this.name = "EmailVerificationRequired";
+  }
+}
 
 async function postAuth(path: string, input: object, apiBase = currentApiBase()) {
   return fetchMobileJson<unknown>(
@@ -68,6 +77,7 @@ async function authenticate(
   const headers = serverHeaders(apiBase);
   const { response, body, invalidJson } = await postAuth(path, input, apiBase);
   if (!response.ok || invalidJson) {
+    if (errorCode(body) === "EMAIL_NOT_VERIFIED") throw new EmailVerificationRequired();
     throw new Error(authResponseErrorText(response.status, body, invalidJson));
   }
   const token = tokenFromAuthResponse(response, body);
@@ -104,6 +114,19 @@ async function authenticate(
   }
   return { verificationRequired: false };
 }
+/** Native Sign in with Apple. `nonce` is the raw value whose hash Apple put in the token. */
+export function signInWithAppleToken(token: string, nonce?: string) {
+  return authenticate(
+    "sign-in/social",
+    {
+      provider: "apple",
+      idToken: { token, ...(nonce ? { nonce } : {}) },
+      callbackURL: "rakazo://sign-in",
+      disableRedirect: true,
+    },
+    t`Sign-in did not return a session`,
+  );
+}
 export function signIn(email: string, password: string) {
   return authenticate("sign-in/email", { email, password }, t`Sign-in did not return a session`);
 }
@@ -122,6 +145,54 @@ export async function sendSignInCode(email: string): Promise<void> {
   });
   if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
 }
+/** Asks for another 6-digit code for an account that is not verified yet. */
+export async function sendEmailVerificationCode(email: string): Promise<void> {
+  const { response, body, invalidJson } = await postAuth("email-otp/send-verification-otp", {
+    email,
+    type: "email-verification",
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+}
+
+/** Asks for a 6-digit code that can set a new password. The website link is unchanged. */
+export async function sendPasswordResetCode(email: string): Promise<void> {
+  const { response, body, invalidJson } = await postAuth("email-otp/send-verification-otp", {
+    email,
+    type: "forget-password",
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+}
+
+/** Checks a reset code without signing in. A wrong code spends one of its three tries. */
+export async function checkPasswordResetCode(email: string, code: string): Promise<void> {
+  const { response, body, invalidJson } = await postAuth("email-otp/check-verification-otp", {
+    email,
+    otp: code,
+    type: "forget-password",
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+}
+
+/** Sets a new password from the emailed code, then signs in with that password. */
+export async function resetPasswordWithCode(email: string, code: string, password: string) {
+  const { response, body, invalidJson } = await postAuth("email-otp/reset-password", {
+    email,
+    otp: code,
+    password,
+  });
+  if (!response.ok) throw new Error(authResponseErrorText(response.status, body, invalidJson));
+  await signIn(email, password);
+}
+
+/** Confirms the code from the verification email and signs in. */
+export function verifyEmailCode(email: string, code: string) {
+  return authenticate(
+    "email-otp/verify-email",
+    { email, otp: code },
+    t`Sign-in did not return a session`,
+  );
+}
+
 /** Signs in with an emailed code, creating the account (with `name`) when none exists. */
 export async function signInWithCode(email: string, code: string, name?: string): Promise<void> {
   await authenticate(
@@ -298,6 +369,7 @@ export async function signOut() {
   // The local session clears first: a server that accepts the connection but never answers
   // must not keep this device signed in for the delivery's request timeout.
   const sessionCleared = await clearSessionToken();
+  clearShareComposer();
   const spaceCleared = await clearSpace();
   if (!sessionCleared || !spaceCleared) throw new Error(t`Could not clear the local session`);
   // Delivery waits on the same silent server, so it cannot hold the visible sign-out either.
@@ -327,6 +399,7 @@ export async function deleteAccount(password?: string, token?: string) {
     );
   }
   await clearSessionToken();
+  clearShareComposer();
   await clearSpace();
 }
 export async function fetchAccountSecurity(): Promise<AccountSecurity> {

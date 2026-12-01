@@ -56,7 +56,13 @@ import { breachedPasswordCheck } from "./breached-password.js";
 import { credentialEmailRateLimit } from "./credential-email-limit.js";
 import { DEACTIVATED_AT_FIELD } from "./directory.js";
 import type { EmailLocaleOf } from "./email.js";
-import { emailLocale, passwordResetEmail, signInCodeEmail, verificationEmail } from "./email.js";
+import {
+  emailLocale,
+  passwordResetCodeEmail,
+  passwordResetEmail,
+  signInCodeEmail,
+  verificationEmail,
+} from "./email.js";
 import {
   EMAIL_CODE_COOLDOWN_CODE,
   emailCodeCooldown,
@@ -87,6 +93,7 @@ export type { DirectoryAccountChange } from "./directory.js";
 export { createDirectory } from "./directory.js";
 export {
   emailLocale,
+  passwordResetCodeEmail,
   passwordResetEmail,
   signInCodeEmail,
   verificationEmail,
@@ -188,15 +195,16 @@ const CREDENTIAL_PATHS = [
   SEND_SIGN_IN_CODE_PATH,
   CODE_SIGN_IN_PATH,
   VERIFY_EMAIL_CODE_PATH,
+  "/email-otp/reset-password",
 ] as const;
 
 /** Sign-in codes are short-lived, single use and hashed at rest. */
 export const SIGN_IN_CODE_EXPIRES_IN_SECONDS = 10 * 60;
 
 /**
- * The email OTP plugin also exposes OTP email verification, password reset and
- * email change. Rakazo uses links for those, so only sign-in codes stay open,
- * plus email verification codes when the deployment verifies addresses by code.
+ * The email OTP plugin also exposes email change. Rakazo still uses a link for the
+ * website's password reset. A deployment that verifies by code also accepts a
+ * 6-digit reset code. Email change stays closed.
  */
 function isUnusedEmailCodePath(
   path: string,
@@ -206,9 +214,17 @@ function isUnusedEmailCodePath(
   if (path === SEND_SIGN_IN_CODE_PATH)
     return !(
       body?.type === "sign-in" ||
-      (verificationCodes && body?.type === "email-verification")
+      (verificationCodes &&
+        (body?.type === "email-verification" || body?.type === "forget-password"))
     );
-  if (verificationCodes && path === VERIFY_EMAIL_CODE_PATH) return false;
+  if (
+    verificationCodes &&
+    (path === VERIFY_EMAIL_CODE_PATH ||
+      path === "/email-otp/reset-password" ||
+      path === "/forget-password/email-otp" ||
+      (path === "/email-otp/check-verification-otp" && body?.type === "forget-password"))
+  )
+    return false;
   return path.startsWith("/email-otp/") || path === "/forget-password/email-otp";
 }
 
@@ -377,6 +393,8 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
     input: false,
     returned: false,
   } as const;
+  /** Unverified user whose reset code has not been accepted yet. */
+  const pendingUnprovenReset = new WeakMap<object, string>();
   const auth = betterAuth({
     appName: "SparkAI",
     logger: env.logger,
@@ -657,6 +675,14 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
                   })().catch((error) => env.onEmailError?.(error));
                   return;
                 }
+                if (type === "forget-password") {
+                  void emailLocaleOf({ email }, ctx?.headers)
+                    .then(async (locale) =>
+                      env.email?.send(await passwordResetCodeEmail(email, otp, locale)),
+                    )
+                    .catch((error) => env.onEmailError?.(error));
+                  return;
+                }
                 // Like password reset, do not wait on delivery: a refused address
                 // answers at once, so waiting would reveal which addresses are admitted.
                 void emailLocaleOf({ email }, ctx?.headers)
@@ -758,6 +784,13 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
             code: "PASSWORD_AUTH_DISABLED",
             message: "Password authentication is disabled",
           });
+        }
+        if (ctx.path === "/email-otp/reset-password" && isRecord(ctx.body)) {
+          const email =
+            typeof ctx.body.email === "string" ? ctx.body.email.trim().toLowerCase() : "";
+          const found = email ? await ctx.context.internalAdapter.findUserByEmail(email) : null;
+          // Remembered until the code is accepted. A wrong code must leave logins in place.
+          if (found && !found.user.emailVerified) pendingUnprovenReset.set(ctx.body, found.user.id);
         }
         if (ctx.path === "/reset-password") {
           // A reset proves the mailbox, not the logins someone added before it. Clean up
@@ -884,6 +917,15 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         };
       }),
       after: createAuthMiddleware(async (ctx) => {
+        if (
+          ctx.path === "/email-otp/reset-password" &&
+          isRecord(ctx.body) &&
+          !(ctx.context.returned instanceof APIError)
+        ) {
+          const userId = pendingUnprovenReset.get(ctx.body);
+          pendingUnprovenReset.delete(ctx.body);
+          if (userId) await revokeUnprovenCredentials(prisma, userId);
+        }
         const accountEvent = ACCOUNT_EVENT_PATHS[ctx.path];
         if (accountEvent && !(ctx.context.returned instanceof APIError)) {
           await recordSecurityEvent({

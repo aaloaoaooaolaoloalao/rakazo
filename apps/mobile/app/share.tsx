@@ -8,17 +8,14 @@ import { Image, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeSymbol } from "../components/native/native-symbol";
-import type { MobileBot } from "../lib/api/mobile-types";
 import {
   cancelIncomingShare,
-  chooseIncomingShareThread,
   getIncomingShare,
   subscribeIncomingShare,
 } from "../lib/composer/incoming-share";
 import { sharePreview } from "../lib/composer/share-preview";
 import { useMobileTokens } from "../lib/native/native";
 import { recordMobileShareAction, reportMobileError } from "../lib/platform/monitoring";
-import { HomeSession } from "./index";
 
 type LeaveAttempt = {
   action: "select" | "close" | "sign_in";
@@ -93,26 +90,6 @@ export default function ShareRoute() {
     if (!share && focused) closeOnce();
   }, [share, focused]);
 
-  const open = (bot: Pick<MobileBot, "id" | "name">) => {
-    if (leaving.current) return;
-    const releaseChoice = chooseIncomingShareThread(bot.id);
-    if (!releaseChoice) return;
-    leave({
-      action: "select",
-      releaseChoice,
-      navigate: () => {
-        const stack = navigation.getState();
-        if (!stack) return;
-        const previous = stack.routes[stack.index - 1];
-        const params = previous?.params;
-        const action =
-          previous?.name === "thread" && params && "botId" in params && params.botId === bot.id
-            ? StackActions.pop()
-            : StackActions.replace("thread", { botId: bot.id, name: bot.name });
-        navigation.dispatch({ ...action, target: stack.key });
-      },
-    });
-  };
   const preview = share ? sharePreview(share) : null;
 
   return (
@@ -190,7 +167,9 @@ export default function ShareRoute() {
           ) : null}
         </View>
       ) : null}
-      <HomeSession onShareSelect={open} />
+      <Text style={{ marginHorizontal: 20, fontSize: 16, color: tokens.foreground }}>
+        {t`Send from the share sheet. Open the app if your agents are missing there.`}
+      </Text>
     </View>
   );
 }

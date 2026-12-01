@@ -1,5 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { useTimeout } from "@rakazo/chat-ui/hooks";
+import type { SignInProvider } from "@rakazo/contracts";
 import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
@@ -26,6 +28,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { NativeProviderButton } from "../components/native/native-provider-button";
+import { NativeSymbol } from "../components/native/native-symbol";
 import { SocialSignInButtons } from "../components/settings/social-sign-in-buttons";
 import { currentApiBase } from "../lib/api/api";
 import { displayApiHost, usesCustomApiBase } from "../lib/api/endpoint";
@@ -33,13 +37,20 @@ import { loadSessionToken } from "../lib/api/session";
 import { credentialIssueText, errorText } from "../lib/api/user-error";
 import type { PasswordResetCapabilities } from "../lib/auth/api-auth";
 import {
+  checkPasswordResetCode,
+  EmailVerificationRequired,
   passwordResetCapabilities,
   requestPasswordReset,
+  resetPasswordWithCode,
+  sendEmailVerificationCode,
+  sendPasswordResetCode,
   sendSignInCode,
   signIn,
   signInWithCode,
   signUp,
+  verifyEmailCode,
 } from "../lib/auth/api-auth";
+import { signInWithApple } from "../lib/auth/apple-sign-in";
 import type { AuthMode } from "../lib/auth/auth-routing";
 import { initialAuthMode } from "../lib/auth/auth-routing";
 import { passkeysAvailable, signInWithPasskey } from "../lib/auth/passkey";
@@ -48,16 +59,20 @@ import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { hasIncomingShare } from "../lib/composer/incoming-share";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useMobileTokens } from "../lib/native/native";
+import { loadOnboardingDraft } from "../lib/onboarding/onboarding-draft";
+import { hrefAfterAuth } from "../lib/onboarding/onboarding-gate";
 import { queryClient, rpcQuery } from "../lib/query/query";
-import { showSignupSurvey } from "../lib/spark/product";
+import { showSignupSurvey, sparkProductEnabled } from "../lib/spark/product";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 const CODE_LENGTH = 6;
+const SPARK_APPLE = { id: "apple", name: "Apple" } as const satisfies SignInProvider;
 
 export default function SignIn() {
   const call = useContext(CallKeyboardContext);
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const spark = sparkProductEnabled();
   const router = useRouter();
   const { mode: requestedMode } = useLocalSearchParams<{ mode?: string | string[] }>();
   const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(requestedMode));
@@ -79,7 +94,17 @@ export default function SignIn() {
   const [resetSent, setResetSent] = useState(false);
   const [code, setCode] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  const [verifyAccount, setVerifyAccount] = useState(false);
+  const [resetWithCode, setResetWithCode] = useState(false);
+  const [resetOtp, setResetOtp] = useState<string | null>(null);
+  const [nextPassword, setNextPassword] = useState("");
+  const [resendAt, setResendAt] = useState<number | null>(null);
   const [emailStep, setEmailStep] = useState(false);
+  useTimeout(
+    () => setResendAt(null),
+    resendAt === null ? null : Math.max(0, resendAt - Date.now()),
+    resendAt,
+  );
   const [passkeys, setPasskeys] = useState(false);
 
   useEffect(() => {
@@ -110,6 +135,11 @@ export default function SignIn() {
     // A code belongs to the server that sent it.
     setCodeSent(false);
     setCode("");
+    setVerifyAccount(false);
+    setResetWithCode(false);
+    setResetOtp(null);
+    setNextPassword("");
+    setResendAt(null);
     void passwordResetCapabilities()
       .then((capabilities) => {
         if (active) setReset(capabilities);
@@ -157,7 +187,7 @@ export default function SignIn() {
   const codeFlow = Boolean(reset?.passwordAuth && reset.emailCode && mode !== "forgot");
   // A blank password asks for an emailed code, so code-only accounts need no toggle.
   const usingCode = codeFlow && (codeSent || !password);
-  const codeStep = codeFlow && codeSent;
+  const codeStep = codeSent && (codeFlow || verifyAccount || (resetWithCode && !resetOtp));
   const chooser = Boolean(
     reset?.passwordAuth && providers.length > 0 && !emailStep && mode !== "forgot" && !codeStep,
   );
@@ -192,6 +222,20 @@ export default function SignIn() {
         if (!reset?.passwordReset || !reset.resetUrl) {
           throw new Error(t`Password recovery is not configured for this server`);
         }
+        if (spark) {
+          if (!resetOtp) {
+            await sendPasswordResetCode(email.trim());
+            setCode("");
+            setCodeSent(true);
+            setResetWithCode(true);
+            setResendAt(Date.now() + 60_000);
+            return;
+          }
+          if (!(await confirmUnsentSendLoss("sign-in"))) return;
+          await resetPasswordWithCode(email.trim(), resetOtp, nextPassword);
+          await openApp();
+          return;
+        }
         await requestPasswordReset(email.trim(), reset.resetUrl);
         setResetSent(true);
         return;
@@ -207,7 +251,9 @@ export default function SignIn() {
       // Everything past this point saves new credentials, which deletes the unsent
       // queue a server-rejected session kept; ask first, like a sign-out does.
       if (!(await confirmUnsentSendLoss("sign-in"))) return;
-      if (usingCode) {
+      if (verifyAccount) {
+        await verifyEmailCode(email.trim(), enteredCode);
+      } else if (usingCode) {
         const trimmedEmail = email.trim();
         await signInWithCode(
           trimmedEmail,
@@ -223,7 +269,7 @@ export default function SignIn() {
           name.trim() || trimmedEmail.split("@")[0] || "User",
         );
         if (result.verificationRequired) {
-          setResetSent(true);
+          beginEmailVerification();
           return;
         }
       } else {
@@ -231,7 +277,55 @@ export default function SignIn() {
       }
       await openApp();
     } catch (err) {
+      if (err instanceof EmailVerificationRequired) {
+        beginEmailVerification();
+        return;
+      }
       setError(errorText(err, t`Could not continue`));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function confirmResetCode(digits: string) {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      await checkPasswordResetCode(email.trim(), digits);
+      setResetOtp(digits);
+    } catch (err) {
+      setCode("");
+      setError(errorText(err, t`Could not continue`));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function beginEmailVerification() {
+    setCode("");
+    setError(null);
+    setCodeSent(true);
+    setVerifyAccount(true);
+    setResendAt(Date.now() + 60_000);
+  }
+
+  async function resendVerification() {
+    if (pending || resendAt !== null) return;
+    setPending(true);
+    setError(null);
+    try {
+      if (resetWithCode) {
+        await sendPasswordResetCode(email.trim());
+        setResetOtp(null);
+        setCode("");
+        setNextPassword("");
+        setCodeSent(true);
+      } else await sendEmailVerificationCode(email.trim());
+      setResendAt(Date.now() + 60_000);
+    } catch (err) {
+      setError(errorText(err, t`Could not continue`));
+      setResendAt(Date.now() + 60_000);
     } finally {
       setPending(false);
     }
@@ -241,6 +335,11 @@ export default function SignIn() {
   async function openApp() {
     if (hasIncomingShare()) return router.replace("/share");
     const me = await fetchFresh(queryClient, rpcQuery("me")).catch(() => null);
+    const draft = sparkProductEnabled() ? await loadOnboardingDraft() : null;
+    if (draft) {
+      router.replace(hrefAfterAuth({ spark: true, hasDraft: true }));
+      return;
+    }
     router.replace(showSignupSurvey() && me?.needsSignupSurvey ? "/signup-survey" : "/");
   }
 
@@ -265,6 +364,23 @@ export default function SignIn() {
   }
 
   const custom = usesCustomApiBase(apiBase);
+  const offerApple =
+    spark && Platform.OS === "ios" && !providers.some((provider) => provider.id === "apple");
+  const appleButton = offerApple ? (
+    <NativeProviderButton
+      provider={SPARK_APPLE}
+      disabled={pending}
+      dark={false}
+      fill
+      onPress={() => void externalSignIn(signInWithApple)}
+    >
+      <NativeActionButton
+        label={t`Continue with Apple`}
+        disabled={pending}
+        onPress={() => void externalSignIn(signInWithApple)}
+      />
+    </NativeProviderButton>
+  ) : null;
   // Inside the card, fields take the page color: the muted fill matches the card.
   const fieldBackground = presented ? tokens.background : tokens.muted;
 
@@ -350,15 +466,21 @@ export default function SignIn() {
                   {resetSent || codeStep
                     ? t`Check your email`
                     : chooser
-                      ? t`Welcome to Rakazo`
+                      ? spark
+                        ? t`Welcome to SparkAI`
+                        : t`Welcome to Rakazo`
                       : presented && mode === "in"
                         ? t`Welcome back`
                         : presented && mode === "up"
                           ? t`Create your account`
                           : mode === "in"
-                            ? t`Sign in to Rakazo`
+                            ? spark
+                              ? t`Sign in to SparkAI`
+                              : t`Sign in to Rakazo`
                             : mode === "up"
-                              ? t`Sign up for Rakazo`
+                              ? spark
+                                ? t`Create your account`
+                                : t`Sign up for Rakazo`
                               : t`Reset your password`}
                 </Text>
                 {chooser ? (
@@ -373,7 +495,58 @@ export default function SignIn() {
                     {t`Persistent AI teammates that do real work`}
                   </Text>
                 ) : null}
-                {resetSent ? (
+                {resetOtp ? (
+                  <>
+                    <TextInput
+                      accessibilityLabel={t`New password`}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      passwordRules={PASSWORD_RULES}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      placeholder={t`New password`}
+                      placeholderTextColor={tokens.mutedForeground}
+                      secureTextEntry
+                      value={nextPassword}
+                      onChangeText={setNextPassword}
+                      onSubmitEditing={() => void submit()}
+                      style={{
+                        marginTop: 28,
+                        backgroundColor: fieldBackground,
+                        borderRadius: 13,
+                        padding: 16,
+                        color: tokens.foreground,
+                      }}
+                    />
+                    {error ? (
+                      <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text>
+                    ) : null}
+                    <NativeActionButton
+                      disabled={pending || nextPassword.length < 1}
+                      label={pending ? t`Working…` : t`Reset password`}
+                      onPress={() => void submit()}
+                      style={{ marginTop: 16 }}
+                    />
+                    <NativeActionButton
+                      label={t`Request a new code`}
+                      prominence="quiet"
+                      disabled={pending || resendAt !== null}
+                      onPress={() => void resendVerification()}
+                      style={{ alignSelf: "center", marginTop: 8 }}
+                    />
+                    <NativeActionButton
+                      label={t`Back`}
+                      prominence="quiet"
+                      disabled={pending}
+                      onPress={() => {
+                        setResetOtp(null);
+                        setCode("");
+                        setNextPassword("");
+                        setError(null);
+                      }}
+                      style={{ alignSelf: "center", marginTop: 8 }}
+                    />
+                  </>
+                ) : resetSent ? (
                   <View style={{ alignItems: "center", marginTop: 28 }}>
                     <Pressable
                       accessibilityRole="button"
@@ -441,7 +614,10 @@ export default function SignIn() {
                             const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
                             setCode(digits);
                             // iOS offers the code from Mail; a complete code signs in at once.
-                            if (digits.length === CODE_LENGTH) void submit(digits);
+                            if (digits.length === CODE_LENGTH) {
+                              if (resetWithCode) void confirmResetCode(digits);
+                              else void submit(digits);
+                            }
                           }}
                           onSubmitEditing={() => void submit()}
                           style={{
@@ -461,12 +637,25 @@ export default function SignIn() {
                           onPress={() => void submit()}
                           style={{ marginTop: 16 }}
                         />
+                        {verifyAccount || resetWithCode ? (
+                          <NativeActionButton
+                            label={t`Request a new code`}
+                            prominence="quiet"
+                            disabled={pending || resendAt !== null}
+                            onPress={() => void resendVerification()}
+                            style={{ alignSelf: "center", marginTop: 8 }}
+                          />
+                        ) : null}
                         <NativeActionButton
                           label={t`Back`}
                           prominence="quiet"
                           disabled={pending}
                           onPress={() => {
                             setCodeSent(false);
+                            setVerifyAccount(false);
+                            setResetWithCode(false);
+                            setResetOtp(null);
+                            setResendAt(null);
                             setCode("");
                             setError(null);
                           }}
@@ -580,23 +769,28 @@ export default function SignIn() {
                                 color: tokens.foreground,
                               }}
                             />
-                            <NativeActionButton
+                            <Pressable
+                              accessibilityRole="button"
                               accessibilityLabel={
                                 passwordVisible ? t`Hide password` : t`Show password`
                               }
-                              icon={{
-                                ios: passwordVisible ? "eye.slash" : "eye",
-                                android: passwordVisible ? "eye-off-outline" : "eye-outline",
-                              }}
-                              prominence="quiet"
+                              hitSlop={8}
                               onPress={() => setPasswordVisible((visible) => !visible)}
                               style={{
-                                alignSelf: "center",
-                                minWidth: 44,
-                                minHeight: 44,
-                                marginRight: 4,
+                                width: 44,
+                                height: 44,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                marginEnd: 4,
                               }}
-                            />
+                            >
+                              <NativeSymbol
+                                ios={passwordVisible ? "eye.slash" : "eye"}
+                                android={passwordVisible ? "eye-off-outline" : "eye-outline"}
+                                size={20}
+                                color={tokens.mutedForeground}
+                              />
+                            </Pressable>
                           </View>
                         ) : null}
                         {error ? (
@@ -613,7 +807,9 @@ export default function SignIn() {
                                   ? t`Sign in`
                                   : mode === "up"
                                     ? t`Sign up`
-                                    : t`Send reset link`
+                                    : spark
+                                      ? t`Continue`
+                                      : t`Send reset link`
                           }
                           onPress={() => void submit()}
                           style={{ marginTop: 16 }}
@@ -681,43 +877,46 @@ export default function SignIn() {
                             </Text>
                           </Pressable>
                         </View>
+                        {appleButton ? <View style={{ marginTop: 20 }}>{appleButton}</View> : null}
                       </>
                     ) : null}
                   </>
                 )}
               </View>
             </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                custom
-                  ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
-                  : t`Use a custom server`
-              }
-              hitSlop={12}
-              onPress={() => router.push("/server")}
-              style={{
-                alignItems: "center",
-                paddingHorizontal: 24,
-                paddingBottom: 12,
-                paddingTop: 8,
-              }}
-            >
-              {custom ? (
-                <>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
-                    {t`Custom server`}
+            {spark ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  custom
+                    ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
+                    : t`Use a custom server`
+                }
+                hitSlop={12}
+                onPress={() => router.push("/server")}
+                style={{
+                  alignItems: "center",
+                  paddingHorizontal: 24,
+                  paddingBottom: 12,
+                  paddingTop: 8,
+                }}
+              >
+                {custom ? (
+                  <>
+                    <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
+                      {t`Custom server`}
+                    </Text>
+                    <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
+                      {displayApiHost(apiBase)}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
+                    {t`Use a custom server`}
                   </Text>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
-                    {displayApiHost(apiBase)}
-                  </Text>
-                </>
-              ) : (
-                <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
-                  {t`Use a custom server`}
-                </Text>
-              )}
-            </Pressable>
+                )}
+              </Pressable>
+            )}
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>

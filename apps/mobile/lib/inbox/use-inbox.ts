@@ -20,6 +20,8 @@ import { forgetReferrals, rememberReferral } from "../billing/referral";
 import { checkDeviceTimezone } from "../i18n/device-timezone";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { appBadgeGeneration } from "../notifications/app-badge";
+import { shareAvatar } from "../share/share-composer-targets";
+import { writeShareComposer } from "../share/share-extension-sync";
 import { ensureOrganizations } from "../spaces/organizations";
 import { showBilling } from "../spark/product";
 import { askFirstBot, needsFirstBot } from "./first-bot";
@@ -108,6 +110,24 @@ export function useInbox(spaceActionRef: RefObject<{ busy: boolean; recoveryId: 
       setGroups((current) => retainInboxValue(current, navigation.current.groups));
       setSpaces((current) => retainInboxValue(current, navigation.spaces));
       setMe((current) => retainInboxValue(current, nextMe));
+      void writeShareComposer({
+        apiBase,
+        spaceId: selectedSpaceId(),
+        userId: nextMe.userId,
+        targets: [
+          ...navigation.current.bots.map((bot) => ({
+            kind: "bot" as const,
+            id: bot.id,
+            name: bot.name,
+            ...shareAvatar(bot),
+          })),
+          ...navigation.current.groups.map((group) => ({
+            kind: "group" as const,
+            id: group.id,
+            name: group.name,
+          })),
+        ],
+      });
       // Emails follow the app's language, so the account keeps the one this app runs in. Once
       // per account and launch: polls must not undo a language picked on another device since.
       // A server that predates it leaves `locale` out.

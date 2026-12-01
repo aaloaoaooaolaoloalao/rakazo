@@ -299,6 +299,27 @@ export function signInCodeEmail(
   );
 }
 
+/** A 6-digit code for the app. The website still sends {@link passwordResetEmail}. */
+export function passwordResetCodeEmail(
+  email: string,
+  code: string,
+  locale = "en",
+): Promise<TransactionalEmail> {
+  const say = emailText(locale);
+  return message(
+    email,
+    locale,
+    say("Reset your SparkAI password"),
+    <>
+      <Text>{say("Enter this code in SparkAI to confirm it's you:")}</Text>
+      <Code>{code}</Code>
+      <FinePrint>
+        {say("This code expires in ten minutes. If you did not request it, ignore this email.")}
+      </FinePrint>
+    </>,
+  );
+}
+
 export function passwordResetEmail(
   user: { id: string; email: string; name: string },
   resetUrl: string,
