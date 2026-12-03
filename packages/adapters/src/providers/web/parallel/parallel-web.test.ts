@@ -51,14 +51,25 @@ describe("optional Parallel web provider", () => {
       const peer = parallelMcpFixture({ result });
       const provider = createWebProvider("parallel", peer.network);
       for (const maxChars of [100, 50_000]) {
-        expect(webToolDetails(await webFetchFromTool(provider, context, { url: "https://example.test/page", maxChars }))).toEqual({
+        expect(
+          webToolDetails(
+            await webFetchFromTool(provider, context, {
+              url: "https://example.test/page",
+              maxChars,
+            }),
+          ),
+        ).toEqual({
           url: "https://example.test/page",
           title: "Large source",
           text: `${text.slice(0, maxChars)}\n\n[Content truncated; continue with offset ${maxChars}]`,
           truncated: true,
         });
       }
-      expect(webToolDetails(await webSearchFromTool(provider, context, { query: "question", maxResults: 1 }))).toEqual({
+      expect(
+        webToolDetails(
+          await webSearchFromTool(provider, context, { query: "question", maxResults: 1 }),
+        ),
+      ).toEqual({
         results: [
           { url: "https://example.test/page", title: "Large source", snippet: "Useful evidence" },
         ],
@@ -107,11 +118,15 @@ describe("optional Parallel web provider", () => {
       results: [{ url: "https://example.test/page", title: "Long", excerpts: [], full_content }],
     };
     const peer = parallelMcpFixture({ result: { content: [], structuredContent: data } });
-    expect(webToolDetails(await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
-        url: "https://example.test/page",
-        maxChars: 100,
-        offset: 1_199_998,
-      }))).toMatchObject({ text: "aatail", truncated: false });
+    expect(
+      webToolDetails(
+        await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
+          url: "https://example.test/page",
+          maxChars: 100,
+          offset: 1_199_998,
+        }),
+      ),
+    ).toMatchObject({ text: "aatail", truncated: false });
   });
 
   it("rejects an offset past the read limit before calling Parallel", async () => {
@@ -150,13 +165,19 @@ describe("optional Parallel web provider", () => {
     };
     const peer = parallelMcpFixture({ result: { content: [], structuredContent: data } });
     const provider = createWebProvider("parallel", peer.network);
-    expect(webToolDetails(await webSearchFromTool(provider, context, { query: "q", maxResults: 1 }))).toEqual({
+    expect(
+      webToolDetails(await webSearchFromTool(provider, context, { query: "q", maxResults: 1 })),
+    ).toEqual({
       results: [{ url: "https://example.test/first", title: "First", snippet: "a".repeat(8_000) }],
     });
-    expect(webToolDetails(await webFetchFromTool(provider, context, {
-        url: "https://example.test/first",
-        maxChars: 100,
-      }))).toMatchObject({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(provider, context, {
+          url: "https://example.test/first",
+          maxChars: 100,
+        }),
+      ),
+    ).toMatchObject({
       title: "First",
       text: `${"a".repeat(100)}\n\n[Content truncated; continue with offset 100]`,
       truncated: true,
@@ -184,10 +205,14 @@ describe("optional Parallel web provider", () => {
           },
         },
       });
-      expect(webToolDetails(await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
-          url: "https://example.test/page",
-          maxChars: 100,
-        }))).toMatchObject({ text: expected, truncated });
+      expect(
+        webToolDetails(
+          await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
+            url: "https://example.test/page",
+            maxChars: 100,
+          }),
+        ),
+      ).toMatchObject({ text: expected, truncated });
     }
   });
   it.each([false, true])(
@@ -199,7 +224,11 @@ describe("optional Parallel web provider", () => {
         resolveWebProviderKind({ WEB_PROVIDER: "parallel" }),
         peer.network,
       );
-      expect(webToolDetails(await webSearchFromTool(provider, context, { query: "current question", maxResults: 1 }))).toEqual({
+      expect(
+        webToolDetails(
+          await webSearchFromTool(provider, context, { query: "current question", maxResults: 1 }),
+        ),
+      ).toEqual({
         results: [
           { title: "Source", url: "https://example.test/page", snippet: "Useful evidence" },
         ],

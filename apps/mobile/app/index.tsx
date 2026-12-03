@@ -61,7 +61,6 @@ import {
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { signOut } from "../lib/auth/api-auth";
-import { sparkSignOutDestination } from "../lib/onboarding/onboarding-gate";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
 import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
@@ -108,7 +107,10 @@ import { iosAtLeast } from "../lib/native/native-controls";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { loadOnboardingDraft } from "../lib/onboarding/onboarding-draft";
-import { signedOutOnboardingHref } from "../lib/onboarding/onboarding-gate";
+import {
+  signedOutOnboardingHref,
+  sparkSignOutDestination,
+} from "../lib/onboarding/onboarding-gate";
 import { askForReviewIfDue } from "../lib/platform/store-review";
 import { loadActivityMode, saveActivityMode } from "../lib/preferences/activity-mode";
 import { usePublishSearchInbox } from "../lib/search/use-publish-search-inbox";

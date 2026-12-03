@@ -23,6 +23,7 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({ destructive: "#f00" }) }));
 vi.mock("../native/native", () => ({
   native: { groupedPage: "#fff", secondaryLabel: "#888" },
+  useMobileTokens: () => ({ foreground: "#111", mutedForeground: "#888" }),
   useThemedStyles: (create: () => unknown) => create(),
 }));
 vi.mock("../api/api", () => ({
@@ -36,6 +37,7 @@ vi.mock("../api/api", () => ({
   rpc: (method: string, body: unknown) => {
     if (method === "cloudComputers/size/get") return mocks.cloud(body);
     if (method === "cloudComputers/size/set") return mocks.setSize(body);
+    if (method === "bots/list") return [];
     throw new Error(`Unexpected ${method}`);
   },
 }));
@@ -123,6 +125,7 @@ vi.mock("../../components/native/native-action-button", () => ({
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    I18nManager: { isRTL: false },
     View,
     ScrollView: ({
       children,

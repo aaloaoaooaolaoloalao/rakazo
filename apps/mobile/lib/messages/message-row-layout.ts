@@ -21,21 +21,23 @@ export function messageRowLayout(
   const outgoingDraft = blocks.some((block) => block.kind === "ask" && block.outgoingDraft);
   const centered = isCenteredAgentEvent(blocks);
   const full = wideAsk || centered;
-  const fillsBubble = !outgoingDraft && blocks.some(
-    (block) =>
-      block.kind === "app_connect" ||
-      block.kind === "feedback_receipt" ||
-      block.kind === "mcp_approval" ||
-      block.kind === "tool_question" ||
-      block.kind === "app" ||
-      block.kind === "page" ||
-      (block.kind === "ask" &&
-        block.status !== "answered" &&
-        Boolean(block.actions?.length) &&
-        !isApprovalAskBlock(block) &&
-        !block.instructionUpdate &&
-        !block.settingsUpdate),
-  );
+  const fillsBubble =
+    !outgoingDraft &&
+    blocks.some(
+      (block) =>
+        block.kind === "app_connect" ||
+        block.kind === "feedback_receipt" ||
+        block.kind === "mcp_approval" ||
+        block.kind === "tool_question" ||
+        block.kind === "app" ||
+        block.kind === "page" ||
+        (block.kind === "ask" &&
+          block.status !== "answered" &&
+          Boolean(block.actions?.length) &&
+          !isApprovalAskBlock(block) &&
+          !block.instructionUpdate &&
+          !block.settingsUpdate),
+    );
   const gutter = activityBotId ? (inGroup ? 28 : 36) : 0;
   return {
     width: full

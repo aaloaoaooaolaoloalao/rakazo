@@ -5,7 +5,7 @@ vi.mock("../settings/ai-consent", () => ({
   promptAiConsent: vi.fn(),
   promptPageRevisionConsent: vi.fn(),
 }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, NativeModules: {} }));
 
 import type { RpcInput } from "@rakazo/contracts";
 import { isServerUnreachable } from "@rakazo/core";

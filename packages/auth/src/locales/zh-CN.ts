@@ -42,7 +42,8 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "Open SparkAI": "打开 SparkAI",
   "and choose Invite friends for your link.": "并选择“邀请好友”获取你的链接。",
   "We received your SparkAI plugin": "我们已收到你的 SparkAI 插件",
-  "Thanks for submitting a plugin to the SparkAI marketplace.": "感谢你向 SparkAI 插件市场提交插件。",
+  "Thanks for submitting a plugin to the SparkAI marketplace.":
+    "感谢你向 SparkAI 插件市场提交插件。",
   "We review every submission and will email you when it's done.":
     "我们会审核每一份提交，完成后会给你发邮件。",
   "If you did not submit a plugin, ignore this email.": "如果你没有提交插件，请忽略此邮件。",
@@ -73,7 +74,8 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
   "This invitation expires in 7 days. Sign in with this email address to accept it.":
     "此邀请将在 7 天后过期。请使用此邮箱地址登录以接受邀请。",
   "{inviter} invited you to {space} on SparkAI": "{inviter} 邀请你加入 SparkAI 上的 {space}",
-  "{inviter} invited you to join {space} on SparkAI.": "{inviter} 邀请你加入 SparkAI 上的 {space}。",
+  "{inviter} invited you to join {space} on SparkAI.":
+    "{inviter} 邀请你加入 SparkAI 上的 {space}。",
   "Join {space}": "加入 {space}",
   "This invitation expires in 7 days.": "此邀请将在 7 天后过期。",
 };

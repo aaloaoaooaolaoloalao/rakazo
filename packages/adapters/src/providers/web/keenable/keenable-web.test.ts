@@ -32,7 +32,11 @@ describe("optional Keenable web provider", () => {
       peer.network,
     );
     expect(provider.describe().id).toBe("keenable");
-    expect(webToolDetails(await webSearchFromTool(provider, context, { query: "current question", maxResults: 1 }))).toEqual({
+    expect(
+      webToolDetails(
+        await webSearchFromTool(provider, context, { query: "current question", maxResults: 1 }),
+      ),
+    ).toEqual({
       results: [{ title: "Source", url: "https://example.test/page", snippet: "Useful evidence" }],
     });
     expect(peer.calls[0]).toEqual({
@@ -84,20 +88,28 @@ describe("optional Keenable web provider", () => {
         isError: false,
       },
     });
-    expect(webToolDetails(await webSearchFromTool(new KeenableWebProvider(peer.network), context, {
-        query: "current question",
-        maxResults: 1,
-      }))).toEqual({
+    expect(
+      webToolDetails(
+        await webSearchFromTool(new KeenableWebProvider(peer.network), context, {
+          query: "current question",
+          maxResults: 1,
+        }),
+      ),
+    ).toEqual({
       results: [{ title: "Source", url: "https://example.test/page", snippet: "Useful evidence" }],
     });
   });
 
   it("maps page markdown and caps content at the requested size", async () => {
     const peer = keenableMcpFixture();
-    expect(webToolDetails(await webFetchFromTool(new KeenableWebProvider(peer.network), context, {
-        url: "https://example.test/page",
-        maxChars: 100,
-      }))).toEqual({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(new KeenableWebProvider(peer.network), context, {
+          url: "https://example.test/page",
+          maxChars: 100,
+        }),
+      ),
+    ).toEqual({
       title: "Source",
       url: "https://example.test/page",
       text: `${"Page text ".repeat(10)}\n\n[Content truncated; continue with offset 100]`,
@@ -126,11 +138,15 @@ describe("optional Keenable web provider", () => {
     const peer = keenableMcpFixture({
       result: textResult({ url: "https://example.test/page", title: "Source", content }),
     });
-    expect(webToolDetails(await webFetchFromTool(new KeenableWebProvider(peer.network), context, {
-        url: "https://example.test/page",
-        maxChars: 8_000,
-        offset: 96_000,
-      }))).toEqual({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(new KeenableWebProvider(peer.network), context, {
+          url: "https://example.test/page",
+          maxChars: 8_000,
+          offset: 96_000,
+        }),
+      ),
+    ).toEqual({
       title: "Source",
       url: "https://example.test/page",
       text: `${content.slice(96_000, 100_000)}\n\n[Content truncated; stopped at the read limit]`,

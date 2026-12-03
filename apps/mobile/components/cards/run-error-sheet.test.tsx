@@ -19,6 +19,7 @@ vi.mock("../../lib/native/haptics", () => ({
 
 const viewProps = vi.hoisted(() => [] as { style?: unknown; accessibilityRole?: string }[]);
 vi.mock("react-native", () => ({
+  I18nManager: { isRTL: false },
   useWindowDimensions: () => ({ width: 402, fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles },
   Pressable: ({

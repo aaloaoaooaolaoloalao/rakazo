@@ -42,6 +42,7 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native", () => {
   const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>;
   return {
+    NativeModules: {},
     Platform: { OS: "ios" },
     Keyboard: { dismiss: vi.fn() },
     AccessibilityInfo: { announceForAccessibility: vi.fn() },

@@ -63,6 +63,7 @@ vi.mock("react-native", async () => {
       );
     };
   return {
+    I18nManager: { isRTL: false },
     Alert: { alert: vi.fn() },
     Appearance: { getColorScheme: () => "light", addChangeListener: () => ({ remove() {} }) },
     Linking: { openURL: vi.fn().mockResolvedValue(undefined) },

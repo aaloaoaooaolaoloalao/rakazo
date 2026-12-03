@@ -80,7 +80,12 @@ const REFUSALS: Array<[error: Error, code: string, status: number, message: stri
     400,
     "The space owner cannot leave; delete the space instead",
   ],
-  [new ComputerLimitError(3), "BAD_REQUEST", 400, "User computer limit (3) reached"],
+  [
+    new ComputerLimitError(3),
+    "BAD_REQUEST",
+    400,
+    "כבר יש לך מחשב פעיל. כל הבוטים שלך משתמשים באותו מחשב, ולא ניתן לפתוח מחשב נוסף.",
+  ],
   [
     new InstructionConflictError("Review the current instructions before restoring."),
     "CONFLICT",

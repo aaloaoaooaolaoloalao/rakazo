@@ -2,6 +2,45 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, vi } from "vitest";
 import { pinLocalSecretStore } from "./pin-secret-store.js";
 
+// React Native and Expo read these globals while their modules load. Node tests do not define them.
+const devGlobal = globalThis as typeof globalThis & {
+  __DEV__?: boolean;
+  expo?: { EventEmitter?: unknown; modules?: Record<string, unknown> };
+};
+if (devGlobal.__DEV__ === undefined) devGlobal.__DEV__ = false;
+if (devGlobal.expo === undefined) {
+  // Classes only. Feature modules that tests treat as missing stay absent, or a lookup
+  // that finds them goes on to read React Native and crashes the suite.
+  const absent = new Set(["CalendarNext", "RakazoCalendar"]);
+  const nativeModule = new Proxy(
+    {},
+    {
+      get(_target, property) {
+        if (property === "then") return undefined;
+        return class {};
+      },
+    },
+  );
+  devGlobal.expo = {
+    EventEmitter: class EventEmitter {
+      addListener() {
+        return { remove() {} };
+      }
+      removeAllListeners() {}
+      emit() {}
+    },
+    modules: new Proxy(
+      {},
+      {
+        get(_target, property) {
+          if (typeof property !== "string" || absent.has(property)) return undefined;
+          return nativeModule;
+        },
+      },
+    ),
+  };
+}
+
 // Files that share loaded modules must not leave fake timers behind for the next file. Vitest
 // undoes spies and stubs only before each test, so a file's last ones are undone here as well.
 afterEach(() => {

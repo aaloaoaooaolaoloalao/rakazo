@@ -83,6 +83,13 @@ export default defineConfig({
           new URL("./packages/chat-ui/src/enriched-markdown-test-stub.tsx", import.meta.url),
         ),
       },
+      {
+        // The expo package's winter runtime imports extensionless files that Node cannot load.
+        find: /^expo$/,
+        replacement: fileURLToPath(
+          new URL("./packages/testkit/src/expo-test-stub.ts", import.meta.url),
+        ),
+      },
       // Native-only transitive deps of the renderer contain uncompiled Flow
       // source; stub them out in tests (they never render anyway).
       ...["react-native-fit-image", "@react-native-vector-icons/material-design-icons"].map(

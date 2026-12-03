@@ -724,8 +724,8 @@ export function AuthFrame({
             <h1
               className={
                 surface
-                  ? "mt-5 text-balance text-center text-4xl font-medium tracking-tight"
-                  : "mt-7 mb-2 text-4xl font-medium tracking-tight"
+                  ? "mt-5 text-balance text-center text-display font-medium tracking-tight"
+                  : "mt-7 mb-2 text-display font-medium tracking-tight"
               }
             >
               SparkAI
@@ -734,8 +734,8 @@ export function AuthFrame({
               aria-live="polite"
               className={
                 surface
-                  ? "mt-2 mb-6 text-balance text-center text-base font-normal text-muted-foreground"
-                  : "mb-9 text-balance text-center text-base font-normal text-muted-foreground"
+                  ? "mt-2 mb-6 text-balance text-center text-body font-normal text-muted-foreground"
+                  : "mb-9 text-balance text-center text-body font-normal text-muted-foreground"
               }
             >
               {title}

@@ -1,5 +1,10 @@
 import path from "node:path";
-import type { AdapterContext, AgentHomeStore, ComputerRef, SandboxProvider } from "@rakazo/adapter-kit";
+import type {
+  AdapterContext,
+  AgentHomeStore,
+  ComputerRef,
+  SandboxProvider,
+} from "@rakazo/adapter-kit";
 import { isSandboxProviderOutage, SandboxFileTooLargeError } from "@rakazo/adapter-kit";
 import type { ComputerMode } from "@rakazo/contracts";
 import { ATTACHMENT_MAX_BYTES, attachmentSizeLabel } from "@rakazo/contracts";
@@ -249,12 +254,12 @@ export async function readFileFromTool(
   if (home && !home.ready()) {
     try {
       const text = await home.store.readFile(home.homeKey, storedPath, context, {
-        maxBytes: READ_FILE_MAX_BYTES,
+        maxBytes,
       });
       return readFileRangeResult(filePath, redactSecrets(text, runSecrets), args);
     } catch (error) {
       if (error instanceof SandboxFileTooLargeError) {
-        return { error: fileTooLarge(computerMode, botId, storedPath), path: filePath };
+        return { error: tooLarge(Math.min(error.maxBytes, maxBytes)), path: filePath };
       }
       throw error;
     }

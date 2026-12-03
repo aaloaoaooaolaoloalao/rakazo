@@ -326,7 +326,10 @@ export class FakeComposioClient implements ComposioClient {
       this.providerRevokes.push(id);
       return { success: true };
     },
-    delete: async (id: string, requestOptions?: { revokeOnDelete?: boolean }): Promise<DeleteResponse> => {
+    delete: async (
+      id: string,
+      requestOptions?: { revokeOnDelete?: boolean },
+    ): Promise<DeleteResponse> => {
       const index = this.accounts.findIndex((account) => account.id === id);
       if (index < 0) throw notFound(`Connected account ${id} not found`);
       if (requestOptions?.revokeOnDelete && !this.revokedAccountIds.includes(id)) {

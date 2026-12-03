@@ -1,8 +1,5 @@
-import {
-  BACKGROUND_JOB_GRAPHILE_IDENTIFIERS,
-  parseBackgroundJob,
-  type BackgroundJobName,
-} from "@rakazo/adapter-kit";
+import type { BackgroundJobName } from "@rakazo/adapter-kit";
+import { BACKGROUND_JOB_GRAPHILE_IDENTIFIERS, parseBackgroundJob } from "@rakazo/adapter-kit";
 import { unwrapJobPayload } from "@rakazo/logging";
 import type { Pool } from "pg";
 

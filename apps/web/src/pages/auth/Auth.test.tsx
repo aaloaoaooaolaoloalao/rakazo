@@ -162,15 +162,18 @@ it("retries failed capabilities without exposing a password form", async () => {
   expect(fetchAuthCapabilities).toHaveBeenCalledTimes(2);
   expect(host.textContent).toContain("Continue with Example");
 });
-it.each(["in", "up"] as const)("shows the email form and keeps SSO beside it on %s", async (mode) => {
-  vi.mocked(fetchAuthCapabilities).mockResolvedValue({ ...capabilities, passwordAuth: true });
-  await render(mode);
-  expect(host.querySelector('input[name="email"]')).not.toBeNull();
-  expect(button("Continue with email")).toBeUndefined();
-  expect(button("Continue with Example")).toBeDefined();
-  expect(host.querySelector("h1")!.textContent).toBe("SparkAI");
-  expect(host.querySelector('img[src="/apple-touch-icon.png"]')).not.toBeNull();
-});
+it.each(["in", "up"] as const)(
+  "shows the email form and keeps SSO beside it on %s",
+  async (mode) => {
+    vi.mocked(fetchAuthCapabilities).mockResolvedValue({ ...capabilities, passwordAuth: true });
+    await render(mode);
+    expect(host.querySelector('input[name="email"]')).not.toBeNull();
+    expect(button("Continue with email")).toBeUndefined();
+    expect(button("Continue with Example")).toBeDefined();
+    expect(host.querySelector("h1")!.textContent).toBe("SparkAI");
+    expect(host.querySelector('img[src="/apple-touch-icon.png"]')).not.toBeNull();
+  },
+);
 
 it("keeps Google, Apple, and the last-used badge off the sign-in form", async () => {
   const mark = { viewBox: "0 0 24 24", paths: [{ d: "M1 1h2v2H1z" }] };

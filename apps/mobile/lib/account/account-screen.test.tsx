@@ -87,12 +87,14 @@ vi.mock("expo-secure-store", () => ({
 }));
 vi.mock("../api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("react-native", () => ({
+  I18nManager: { isRTL: false },
   ActivityIndicator: () => null,
   Alert: { alert: vi.fn() },
   AppState: { addEventListener: () => ({ remove: () => undefined }) },
   KeyboardAvoidingView: element("div"),
   Modal: ({ children, visible = true }: { children?: ReactNode; visible?: boolean }) =>
     visible ? createElement("section", null, children) : null,
+  NativeModules: {},
   Platform: { OS: "ios", Version: 27 },
   Pressable: element("button"),
   ScrollView: element("div"),

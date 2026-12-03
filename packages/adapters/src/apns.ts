@@ -1,7 +1,11 @@
-import { createSign, createPrivateKey } from "node:crypto";
+import { createPrivateKey, createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import http2 from "node:http2";
-import type { AdapterContext, NotificationMessage, NotificationProvider } from "@rakazo/adapter-kit";
+import type {
+  AdapterContext,
+  NotificationMessage,
+  NotificationProvider,
+} from "@rakazo/adapter-kit";
 import { getLogger } from "@rakazo/logging";
 import type { ExpoPushProvider } from "./notifications/expo-push.js";
 import type { PushRecord, PushTokenStore } from "./notifications/push-token-store.js";
@@ -46,8 +50,15 @@ function readApnsKeyMaterial(
   return { key, keyId };
 }
 
-export function readApnsSandboxKey(env: NodeJS.ProcessEnv = process.env): ApnsKeyMaterial | undefined {
-  return readApnsKeyMaterial(env, "APNS_SANDBOX_KEY_ID", "APNS_SANDBOX_KEY_P8", "APNS_SANDBOX_KEY_PATH");
+export function readApnsSandboxKey(
+  env: NodeJS.ProcessEnv = process.env,
+): ApnsKeyMaterial | undefined {
+  return readApnsKeyMaterial(
+    env,
+    "APNS_SANDBOX_KEY_ID",
+    "APNS_SANDBOX_KEY_P8",
+    "APNS_SANDBOX_KEY_PATH",
+  );
 }
 
 export function readApnsConfig(env: NodeJS.ProcessEnv = process.env): ApnsConfig | undefined {
@@ -96,7 +107,9 @@ export function createApnsJwt(config: ApnsConfig, now = Date.now()): string {
 }
 
 export function apnsHost(environment: ApnsConfig["environment"]): string {
-  return environment === "sandbox" ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";
+  return environment === "sandbox"
+    ? "https://api.sandbox.push.apple.com"
+    : "https://api.push.apple.com";
 }
 
 export function apnsEnvironmentFor(
@@ -285,7 +298,11 @@ async function deliverApns(
   const config = resolveApnsConfigForDelivery(base, record.environment);
   const environment = config.environment;
   if (!options.force && !allowApnsSend(context.userId, message.threadId)) {
-    getLogger().info("apns skipped", { reason: "rate", environment, suffix: tokenSuffix(record.token) });
+    getLogger().info("apns skipped", {
+      reason: "rate",
+      environment,
+      suffix: tokenSuffix(record.token),
+    });
     return { status: 0, reason: "rate", environment };
   }
   const payload = buildApnsPayload(message, context.spaceId);
@@ -350,4 +367,3 @@ export async function sendApnsTest(
     { force: true },
   );
 }
-

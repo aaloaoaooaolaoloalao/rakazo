@@ -49,12 +49,7 @@ export interface PushTokenStore {
     transport?: "voip" | "expo",
   ): Promise<void>;
   list(userId: string): Promise<PushRecord[]>;
-  save(
-    userId: string,
-    token: string,
-    sessionId: string,
-    meta?: PushSaveOptions,
-  ): Promise<void>;
+  save(userId: string, token: string, sessionId: string, meta?: PushSaveOptions): Promise<void>;
   /** Import only when neither the account nor the device is registered already. */
   importLegacy(userId: string, token: string, sessionId: string): Promise<boolean>;
   remove(userId: string, tokenDigest?: string): Promise<void>;

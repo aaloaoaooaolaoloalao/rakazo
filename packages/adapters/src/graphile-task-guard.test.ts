@@ -34,7 +34,7 @@ describe("graphile task guard", () => {
 
   it("rejects a routine payload on a run slot before zod runs in the handler", async () => {
     const query = vi.fn(async () => ({ rows: [{ identifier: "routine.wakeup" }] }));
-      const pool = { query } as unknown as Pick<Pool, "query">;
+    const pool = { query } as unknown as Pick<Pool, "query">;
     await expect(
       assertGraphileJobDispatch(pool, {
         taskId: 1,

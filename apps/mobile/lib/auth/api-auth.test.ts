@@ -1,5 +1,5 @@
 vi.mock("../settings/ai-consent", () => ({ promptAiConsent: vi.fn() }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, NativeModules: {} }));
 
 import { deferred, flush } from "@rakazo/core/test-async";
 import * as SecureStore from "expo-secure-store";

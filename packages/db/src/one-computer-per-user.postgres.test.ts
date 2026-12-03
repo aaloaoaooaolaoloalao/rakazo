@@ -25,11 +25,13 @@ describePostgres("one computer per user (PostgreSQL)", () => {
 
   async function botComputerId(botId: string): Promise<string | null> {
     return (
-      await asSystem(prisma).bot.findUnique({
-        where: { id: botId },
-        select: { computerId: true },
-      })
-    )?.computerId ?? null;
+      (
+        await asSystem(prisma).bot.findUnique({
+          where: { id: botId },
+          select: { computerId: true },
+        })
+      )?.computerId ?? null
+    );
   }
 
   afterAll(async () => {
@@ -64,11 +66,8 @@ describePostgres("one computer per user (PostgreSQL)", () => {
         createdAt: new Date(),
       },
     });
-    spaceA = (
-      await runAsSystem("bootstrap A", () =>
-        bootstrapUserSpace(prisma, { id: userId }),
-      )
-    ).spaceId;
+    spaceA = (await runAsSystem("bootstrap A", () => bootstrapUserSpace(prisma, { id: userId })))
+      .spaceId;
 
     const first = await runAsTenant({ spaceId: spaceA, userId }, () =>
       createRepos(prisma).createBot(actor(spaceA), {
@@ -139,9 +138,7 @@ describePostgres("one computer per user (PostgreSQL)", () => {
       },
     });
     const legacySpace = (
-      await runAsSystem("bootstrap legacy", () =>
-        bootstrapUserSpace(prisma, { id: legacyUser }),
-      )
+      await runAsSystem("bootstrap legacy", () => bootstrapUserSpace(prisma, { id: legacyUser }))
     ).spaceId;
 
     const teamRow = await asSystem(prisma).computer.create({

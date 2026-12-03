@@ -96,9 +96,7 @@ test("narrow settings reveals the active section and offers scroll controls", as
   await expect(last).toHaveAttribute("aria-current", "page");
 });
 
-test("settings shell is two-pane and deep-links Memory and Usage", async ({
-  page,
-}, testInfo) => {
+test("settings shell is two-pane and deep-links Memory and Usage", async ({ page }, testInfo) => {
   const stamp = Date.now();
   const userName = `Settings shell ${stamp}`;
   await signup(page, `settings-shell-${stamp}@rakazo.test`, "password12", userName);

@@ -425,10 +425,7 @@ describe("GraphileJobWorkerHost task identifier guard", () => {
       await host.start(target);
       const dispatch = run.mock.calls[0]![0].taskList["routine.wakeup"];
       const helpers = { job: { task_id: 2, id: "57" } } as JobHelpers;
-      await dispatch(
-        wrapJobPayload({ routineId: "routine-1", scheduledFor: scheduled }),
-        helpers,
-      );
+      await dispatch(wrapJobPayload({ routineId: "routine-1", scheduledFor: scheduled }), helpers);
       expect(target["routine.wakeup"]).toHaveBeenCalledWith(
         {
           routineId: "routine-1",

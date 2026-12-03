@@ -8820,8 +8820,8 @@ msgid "Not in {organizationName}. They'll only see this Space."
 msgstr "ไม่ได้อยู่ใน {organizationName} จะเห็นเฉพาะสเปซนี้เท่านั้น"
 
 #: apps/web/src/pages/shell/bots/import-status.ts
-msgid "Not in Rakazo's catalog"
-msgstr "ไม่อยู่ในแคตตาล็อกของ Rakazo"
+msgid "Not in SparkAI's catalog"
+msgstr "ไม่อยู่ในแคตตาล็อกของ SparkAI"
 
 #: apps/mobile/app/(settings)/integrations.tsx
 #: apps/web/src/pages/plugins/plugin-browse.tsx
@@ -8875,12 +8875,12 @@ msgstr "ส่งไม่สำเร็จ แตะเพื่อลอง�
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
 #: apps/web/src/pages/shell/bots/import-status.ts
-msgid "Not supported in Rakazo"
-msgstr "Rakazo ไม่รองรับ"
+msgid "Not supported in SparkAI"
+msgstr "SparkAI ไม่รองรับ"
 
 #: apps/web/src/pages/shell/bots/agent-import-plan.tsx
-msgid "Not used by Rakazo"
-msgstr "Rakazo ไม่ใช้ส่วนนี้"
+msgid "Not used by SparkAI"
+msgstr "SparkAI ไม่ใช้ส่วนนี้"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts

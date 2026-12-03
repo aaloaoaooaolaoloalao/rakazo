@@ -544,7 +544,6 @@ describe("Sign in with Apple environment", () => {
 
   it("allows password-only lockout when Apple is configured", () => {
     expect(loadEnv({ ...base, ...apple, AUTH_PASSWORD_ENABLED: "false" }).passwordAuth).toBe(false);
-
   });
 });
 

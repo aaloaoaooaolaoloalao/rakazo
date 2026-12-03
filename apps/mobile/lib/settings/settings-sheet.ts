@@ -52,6 +52,7 @@ const settingsScreens = new Set([
   "team-conversation",
   "this-phone",
   "tool-source",
+  "usage",
   "vault",
   "voice",
   "wallet",

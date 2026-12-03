@@ -123,7 +123,10 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
     shapes: { rectangle: () => ({ shape: "rectangle" }) },
   };
 });
-vi.mock("react-native", () => ({ PlatformColor: (name: string) => ({ semantic: [name] }) }));
+vi.mock("react-native", () => ({
+  I18nManager: { isRTL: false },
+  PlatformColor: (name: string) => ({ semantic: [name] }),
+}));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({ foreground: "ink" }),

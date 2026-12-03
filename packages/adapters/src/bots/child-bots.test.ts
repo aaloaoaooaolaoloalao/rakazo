@@ -2955,12 +2955,14 @@ function deletionPrisma(team: { id: string }) {
   );
   return {
     computer: {
-      findUnique: vi.fn(async (query: { where: { id?: string; scopeKey?: string; homeKey?: string } }) => {
-        if (query.where.id === team.id) return team;
-        if (query.where.scopeKey === "team:workspace-1:user-1") return team;
-        if (query.where.homeKey === "team-workspace-1") return team;
-        return null;
-      }),
+      findUnique: vi.fn(
+        async (query: { where: { id?: string; scopeKey?: string; homeKey?: string } }) => {
+          if (query.where.id === team.id) return team;
+          if (query.where.scopeKey === "team:workspace-1:user-1") return team;
+          if (query.where.homeKey === "team-workspace-1") return team;
+          return null;
+        },
+      ),
     },
     run: {
       findMany: vi.fn().mockResolvedValue([]),

@@ -306,6 +306,9 @@ export const TABLE_PLANS: Readonly<Record<string, TablePlan>> = {
     ...leftWith(`"computerId" IN (${SPACE_COMPUTERS})`),
   },
   leases: { skip: TRANSIENT },
+  // Per-process windows and in-flight reservations. They are not a Space's data.
+  api_rate_buckets: { skip: TRANSIENT },
+  token_budget_holds: { skip: TRANSIENT },
   feedback_reports: {
     skip: "feedback was sent to the source's operator",
     ...leftWith(IN_SPACES),

@@ -151,6 +151,7 @@ vi.mock("react-native", () => {
       children,
     );
   return {
+    NativeModules: {},
     Alert: { alert: mocks.alert, prompt: mocks.prompt },
     Share: { share: mocks.share },
     I18nManager: { isRTL: false },

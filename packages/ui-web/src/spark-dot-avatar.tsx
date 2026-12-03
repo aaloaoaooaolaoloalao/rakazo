@@ -89,16 +89,17 @@ function CanvasDots({
   }, [shape, color, size, mood, seed]);
 
   return (
-    <canvas
-      ref={ref}
-      width={Math.round(size)}
-      height={Math.round(size)}
-      className={cn("spark-dot-avatar shrink-0", className)}
-      data-spark-dots={shape}
-      data-color={color}
-      data-mood={mood}
-      aria-hidden="true"
-    />
+    <span className="contents" aria-hidden="true">
+      <canvas
+        ref={ref}
+        width={Math.round(size)}
+        height={Math.round(size)}
+        className={cn("spark-dot-avatar shrink-0", className)}
+        data-spark-dots={shape}
+        data-color={color}
+        data-mood={mood}
+      />
+    </span>
   );
 }
 
@@ -368,8 +369,8 @@ function inside(mask: ImageData, size: number, x: number, y: number): boolean {
 function drawShape(ctx: CanvasRenderingContext2D, shape: Shape, size: number) {
   const w = size;
   const h = size;
-  ctx.fillStyle = "#000";
-  ctx.strokeStyle = "#000";
+  ctx.fillStyle = "black";
+  ctx.strokeStyle = "black";
   ctx.lineJoin = "round";
   const fill = (run: () => void, width = 0) => {
     ctx.beginPath();
@@ -494,7 +495,14 @@ function roundRect(
   ctx.roundRect(x, y, w, h, r);
 }
 
-function poly(ctx: CanvasRenderingContext2D, w: number, h: number, sides: number, radius: number, turn: number) {
+function poly(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  sides: number,
+  radius: number,
+  turn: number,
+) {
   for (let i = 0; i < sides; i += 1) {
     const a = (i * 2 * Math.PI) / sides - Math.PI / 2 + turn;
     const x = w / 2 + Math.cos(a) * w * radius;

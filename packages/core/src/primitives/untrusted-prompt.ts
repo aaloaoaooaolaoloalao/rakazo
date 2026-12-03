@@ -13,7 +13,10 @@ export function isUntrustedPromptFenced(text: string): boolean {
 
 /** Escape a closing tag look-alike so outside content cannot break out of the fence. */
 export function neutralizeClosingTag(tag: string, text: string): string {
-  const pattern = new RegExp(`<\\s*\\/\\s*${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*>`, "gi");
+  const pattern = new RegExp(
+    `<\\s*\\/\\s*${tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*>`,
+    "gi",
+  );
   return text.replace(pattern, `&lt;/${tag}&gt;`);
 }
 

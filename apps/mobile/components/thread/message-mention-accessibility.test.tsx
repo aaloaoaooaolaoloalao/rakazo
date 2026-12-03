@@ -15,6 +15,7 @@ vi.mock("../../lib/native/haptics", () => ({
 const surfaces = vi.hoisted(() => [] as Record<string, unknown>[]);
 
 vi.mock("react-native", () => ({
+  I18nManager: { isRTL: false },
   Alert: { alert: vi.fn() },
   Appearance: { getColorScheme: () => "dark", addChangeListener: () => ({ remove() {} }) },
   Linking: { openURL: vi.fn() },
@@ -253,7 +254,9 @@ describe("bot authors after leaving a group", () => {
       },
       { members: [] },
     );
-    expect(text).toContain("Ada messaged Ben");
+    expect(text).toContain("Ada");
+    expect(text).toContain("Ben");
+    expect(surfaces.at(-1)?.accessibilityLabel).toBe("Show Ada messaged Ben");
   });
 
   it("prefers the current member's name to the roster", () => {

@@ -477,7 +477,8 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
             async (payload: unknown, helpers: JobHelpers) => {
               // A claim that returns after the stop gave up on this runner must not start: Graphile
               // fails it at once, and a retry elsewhere would overlap its handler.
-              if (abandoned.abandoned) throw new Error("The worker stopped before this job started");
+              if (abandoned.abandoned)
+                throw new Error("The worker stopped before this job started");
               if (helpers.job.task_id != null) {
                 try {
                   await assertGraphileJobDispatch(this.pgPool, {

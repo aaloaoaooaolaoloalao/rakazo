@@ -90,15 +90,7 @@ export type ComposioClient = {
       nanoid: string,
       requestOptions?: ComposioRequestOptions,
     ) => ReturnType<Composio["connectedAccounts"]["delete"]>;
-    revoke?: (
-      nanoid: string,
-      requestOptions?: ComposioRequestOptions,
-    ) => Promise<unknown>;
-  };
-  toolkits: {
-    get(query: {
-      limit?: number;
-    }): Promise<Array<{ slug: string; noAuth?: boolean; composioManagedAuthSchemes?: string[] }>>;
+    revoke?: (nanoid: string, requestOptions?: ComposioRequestOptions) => Promise<unknown>;
   };
   getClient(): {
     toolkits: {
@@ -990,11 +982,7 @@ export class ComposioConnector implements ComposioProvider {
       return;
     }
     for (const account of accounts) {
-      await this.revokeAndDeleteConnectedAccount(
-        account.id,
-        account.toolkitSlug,
-        requestOptions,
-      );
+      await this.revokeAndDeleteConnectedAccount(account.id, account.toolkitSlug, requestOptions);
     }
   }
 
@@ -1124,14 +1112,12 @@ export class ComposioConnector implements ComposioProvider {
       const composio = new Composio(this.apiKey ? { apiKey: this.apiKey } : undefined);
       const connectedAccounts = composio.connectedAccounts as ComposioClient["connectedAccounts"];
       const sdk = composio as Composio & {
-        toolkits: ComposioClient["toolkits"];
         getClient: ComposioClient["getClient"];
         authConfigs: ComposioClient["authConfigs"];
       };
       this.client = {
         create: (userId, config) => composio.create(userId, config),
         sessions: composio.sessions,
-        toolkits: sdk.toolkits,
         getClient: () => sdk.getClient(),
         authConfigs: sdk.authConfigs,
         connectedAccounts: {
@@ -1154,10 +1140,7 @@ export class ComposioConnector implements ComposioProvider {
               ? (nanoid, requestOptions) =>
                   (
                     connectedAccounts as {
-                      revoke: (
-                        id: string,
-                        options?: ComposioRequestOptions,
-                      ) => Promise<unknown>;
+                      revoke: (id: string, options?: ComposioRequestOptions) => Promise<unknown>;
                     }
                   ).revoke(nanoid, requestOptions)
               : undefined,

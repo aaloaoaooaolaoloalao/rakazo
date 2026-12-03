@@ -967,7 +967,9 @@ function AgentEventLabel({
       accessibilityLabel={expanded ? t`Hide ${label}` : t`Show ${label}`}
       style={{ width: "100%", paddingVertical: 4, alignItems: "center" }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+      <View
+        style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}
+      >
         {from && to ? (
           <Text style={{ color: tokens.mutedForeground, fontSize: 13.5 }}>{from}</Text>
         ) : null}

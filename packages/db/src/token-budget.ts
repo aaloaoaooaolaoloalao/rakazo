@@ -1,11 +1,10 @@
+import type { BudgetDecision, TokenLimits } from "@rakazo/core";
 import {
-  TOKEN_LIMIT_CODE,
-  type BudgetDecision,
-  type TokenLimits,
   dayWindow,
   decideBudget,
   monthWindow,
   readTokenLimits,
+  TOKEN_LIMIT_CODE,
   tokenLimitExemptEmails,
 } from "@rakazo/core";
 import { recordSecurityEvent } from "./account/security-events.js";
@@ -23,11 +22,7 @@ export class TokenLimitError extends Error {
 
 const HOLD_TTL_MS = 15 * 60_000;
 
-export async function userTokenStatus(
-  prisma: BudgetDb,
-  userId: string,
-  now = new Date(),
-) {
+export async function userTokenStatus(prisma: BudgetDb, userId: string, now = new Date()) {
   const limits = readTokenLimits();
   const zone = await timeZoneOf(prisma, userId);
   const day = dayWindow(now, zone);
@@ -125,7 +120,10 @@ async function reserve(
   );
 }
 
-export async function releaseTokenHold(prisma: Pick<PrismaClient, "tokenBudgetHold">, callId: string) {
+export async function releaseTokenHold(
+  prisma: Pick<PrismaClient, "tokenBudgetHold">,
+  callId: string,
+) {
   await runAsSystem("release a token hold", () =>
     prisma.tokenBudgetHold.deleteMany({ where: { callId } }),
   );

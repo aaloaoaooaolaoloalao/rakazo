@@ -1097,7 +1097,10 @@ describePostgres("Graphile background jobs (PostgreSQL contract)", () => {
     const key = `contract:routine-wakeup:${Date.now()}`;
     try {
       await host.start(target);
-      await publisher.enqueue({ ...routineWakeupJob("routine-contract", scheduled), replaceKey: key });
+      await publisher.enqueue({
+        ...routineWakeupJob("routine-contract", scheduled),
+        replaceKey: key,
+      });
       await waitFor(() => expect(awakened).toBeDefined(), 15_000);
       expect(awakened).toEqual({
         routineId: "routine-contract",

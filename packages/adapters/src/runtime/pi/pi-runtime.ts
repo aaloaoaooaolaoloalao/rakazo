@@ -402,9 +402,7 @@ export class PiAgentRuntime implements AgentRuntime {
         const systemPrompt =
           restored?.systemPrompt ??
           (request.instructions ||
-            sparkDefaultBotSystemPrompt(
-              toolDefs.some((tool) => tool.name === "computer_observe"),
-            ));
+            sparkDefaultBotSystemPrompt(toolDefs.some((tool) => tool.name === "computer_observe")));
         const thinkingLevel = thinkingLevelFor(model, request.model.thinkingLevel);
         let piSession: PiSessionHandle | undefined;
         // Never write an unscoped transcript. Production requests carry userId;

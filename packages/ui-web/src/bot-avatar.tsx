@@ -196,6 +196,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center gap-3", className)}>
       <img src="/apple-touch-icon.png" alt="" className="h-11 w-11 rounded-[12px]" />
+      {/* off-scale: the wordmark sits between the heading and display steps */}
       <span className="font-[Aeonik,ui-sans-serif] text-[28px] tracking-tight text-foreground">
         SparkAI
       </span>

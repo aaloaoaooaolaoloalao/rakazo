@@ -183,7 +183,7 @@ export function useConnectionActions({
         if (result.status === "connected" && result.row) await updateAccount(result.row);
         const connectedId =
           result.status === "connected"
-            ? "connectionId" in result
+            ? "connectionId" in result && typeof result.connectionId === "string"
               ? result.connectionId
               : result.row?.id
             : undefined;

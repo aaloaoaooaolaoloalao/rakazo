@@ -48,7 +48,9 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
       });
 
-      expect(webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" }))).toEqual({
+      expect(
+        webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" })),
+      ).toEqual({
         url: "https://example.test/doc",
         title: "Untitled",
         text: body,
@@ -78,7 +80,9 @@ describe("keyless HTTP web provider", () => {
       fetch: async () => new Response(body, { headers: { "content-type": contentType } }),
       resolveHostname: publicResolver,
     });
-    expect(webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/data" }))).toEqual({
+    expect(
+      webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/data" })),
+    ).toEqual({
       url: "https://example.test/data",
       title: "Untitled",
       text: body,
@@ -102,7 +106,9 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
       });
       expect(
-        webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/start" })),
+        webToolDetails(
+          await webFetchFromTool(provider, ctx, { url: "https://example.test/start" }),
+        ),
       ).toMatchObject({
         url: "https://example.test/final",
         text: "Use <project-root>/src",
@@ -144,7 +150,9 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
         maxBufferBytes: 100,
       });
-      expect(webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" }))).toEqual({
+      expect(
+        webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" })),
+      ).toEqual({
         error: "Response is too large",
       });
     },
@@ -193,7 +201,11 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
       });
       const result = await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" });
-      expect(webToolDetails(result)).toMatchObject({ title: "Doc", text: "hello world", truncated: false });
+      expect(webToolDetails(result)).toMatchObject({
+        title: "Doc",
+        text: "hello world",
+        truncated: false,
+      });
     }
   });
 
@@ -451,12 +463,17 @@ describe("web tool apply with fake provider", () => {
       truncated: false,
     };
 
-    const $_web = await webSearchFromTool(fake, ctx, { query: "q", maxResults: 1 }); expect(webToolDetails($_web)).toEqual({
+    const $_web = await webSearchFromTool(fake, ctx, { query: "q", maxResults: 1 });
+    expect(webToolDetails($_web)).toEqual({
       results: [{ title: "One", url: "https://example.test/1", snippet: "s1" }],
     });
     expect(fake.lastSearch?.query).toBe("q");
 
-    expect(webToolDetails(await webFetchFromTool(fake, ctx, { url: "https://example.test/1", maxChars: 100 }))).toEqual({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(fake, ctx, { url: "https://example.test/1", maxChars: 100 }),
+      ),
+    ).toEqual({
       url: "https://example.test/1",
       title: "One",
       text: "Body text",
@@ -467,7 +484,8 @@ describe("web tool apply with fake provider", () => {
   it("surfaces provider errors as tool errors", async () => {
     const fake = new FakeWebProvider();
     fake.searchError = new Error("boom");
-    const $_web = await webSearchFromTool(fake, ctx, { query: "q" }); expect(webToolDetails($_web)).toEqual({
+    const $_web = await webSearchFromTool(fake, ctx, { query: "q" });
+    expect(webToolDetails($_web)).toEqual({
       error: "boom",
     });
   });
@@ -534,7 +552,14 @@ describe("web tool clamps", () => {
     expect(fake.lastFetch?.offset).toBe(-3);
 
     const rejected = new FakeWebProvider();
-    expect(webToolDetails(await webFetchFromTool(rejected, ctx, {         url: "https://example.test/1",         offset: MAX_WEB_FETCH_OFFSET + 1,       }))).toEqual({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(rejected, ctx, {
+          url: "https://example.test/1",
+          offset: MAX_WEB_FETCH_OFFSET + 1,
+        }),
+      ),
+    ).toEqual({
       error: `web_fetch can skip at most ${MAX_WEB_FETCH_OFFSET} characters.`,
     });
     expect(rejected.lastFetch).toBeUndefined();
