@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
   MAX_PASSWORD_LENGTH,
@@ -6,34 +7,47 @@ import {
   signupRequiresEmailVerification,
   suggestEmailCorrection,
 } from "@rakazo/core";
-import { Button, Input, InputOTP, InputOTPGroup, InputOTPSlot, Label } from "@rakazo/ui-web";
+import { Button, Input, Label } from "@rakazo/ui-web";
 import { Server } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { signInNext } from "../../lib/auth/sign-in-next";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { EMAIL_CODE_LENGTH, EmailCodeInput } from "../../components/account/EmailCodeInput";
 import { PasskeySignIn } from "../../components/account/PasskeySignIn";
+import { SocialSignInButtons } from "../../components/account/SocialSignInButtons";
 import { IconTooltip } from "../../components/IconTooltip";
 import { WindowChrome } from "../../components/WindowChrome";
 import { authClient } from "../../lib/auth/auth";
 import type { AuthCapabilities } from "../../lib/auth/auth-capabilities";
 import { fetchAuthCapabilities } from "../../lib/auth/auth-capabilities";
+import { newAccountDestination, signInNext } from "../../lib/auth/sign-in-next";
 import { runSsoFlow } from "../../lib/auth/sso-flow";
-import { desktopBridge } from "../../lib/platform/desktop";
+import { desktopBridge, windowChromeKind } from "../../lib/platform/desktop";
 import { clearSpaceSelection } from "../../lib/query/rpc";
 import { authErrorText, credentialIssueText } from "../../lib/query/user-error";
 
 type AuthMode = "in" | "up" | "forgot";
 
-const fieldClass = "mt-2 h-12 rounded-xl px-4 text-base md:text-base";
-const CODE_LENGTH = 6;
-export const submitClass = "mt-3 h-12 w-full rounded-xl text-base";
+const fieldClass = "mt-2";
+export const submitClass = "mt-3 w-full";
 
-export function AuthPage({ mode }: { mode: AuthMode }) {
+export function AuthPage({
+  mode,
+  at,
+}: {
+  mode: AuthMode;
+  /** Where the form lives when another screen shows it in place of sign-in's own address. */
+  at?: string;
+}) {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const next = signInNext(searchParams.get("next"));
-  const nextQuery = next ? `?next=${encodeURIComponent(next)}` : "";
+  // Switching between sign-in and sign-up keeps where the person was going; a form shown in place
+  // of sign-in also keeps the rest of its own address, such as a page app's Space.
+  const kept = new URLSearchParams(at ? searchParams : undefined);
+  kept.delete("error");
+  if (next) kept.set("next", next);
+  const nextQuery = kept.toString() ? `?${kept}` : "";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -51,6 +65,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // Signup triggers a session refresh that remounts the anonymous auth page.
   const sent = resetSent || searchParams.get("verify") === "email";
   const [reset, setReset] = useState<AuthCapabilities | null>(null);
+  const showAccountSwitch = mode !== "in" || reset?.registrationOpen !== false;
   const [capabilityError, setCapabilityError] = useState(false);
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   const [codeSent, setCodeSent] = useState(false);
@@ -60,19 +75,19 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   // A blank password asks for an emailed code, so code-only accounts need no toggle.
   const codeMode = useCode && !password;
   const codeStep = useCode && codeSent;
+  const providers = reset ? signInProviders(reset) : [];
   const passwordFieldId = mode === "in" ? "current-password" : "new-password";
-  const title =
-    awaitingEmailVerification ? (
-      <Trans>Verify your email</Trans>
-    ) : sent || codeStep ? (
-      <Trans>Check your email</Trans>
-    ) : mode === "in" ? (
-      <Trans>Sign in to SparkAI</Trans>
-    ) : mode === "up" ? (
-      <Trans>Create your SparkAI</Trans>
-    ) : (
-      <Trans>Reset your password</Trans>
-    );
+  const title = awaitingEmailVerification ? (
+    <Trans>Verify your email</Trans>
+  ) : sent || codeStep ? (
+    <Trans>Check your email</Trans>
+  ) : mode === "in" ? (
+    <Trans>Sign in to SparkAI</Trans>
+  ) : mode === "up" ? (
+    <Trans>Create your SparkAI</Trans>
+  ) : (
+    <Trans>Reset your password</Trans>
+  );
 
   useEffect(() => {
     setReset(null);
@@ -98,12 +113,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     e.preventDefault();
     if (!reset?.passwordAuth) return;
     if (awaitingEmailVerification) {
-      if (code.length === CODE_LENGTH) await verifyEmailCode(code);
+      if (code.length === EMAIL_CODE_LENGTH) await verifyEmailCode(code);
       return;
     }
     if (codeStep) {
       // An unfinished code would spend one of the code's three attempts.
-      if (code.length === CODE_LENGTH) await verifyCode(code);
+      if (code.length === EMAIL_CODE_LENGTH) await verifyCode(code);
       return;
     }
     const issue = credentialIssue({
@@ -280,21 +295,19 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     setError(null);
   }
 
-  async function signInWithSso() {
+  async function signInWithProvider(provider: string) {
     setError(null);
     try {
       const result = await runSsoFlow(
         (disableRedirect, callbackURL) =>
           authClient.signIn.social({
             disableRedirect,
-            provider: "oidc",
-            newUserCallbackURL: callbackURL("/onboarding"),
-            callbackURL: callbackURL(
-              searchParams.get("next") === "/integrations/setup" ? "/integrations/setup" : "/app",
-            ),
-            errorCallbackURL: callbackURL("/sign-in"),
+            provider,
+            newUserCallbackURL: callbackURL(newAccountDestination(next)),
+            callbackURL: callbackURL(next ?? "/app"),
+            errorCallbackURL: callbackURL(at ? `${at}${nextQuery}` : "/sign-in"),
           }),
-        ["/app", "/onboarding", "/integrations/setup", "/sign-in"],
+        ["/app", "/onboarding", "/integrations/setup", "/sign-in", ...(next ? [next] : [])],
       );
       if (result.error) setError(authErrorText(result.error, t`Could not continue`));
     } catch {
@@ -305,12 +318,15 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   if (!sent && !reset && !capabilityError) {
     return <div className="h-full bg-background" />;
   }
+  if (!sent && mode === "up" && reset?.registrationOpen === false) {
+    return <Navigate to={`/sign-in${nextQuery}`} replace />;
+  }
 
   return (
     <AuthFrame onSubmit={submit} title={title}>
       {sent ? (
         <div className="w-full text-center">
-          <Link to="/sign-in" className="font-medium text-foreground">
+          <Link to={`/sign-in${nextQuery}`} className="font-medium text-foreground">
             <Trans>Back to sign in</Trans>
           </Link>
         </div>
@@ -330,19 +346,18 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               </Button>
             </div>
           ) : null}
-          {reset?.sso && !reset.passwordAuth && mode !== "forgot" ? (
-            <Button
-              type="button"
-              variant="outline"
+          {!reset?.passwordAuth && mode !== "forgot" ? (
+            <SocialSignInButtons
+              providers={providers}
               disabled={pending}
-              className={submitClass}
-              onClick={() => void signInWithSso()}
-            >
-              <Trans>Continue with {reset.sso.name}</Trans>
-            </Button>
+              onPress={(providerId) => void signInWithProvider(providerId)}
+            />
           ) : null}
           {error && !reset?.passwordAuth ? (
-            <p role="alert" className="mt-3 text-sm text-destructive">
+            <p
+              role="alert"
+              className="mx-auto mt-4 w-full max-w-sm text-center text-body-sm text-destructive"
+            >
               {error}
             </p>
           ) : null}
@@ -371,35 +386,17 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t`Your name`}
+                    size="xl"
                     className={fieldClass}
                   />
                 </div>
               ) : null}
               {codeStep ? (
-                <div className="flex w-full justify-center" dir="ltr">
-                  <InputOTP
-                    dir="ltr"
-                    aria-label={t({ message: "Code", context: "email sign-in" })}
-                    maxLength={CODE_LENGTH}
-                    pattern={"^\\d+$"}
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    autoFocus
-                    value={code}
-                    onChange={setCode}
-                    onComplete={(value: string) => void verifyCode(value)}
-                  >
-                    <InputOTPGroup>
-                      {[0, 1, 2, 3, 4, 5].map((index) => (
-                        <InputOTPSlot
-                          key={index}
-                          index={index}
-                          className="size-12 text-lg first:rounded-l-xl last:rounded-r-xl"
-                        />
-                      ))}
-                    </InputOTPGroup>
-                  </InputOTP>
-                </div>
+                <EmailCodeInput
+                  value={code}
+                  onChange={setCode}
+                  onComplete={(value) => void verifyCode(value)}
+                />
               ) : awaitingEmailVerification ? null : (
                 <div className="w-full">
                   <Label htmlFor="email" className="text-muted-foreground">
@@ -418,10 +415,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                     placeholder={t`Your email address`}
                     type="email"
                     required
+                    size="xl"
                     className={fieldClass}
                   />
                   {emailSuggestion && emailBlurred ? (
-                    <p role="status" className="mt-2 text-sm text-warning">
+                    <p role="status" className="mt-2 text-body text-warning">
                       <Trans>
                         Did you mean{" "}
                         <button
@@ -453,28 +451,32 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                     required={!useCode}
                     minLength={mode === "up" ? MIN_PASSWORD_LENGTH : undefined}
                     maxLength={MAX_PASSWORD_LENGTH}
+                    size="xl"
                     className={fieldClass}
                   />
                   {mode === "in" && reset?.passwordReset ? (
-                    <div className="mt-2 text-right text-sm">
-                      <Link to="/forgot-password" className="font-medium text-foreground">
+                    <div className="mt-2 text-right text-body">
+                      <Link
+                        to={`/forgot-password${next ? `?next=${encodeURIComponent(next)}` : ""}`}
+                        className="font-medium text-foreground"
+                      >
                         <Trans>Forgot password?</Trans>
                       </Link>
                     </div>
                   ) : null}
                 </div>
               ) : null}
-              {error ? (
-                <p role="alert" className="mt-3 w-full text-sm text-destructive">
+              {error && !awaitingEmailVerification ? (
+                <p role="alert" className="mt-3 w-full text-body text-destructive">
                   {error}
                 </p>
               ) : null}
               <Button
                 type="submit"
-                size="lg"
+                size="xl"
                 disabled={
                   pending ||
-                  ((codeStep || awaitingEmailVerification) && code.length < CODE_LENGTH)
+                  ((codeStep || awaitingEmailVerification) && code.length < EMAIL_CODE_LENGTH)
                 }
                 className={submitClass}
               >
@@ -504,7 +506,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                 <Button
                   type="button"
                   variant="outline"
-                  size="lg"
+                  size="xl"
                   disabled={pending}
                   className={submitClass}
                   onClick={() => reset.demoAccount && void signInAsDemo(reset.demoAccount)}
@@ -524,14 +526,14 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   <Trans>Back</Trans>
                 </Button>
               ) : null}
-              {reset.sso && mode !== "forgot" && !codeStep ? (
+              {reset.sso && mode !== "forgot" && !codeStep && !awaitingEmailVerification ? (
                 <Button
                   type="button"
                   variant="link"
                   size="sm"
                   disabled={pending}
                   className="mt-3 text-muted-foreground"
-                  onClick={() => void signInWithSso()}
+                  onClick={() => void signInWithProvider("oidc")}
                 >
                   <Trans>Continue with {reset.sso.name}</Trans>
                 </Button>
@@ -552,8 +554,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   <Trans>Wrong email? Go back</Trans>
                 </Button>
               ) : null}
-              {codeStep || awaitingEmailVerification ? null : (
-                <p className="mt-8 text-muted-foreground">
+              {codeStep || awaitingEmailVerification || !showAccountSwitch ? null : (
+                <p className="mt-8 text-center text-muted-foreground">
                   {mode === "in" ? (
                     <>
                       <Trans>Don’t have an account?</Trans>{" "}
@@ -569,7 +571,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                       </Link>
                     </>
                   ) : (
-                    <Link to="/sign-in" className="font-medium text-foreground">
+                    <Link to={`/sign-in${nextQuery}`} className="font-medium text-foreground">
                       <Trans>Back to sign in</Trans>
                     </Link>
                   )}
@@ -622,7 +624,7 @@ export function PasswordResetPage() {
     <AuthFrame onSubmit={submit} title={<Trans>Choose a new password</Trans>}>
       {complete ? (
         <div role="status" className="w-full text-center">
-          <p className="text-lg">
+          <p className="text-heading3">
             <Trans>Password updated</Trans>
           </p>
           <Link to="/sign-in" className="mt-6 inline-block font-medium">
@@ -645,13 +647,13 @@ export function PasswordResetPage() {
             className="mt-4"
           />
           {error ? (
-            <p role="alert" className="mt-3 w-full text-sm text-destructive">
+            <p role="alert" className="mt-3 w-full text-body text-destructive">
               {error}
             </p>
           ) : null}
           <Button
             type="submit"
-            size="lg"
+            size="xl"
             disabled={pending || !params.get("token")}
             className={submitClass}
           >
@@ -668,51 +670,93 @@ export function PasswordResetPage() {
 
 export function AuthFrame({
   title,
+  surface = false,
+  leading,
   onSubmit,
   children,
 }: {
   title: React.ReactNode;
+  surface?: boolean;
+  leading?: React.ReactNode;
   onSubmit: (event: React.FormEvent) => void;
   children: React.ReactNode;
 }) {
   const { t } = useLingui();
-  const server = desktopBridge()?.server;
+  const desktop = desktopBridge();
+  const server = desktop?.server;
+  const hasWindowChrome = windowChromeKind(desktop) !== "none";
   return (
     <div
       className="flex min-h-full flex-col bg-background text-foreground"
       data-rakazo-surface="auth"
     >
-      <div className="app-drag flex items-center gap-2 px-5 py-[18px]">
-        <WindowChrome />
-        {server ? (
-          <IconTooltip label={t`Change server`}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t`Change server`}
-              className="app-no-drag ml-auto text-muted-foreground"
-              onClick={() => void server.change()}
-            >
-              <Server />
-            </Button>
-          </IconTooltip>
-        ) : null}
-      </div>
+      {hasWindowChrome ? (
+        <div className="app-drag flex items-center gap-2 px-5 py-[18px]">
+          <WindowChrome />
+          {server ? (
+            <IconTooltip label={t`Change server`}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t`Change server`}
+                className="app-no-drag ml-auto text-muted-foreground"
+                onClick={() => void server.change()}
+              >
+                <Server />
+              </Button>
+            </IconTooltip>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-1 items-center justify-center px-6 pb-16">
-        <form onSubmit={onSubmit} className="flex w-full max-w-[460px] flex-col items-center">
-          <img
-            src="/apple-touch-icon.png"
-            alt=""
-            className="h-[74px] w-[74px] rounded-[22px]"
-          />
-          <h1 className="mb-2 mt-7 text-4xl font-medium tracking-tight">SparkAI</h1>
-          <h2 aria-live="polite" className="mb-9 text-base font-normal text-muted-foreground">
-            {title}
-          </h2>
+        <form
+          onSubmit={onSubmit}
+          className={
+            surface
+              ? "flex w-full max-w-[520px] flex-col rounded-3xl border border-border bg-card px-8 pt-8 pb-9 shadow-sm"
+              : "flex w-full max-w-[460px] flex-col items-center"
+          }
+        >
+          {leading ? <div className="mb-4 self-start">{leading}</div> : null}
+          <div className={surface ? "flex w-full flex-col items-center" : "contents"}>
+            <img src="/apple-touch-icon.png" alt="" className="h-[74px] w-[74px] rounded-[22px]" />
+            <h1
+              className={
+                surface
+                  ? "mt-5 text-balance text-center text-4xl font-medium tracking-tight"
+                  : "mt-7 mb-2 text-4xl font-medium tracking-tight"
+              }
+            >
+              SparkAI
+            </h1>
+            <h2
+              aria-live="polite"
+              className={
+                surface
+                  ? "mt-2 mb-6 text-balance text-center text-base font-normal text-muted-foreground"
+                  : "mb-9 text-balance text-center text-base font-normal text-muted-foreground"
+              }
+            >
+              {title}
+            </h2>
+          </div>
           {children}
         </form>
       </div>
+      {server && !hasWindowChrome ? (
+        <div className="flex justify-center pb-6">
+          <Button
+            type="button"
+            variant="text"
+            size="sm"
+            aria-label={t`Change server`}
+            onClick={() => void server.change()}
+          >
+            <Trans>Change server</Trans>
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -745,6 +789,7 @@ function PasswordField({
         maxLength={MAX_PASSWORD_LENGTH}
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        size="xl"
         className={fieldClass}
       />
     </div>
@@ -754,7 +799,9 @@ function PasswordField({
 function isEmailNotVerified(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const record = error as { code?: unknown; message?: unknown };
-  return `${String(record.code ?? "")} ${String(record.message ?? "")}`.includes("EMAIL_NOT_VERIFIED");
+  return `${String(record.code ?? "")} ${String(record.message ?? "")}`.includes(
+    "EMAIL_NOT_VERIFIED",
+  );
 }
 
 function EmailVerificationStep({
@@ -774,37 +821,12 @@ function EmailVerificationStep({
   onComplete: (value: string) => void;
   onResend: () => void;
 }) {
-  const { t } = useLingui();
   return (
     <div className="w-full">
       <p className="mb-6 text-center text-muted-foreground">
         <Trans>We sent a 6-digit code to {email}. Enter it to verify this account.</Trans>
       </p>
-      <div className="flex w-full justify-center" dir="ltr">
-        <InputOTP
-          dir="ltr"
-          aria-label={t`Verification code`}
-          maxLength={CODE_LENGTH}
-          pattern={"^\\d+$"}
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          autoFocus
-          value={code}
-          onChange={onChange}
-          onComplete={onComplete}
-          disabled={pending}
-        >
-          <InputOTPGroup>
-            {[0, 1, 2, 3, 4, 5].map((index) => (
-              <InputOTPSlot
-                key={index}
-                index={index}
-                className="size-12 text-lg first:rounded-l-xl last:rounded-r-xl"
-              />
-            ))}
-          </InputOTPGroup>
-        </InputOTP>
-      </div>
+      <EmailCodeInput value={code} disabled={pending} onChange={onChange} onComplete={onComplete} />
       <Button
         type="button"
         variant="link"
@@ -816,7 +838,7 @@ function EmailVerificationStep({
         <Trans>Resend code</Trans>
       </Button>
       {error ? (
-        <p role="alert" className="mt-3 text-center text-sm text-destructive">
+        <p role="alert" className="mt-3 text-center text-body text-destructive">
           {error}
         </p>
       ) : null}

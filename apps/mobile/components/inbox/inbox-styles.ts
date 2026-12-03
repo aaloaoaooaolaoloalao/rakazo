@@ -143,7 +143,14 @@ export function createInboxStyles() {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: native.separator,
     },
+    pinnedNameRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+      maxWidth: "100%",
+    },
     pinnedName: {
+      flexShrink: 1,
       color: native.label,
       fontSize: 13,
       fontWeight: "500",

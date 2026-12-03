@@ -1,21 +1,16 @@
 import { createHash } from "node:crypto";
 import type { AssistantMessage, Context, Message, ToolCall } from "@earendil-works/pi-ai";
 import type { AgentRunRequest, AgentSteeringMessage } from "@rakazo/adapter-kit";
-import {
-  fenceUntrustedToolResult,
-  TOOL_STEP_CALLS_KEPT,
-  toolResultTaintsRun,
-  toolStepOutcomeText,
-  toolStepsHistoryText,
-} from "@rakazo/core";
+import { TOOL_STEP_CALLS_KEPT, toolStepOutcomeText, toolStepsHistoryText } from "@rakazo/core";
 import {
   bounded,
   IMAGE_NOT_KEPT,
-  TOOL_CALL_TEXT_MAX_CHARS,
+  TOOL_CALL_SAVED_TEXT_MAX_CHARS,
 } from "../../runs/turn/tool-step-calls.js";
 import { USE_TOOL } from "../../tools/builtin.tool-definition.js";
 import {
   CONVERSATION_START,
+  earlierImagesNote,
   imageNotKeptNote,
   REPLAYED_SCREENSHOT_LEAD,
   toolNotAvailableNote,
@@ -158,13 +153,9 @@ function replayedResult(
   const isError = call.failed === true || outcome === "failed" || outcome === "stopped";
   const ended = outcome ? `${outcome.charAt(0).toUpperCase()}${outcome.slice(1)}.` : "Done.";
   if (typeof call.result !== "string" || !call.result) return { text: ended, isError };
-  // Saved results are already bounded; this only holds imported ones to the same size.
-  if (!call.result.includes(IMAGE_NOT_KEPT)) {
-    const tool = step.tool ?? "";
-    let text = bounded(call.result, TOOL_CALL_TEXT_MAX_CHARS);
-    if (tool && toolResultTaintsRun(replayedToolName(tool))) text = fenceUntrustedToolResult(text);
-    return { text, isError };
-  }
+  // A saved result replays as saved; this only holds one saved any other way to the same size.
+  if (!call.result.includes(IMAGE_NOT_KEPT))
+    return { text: bounded(call.result, TOOL_CALL_SAVED_TEXT_MAX_CHARS), isError };
   // The image itself is gone; what the bot wrote right after seeing it is what it showed.
   const quote =
     wordsAfter.length > WORDS_AFTER_IMAGE_MAX_CHARS
@@ -441,7 +432,19 @@ export function toHistory(
     return [
       {
         role: "user" as const,
-        content: images.length ? [{ type: "text" as const, text }, ...images] : text,
+        content: images.length
+          ? [
+              ...(text.trim() ? [{ type: "text" as const, text }] : []),
+              {
+                type: "text" as const,
+                text: earlierImagesNote(
+                  images.length,
+                  Number.isNaN(created) ? undefined : new Date(created),
+                ),
+              },
+              ...images,
+            ]
+          : text,
         ...common,
       },
     ];

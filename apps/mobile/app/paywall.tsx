@@ -368,7 +368,6 @@ function Paywall() {
   const yearly = interval === "year" && annualCents;
   const usd = (cents: number) => formatBillingAmount(cents, "usd", dateLocale);
   const monthlyPrice = status.byokPriceCents ? usd(status.byokPriceCents) : null;
-  const annualMonthlyPrice = annualCents ? usd(Math.round(annualCents / 12)) : null;
   // What the chosen plan bills each period, as the terms and trial timeline state it.
   const ownKeyPrice = yearly ? usd(yearly) : monthlyPrice;
   const creditPrice = usd(amount);
@@ -445,6 +444,10 @@ function Paywall() {
               </Text>
               <LegalLink label={t`Self-hosting guide`} url={SELF_HOST_URL} />
             </>
+          ) : !dismissible && monthlyPrice ? (
+            <Text style={[styles.lead, { color: tokens.mutedForeground }]}>
+              {t`A subscription is required to use Rakazo.`}
+            </Text>
           ) : null}
         </View>
         <View style={styles.features}>
@@ -475,9 +478,11 @@ function Paywall() {
             onPress={() => setPlan("byok")}
             title={t`Your subscription or API key`}
             price={
-              monthlyPrice
-                ? t`${ph({ price: yearly && annualMonthlyPrice ? annualMonthlyPrice : monthlyPrice })} / month`
-                : t`Free`
+              yearly
+                ? t`${ph({ price: usd(yearly) })} / year`
+                : monthlyPrice
+                  ? t`${ph({ price: monthlyPrice })} / month`
+                  : t`Free`
             }
             accessory={
               monthlyPrice && annualCents && status.byokPriceCents ? (

@@ -19,10 +19,12 @@ export function messageRowLayout(
 ) {
   const wideAsk = blocks.some(isSecretAskBlock);
   const outgoingDraft = blocks.some((block) => block.kind === "ask" && block.outgoingDraft);
-  const full = wideAsk || isCenteredAgentEvent(blocks);
+  const centered = isCenteredAgentEvent(blocks);
+  const full = wideAsk || centered;
   const fillsBubble = !outgoingDraft && blocks.some(
     (block) =>
       block.kind === "app_connect" ||
+      block.kind === "feedback_receipt" ||
       block.kind === "mcp_approval" ||
       block.kind === "tool_question" ||
       block.kind === "app" ||
@@ -34,19 +36,24 @@ export function messageRowLayout(
         !block.instructionUpdate &&
         !block.settingsUpdate),
   );
-  // A routine row is one centered line, so its menu host spans the column instead of the text.
-  const routineRow = blocks.some((block) => block.kind === "routine_event");
   const gutter = activityBotId ? (inGroup ? 28 : 36) : 0;
   return {
-    width: full ? "100%" : outgoingDraft ? "86%" : fillsBubble && !activityBotId ? "90%" : undefined,
+    width: full
+      ? "100%"
+      : outgoingDraft
+        ? "86%"
+        : fillsBubble && !activityBotId
+          ? "90%"
+          : undefined,
     maxWidth: full ? "100%" : outgoingDraft ? "86%" : activityBotId ? undefined : "90%",
-    menuFullWidth: wideAsk || outgoingDraft || fillsBubble || routineRow,
+    // A centered event is one line, so its menu host spans the column instead of the text.
+    // An outgoing draft stays wide on the agent's side, short of the user's bubbles.
+    menuFullWidth: wideAsk || outgoingDraft || fillsBubble || centered,
     menuMaxWidth: outgoingDraft
-      ? // Wide, but it stays on the agent's side and stops short of the user's bubbles.
-        Math.round((columnWidth - COLUMN_PADDING - gutter) * 0.86)
+      ? Math.round((columnWidth - COLUMN_PADDING - gutter) * 0.86)
       : wideAsk
         ? columnWidth - COLUMN_PADDING - gutter
-        : isCenteredAgentEvent(blocks)
+        : centered
           ? columnWidth - COLUMN_PADDING
           : activityBotId
             ? columnWidth - COLUMN_PADDING - gutter

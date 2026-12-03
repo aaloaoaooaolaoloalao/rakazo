@@ -18,15 +18,14 @@ import { Logger, makeWorkerUtils, run } from "graphile-worker";
 import type { Pool } from "pg";
 import {
   assertGraphileJobDispatch,
-  INTERACTIVE_RUN_GRAPHILE_TASK,
   StaleGraphileTaskMappingError,
 } from "../../graphile-task-guard.js";
 import { recordConnectionCleanupAttemptsExhausted } from "../../integrations/connection-cleanup.js";
 import { recordHistoryCompactAttemptsExhausted } from "../../runtime/context/history-compaction.js";
 import { RunExecutionHost } from "../lifecycle/run-execution.js";
 import { dispatchJob } from "./in-memory-job-queue.js";
-import { recordJobGaveUp } from "./job-give-up.js";
-import { PENDING_UNTIL_SQL, RELEASE_FOLLOWERS_SQL } from "./named-queue-order.js";
+import { INTERACTIVE_RUN_TASK, recordJobGaveUp } from "./job-give-up.js";
+import { LOCK_QUEUE_SQL, PENDING_UNTIL_SQL, RELEASE_FOLLOWERS_SQL } from "./named-queue-order.js";
 
 export { InMemoryJobQueue } from "./in-memory-job-queue.js";
 export {
@@ -36,11 +35,6 @@ export {
   DEAD_JOB_RETENTION_DAYS,
 } from "./job-give-up.js";
 
-// Adapter-local task name: the shared job contract remains run.continue. Older
-// publishers can keep publishing it while a new worker drains the legacy queue.
-// Pruning leaves task identifiers unreferenced. Never run Graphile GC_TASK_IDENTIFIERS
-// against live workers; createGraphileTaskIdentifierRegistrar keeps every app task row.
-const INTERACTIVE_RUN_TASK = INTERACTIVE_RUN_GRAPHILE_TASK;
 type RunLookup = Pick<PrismaClient, "run">;
 type Workload = "interactive" | "background" | "maintenance";
 
@@ -185,7 +179,12 @@ export class GraphileJobPublisher implements JobPublisher, JobQueueOrder {
     });
   }
 
+  async lockQueueIn(tx: JobTransaction, queueName: string): Promise<void> {
+    await tx.$executeRawUnsafe(LOCK_QUEUE_SQL, `job-queue-order:${queueName}`);
+  }
+
   async releaseFollowersIn(tx: JobTransaction, queueName: string, exceptKey?: string) {
+    await this.lockQueueIn(tx, queueName);
     await tx.$executeRawUnsafe(RELEASE_FOLLOWERS_SQL, queueName, exceptKey ?? null);
   }
 
@@ -250,6 +249,8 @@ export async function migrateJobQueue(connectionString: string): Promise<void> {
 export function jobQueueLogger(outage: DatabaseOutage): Logger {
   return new Logger((scope) => (level, message, meta) => {
     const failure = (meta as { error?: unknown } | undefined)?.error;
+    // A held job did not run; the handler that held it logged why.
+    if (failure instanceof RetryJobLaterError && failure.held) return;
     const fromDatabaseConnection = !(meta as { failure?: unknown } | undefined)?.failure;
     if (
       (level === "error" || level === "warning") &&
@@ -313,6 +314,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
   private handlers: BackgroundJobHandlers | undefined;
   private stopping = false;
   private superviseTask: Promise<void> | undefined;
+  private downSince: number | undefined;
   private wakeSleep: (() => void) | undefined;
   private readonly executions = new RunExecutionHost();
   private readonly running = new Set<{ name: BackgroundJobName }>();
@@ -344,6 +346,10 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
 
   private get outage(): DatabaseOutage {
     return this.options.outage ?? databaseOutage;
+  }
+
+  jobsDownSince(): number | undefined {
+    return this.downSince;
   }
 
   async start(handlers: BackgroundJobHandlers): Promise<void> {
@@ -434,6 +440,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
       this.runner = undefined;
       this.superviseTask = undefined;
       this.handlers = undefined;
+      this.downSince = undefined;
     }
     if (ranWork) getLogger().info("jobs.drained", { "jobs.drain_ms": Date.now() - started });
   }
@@ -511,9 +518,10 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
                   await helpers.withPgClient((client) =>
                     client.query(
                       `update graphile_worker._private_jobs
-                       set run_at = greatest(run_at, now() + $2::int * interval '1 millisecond')
+                       set run_at = greatest(run_at, now() + $2::int * interval '1 millisecond'),
+                         attempts = case when $3::boolean then greatest(attempts - 1, 0) else attempts end
                        where id = $1::bigint`,
-                      [helpers.job.id, Math.ceil(error.delayMs)],
+                      [helpers.job.id, Math.ceil(error.delayMs), error.held],
                     ),
                   );
                 throw error;
@@ -561,6 +569,7 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
       return;
     }
     this.runner = runner;
+    this.downSince = undefined;
   }
 
   private refreshRunnerForStaleTaskCache(): void {
@@ -607,9 +616,12 @@ export class GraphileJobWorkerHost implements JobWorkerHost {
       if (!runner || this.stopping) return;
       try {
         await runner.promise;
+        // Graphile stopped by itself, as after a breaking migration notice: nothing claims jobs.
+        if (!this.stopping) this.downSince ??= Date.now();
         return;
       } catch (error) {
         if (this.stopping) return;
+        this.downSince ??= Date.now();
         if (this.runner === runner) this.runner = undefined;
         // Read-only, unreachable or saturated: relaunch with backoff once it is back.
         if (!this.outage.failed(error, "job queue", { fromDatabaseConnection: true })) throw error;
@@ -683,6 +695,10 @@ export function createReservedGraphileJobWorkerHost(
       }
     },
     stop,
+    jobsDownSince() {
+      const down = hosts.map((host) => host.jobsDownSince()).filter((since) => since !== undefined);
+      return down.length ? Math.min(...down) : undefined;
+    },
   };
 }
 

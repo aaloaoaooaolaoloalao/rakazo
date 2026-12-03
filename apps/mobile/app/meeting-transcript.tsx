@@ -3,6 +3,7 @@ import { transcriptTime } from "@rakazo/i18n/meeting";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { LoadFailure } from "../components/ui/load-failure";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
@@ -61,7 +62,6 @@ function MeetingTranscriptScreen() {
         }
       : null,
   });
-  const error = transcript.error ?? removal.error;
   return (
     <FlatList
       style={[styles.screen, sideInsets]}
@@ -85,9 +85,14 @@ function MeetingTranscriptScreen() {
           {!turns && transcript.isFetching ? (
             <ActivityIndicator accessibilityLabel={t`Loading transcript…`} />
           ) : null}
-          {error ? (
+          {transcript.error ? (
+            <LoadFailure
+              message={errorText(transcript.error, t`Could not open the transcript`)}
+              onRetry={() => void transcript.refetch({ cancelRefetch: false })}
+            />
+          ) : removal.error ? (
             <Text accessibilityRole="alert" style={styles.error}>
-              {errorText(error, t`Could not open the transcript`)}
+              {errorText(removal.error, t`Could not delete transcript`)}
             </Text>
           ) : null}
         </View>
