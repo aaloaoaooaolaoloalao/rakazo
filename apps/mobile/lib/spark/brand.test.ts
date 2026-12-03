@@ -95,7 +95,7 @@ describe("SparkAI brand overlay", () => {
     expect(branded.slug).toBe(SPARK_SLUG);
     expect(branded.slug).toBe("sparkai-");
     expect(branded.scheme).toBe("rakazo");
-    expect(branded.version).toBe("3.0.1");
+    expect(branded.version).toBe("3.0.5");
     expect(branded.owner).toBe(SPARK_EXPO_OWNER);
     expect(branded.owner).toBe("alolololololols-team");
     expect(branded.ios).toMatchObject({
