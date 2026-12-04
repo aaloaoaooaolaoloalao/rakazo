@@ -468,7 +468,9 @@ describe("replaying an earlier reply's tool steps", () => {
       undefined,
       OFFERED,
     );
-    expect(messages.find((message) => message.role === "toolResult")?.content).toEqual(text(saved));
+    expect(messages.find((message) => message.role === "toolResult")?.content).toEqual(
+      text(fenceUntrustedToolResult(saved)),
+    );
   });
 
   it("says in its result when a replayed call's tool is not offered now", () => {
@@ -560,12 +562,12 @@ describe("replaying an earlier reply's tool steps", () => {
     expect(first).toMatchObject({
       toolName: "use_tool",
       isError: false,
-      content: [{ text: '{"ok":true}' }],
+      content: [{ text: fenceUntrustedToolResult('{"ok":true}') }],
     });
     expect(second).toMatchObject({
       toolName: "use_tool",
       isError: true,
-      content: [{ text: "No such bot" }],
+      content: [{ text: fenceUntrustedToolResult("No such bot") }],
     });
   });
 
@@ -596,7 +598,9 @@ describe("replaying an earlier reply's tool steps", () => {
       content: [
         {
           type: "text",
-          text: 'computer observed\n{"width":1280}\n[Succeeded. You looked at this image then; it is not kept. What you wrote next: "Done. The page shows dark now."]',
+          text: fenceUntrustedToolResult(
+            'computer observed\n{"width":1280}\n[Succeeded. You looked at this image then; it is not kept. What you wrote next: "Done. The page shows dark now."]',
+          ),
         },
       ],
     });

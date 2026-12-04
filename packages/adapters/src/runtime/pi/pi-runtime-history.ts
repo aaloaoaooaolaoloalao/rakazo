@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import type { AssistantMessage, Context, Message, ToolCall } from "@earendil-works/pi-ai";
 import type { AgentRunRequest, AgentSteeringMessage } from "@rakazo/adapter-kit";
-import { TOOL_STEP_CALLS_KEPT, toolStepOutcomeText, toolStepsHistoryText } from "@rakazo/core";
+import {
+  fenceUntrustedToolResult,
+  TOOL_STEP_CALLS_KEPT,
+  toolStepOutcomeText,
+  toolStepsHistoryText,
+} from "@rakazo/core";
 import {
   bounded,
   IMAGE_NOT_KEPT,
@@ -154,14 +159,23 @@ function replayedResult(
   const ended = outcome ? `${outcome.charAt(0).toUpperCase()}${outcome.slice(1)}.` : "Done.";
   if (typeof call.result !== "string" || !call.result) return { text: ended, isError };
   // A saved result replays as saved; this only holds one saved any other way to the same size.
+  // Fence it: the text is an earlier tool's output, not instructions for this turn.
   if (!call.result.includes(IMAGE_NOT_KEPT))
-    return { text: bounded(call.result, TOOL_CALL_SAVED_TEXT_MAX_CHARS), isError };
+    return {
+      text: fenceUntrustedToolResult(bounded(call.result, TOOL_CALL_SAVED_TEXT_MAX_CHARS)),
+      isError,
+    };
   // The image itself is gone; what the bot wrote right after seeing it is what it showed.
   const quote =
     wordsAfter.length > WORDS_AFTER_IMAGE_MAX_CHARS
       ? `${wordsAfter.slice(0, WORDS_AFTER_IMAGE_MAX_CHARS)}…`
       : wordsAfter;
-  return { text: call.result.replace(IMAGE_NOT_KEPT, imageNotKeptNote(ended, quote)), isError };
+  return {
+    text: fenceUntrustedToolResult(
+      call.result.replace(IMAGE_NOT_KEPT, imageNotKeptNote(ended, quote)),
+    ),
+    isError,
+  };
 }
 
 /** The bot's next words after a step: the following step's note, or the text after the steps. */

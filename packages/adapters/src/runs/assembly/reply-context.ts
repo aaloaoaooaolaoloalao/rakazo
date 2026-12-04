@@ -67,7 +67,9 @@ function replyContext(
           : {}),
       }
     : (() => {
-        const content = target ? blocksToAgentHistoryText(messageBlocks(target)) : "";
+        const content = target
+          ? blocksToAgentHistoryText(messageBlocks(target), { toolSteps: true })
+          : "";
         return {
           content: content.slice(0, 20_000),
           ...(content.length > 20_000 ? { truncated: true } : {}),
@@ -99,7 +101,12 @@ function ownBlocks(message: ReplyMessage, quotes: ReplyQuote[] | undefined): Mes
 
 export function messageToAgentHistoryText(message: ReplyMessage): string {
   const context = replyContext(message, message.threadId);
-  return [context?.note, blocksToAgentHistoryText(ownBlocks(message, context?.quotes))]
+  return [
+    context?.note,
+    blocksToAgentHistoryText(ownBlocks(message, context?.quotes), {
+      fromBot: message.role === "bot",
+    }),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }

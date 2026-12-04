@@ -350,7 +350,9 @@ describe("optional Keenable web provider", () => {
     );
     const provider = createWebProvider("keenable", { ...peer.network, fetch });
     expect(
-      await webFetchFromTool(provider, context, { url: "https://example.test/page" }),
+      webToolDetails(
+        await webFetchFromTool(provider, context, { url: "https://example.test/page" }),
+      ),
     ).toMatchObject({ url: "https://example.test/page", text: "plain page text" });
     expect(peer.calls).toHaveLength(1);
 

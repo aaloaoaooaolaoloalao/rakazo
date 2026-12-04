@@ -31,6 +31,7 @@ function fixture(options: { emailVerified: boolean; crons?: string[] }) {
       })),
     },
     user: { findUnique: vi.fn(async () => ({ emailVerified: options.emailVerified })) },
+    space: { findFirst: vi.fn(async () => null) },
     run: {
       findUnique: vi.fn(async () => ({
         id: "run-0",
