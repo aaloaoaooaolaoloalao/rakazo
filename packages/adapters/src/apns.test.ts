@@ -36,7 +36,13 @@ function baseConfig() {
 describe("apns", () => {
   it("builds an ES256 JWT with the key id and team", () => {
     const jwt = createApnsJwt(
-      { key: pem, keyId: "JY397AHMY9", teamId: "WNAP7G2A58", topic: "com.alonshelly.sparkai", environment: "sandbox" },
+      {
+        key: pem,
+        keyId: "JY397AHMY9",
+        teamId: "WNAP7G2A58",
+        topic: "com.alonshelly.sparkai",
+        environment: "sandbox",
+      },
       Date.parse("2026-10-27T12:00:00Z"),
     );
     const parts = jwt.split(".");

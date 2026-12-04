@@ -9,7 +9,22 @@ vi.mock("./live-notifications.js", () => ({
 vi.mock("../api/network-cache.js", () => ({ clearNetworkCache: vi.fn() }));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("expo-constants", () => ({ default: { easConfig: { projectId: "fake-project" } } }));
-vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: vi.fn(() => null) }));
+const nativeModule = vi.hoisted(
+  () =>
+    new Proxy(
+      {},
+      {
+        get(_target, property) {
+          if (property === "then") return undefined;
+          return class {};
+        },
+      },
+    ),
+);
+vi.mock("expo-modules-core", () => ({
+  requireOptionalNativeModule: vi.fn(() => null),
+  requireNativeModule: vi.fn(() => nativeModule),
+}));
 
 // Expo runs every module's async functions on one serial native queue, so a call
 // that waits there holds up SecureStore too.

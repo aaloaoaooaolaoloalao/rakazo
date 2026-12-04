@@ -44,7 +44,8 @@ export const HE_MESSAGES: Record<string, string> = {
   "Open SparkAI": "פתיחת SparkAI",
   "and choose Invite friends for your link.": "ובחירה ב״הזמנת חברים״ כדי לקבל את הקישור שלך.",
   "We received your SparkAI plugin": "קיבלנו את הפלאגין שלך ל-SparkAI",
-  "Thanks for submitting a plugin to the SparkAI marketplace.": "תודה ששלחת פלאגין לחנות של SparkAI.",
+  "Thanks for submitting a plugin to the SparkAI marketplace.":
+    "תודה ששלחת פלאגין לחנות של SparkAI.",
   "We review every submission and will email you when it's done.":
     "אנחנו בודקים כל הגשה ונשלח לך אימייל כשנסיים.",
   "If you did not submit a plugin, ignore this email.":

@@ -60,6 +60,7 @@ import { createRuntimeContextPolicy } from "../context/runtime-context.js";
 import type { RejectedProviderRequest } from "../provider-request-shape.js";
 import { attachRejectedRequests, rejectedRequestsOf } from "../provider-request-shape.js";
 import { withoutThinkingFrom } from "../thinking-signatures.js";
+import { withModelServerCheck } from "./models/pi-model-server-check.js";
 import { estimatePiImageTokens } from "./pi-image-context.js";
 import {
   ANSWERED_ON_RESUME,
@@ -358,6 +359,8 @@ export class PiAgentRuntime implements AgentRuntime {
               mode === "computer" && computer ? computer.model : model,
             )
           : undefined;
+        if (restored?.foundConnectorTools)
+          host.foundConnectorTools = new Map(restored.foundConnectorTools);
         const history =
           restored?.messages ??
           toHistory(
@@ -399,9 +402,7 @@ export class PiAgentRuntime implements AgentRuntime {
         const systemPrompt =
           restored?.systemPrompt ??
           (request.instructions ||
-            sparkDefaultBotSystemPrompt(
-              toolDefs.some((tool) => tool.name === "computer_observe"),
-            ));
+            sparkDefaultBotSystemPrompt(toolDefs.some((tool) => tool.name === "computer_observe")));
         const thinkingLevel = thinkingLevelFor(model, request.model.thinkingLevel);
         let piSession: PiSessionHandle | undefined;
         // Never write an unscoped transcript. Production requests carry userId;
@@ -829,6 +830,7 @@ export class PiAgentRuntime implements AgentRuntime {
             modelId: activeStreamTarget.model.id,
             systemPrompt,
             representedHistoryIds,
+            foundConnectorTools: host.foundConnectorTools,
           });
         host.captureCheckpoint = async (toolCallId, executionId) => {
           if (!request.onCheckpoint) return;
@@ -1261,6 +1263,9 @@ export class PiAgentRuntime implements AgentRuntime {
           (!host.pausePending || signal.aborted)
         ) {
           let message = sanitizeProviderError(activeStreamTarget.model.provider, error);
+          const failedAfterAccepting =
+            terminalMessage?.role === "assistant" &&
+            providerFailures.get(terminalMessage.content) === true;
           if (
             !signal.aborted &&
             terminalMessage?.role === "assistant" &&
@@ -1277,13 +1282,13 @@ export class PiAgentRuntime implements AgentRuntime {
             message = modelFallbackFailure(fallbackState.primaryFailure, [
               ...fallbackState.backupOutcomes.values(),
             ]);
+          } else if (!failedAfterAccepting) {
+            message = await withModelServerCheck(message, activeStreamTarget.config, signal);
           }
           const failure = modelFailure(error, message, {
             provider: activeStreamTarget.config.provider,
             primaryProvider: fallbackState.request.model.provider,
-            failedAfterAccepting:
-              terminalMessage?.role === "assistant" &&
-              providerFailures.get(terminalMessage.content) === true,
+            failedAfterAccepting,
           });
           // Only a rejection nothing explains needs its request's shape to be reproduced.
           throw failure.constructor === Error

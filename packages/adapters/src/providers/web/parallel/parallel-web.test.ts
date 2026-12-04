@@ -1,4 +1,5 @@
 import type { AdapterContext } from "@rakazo/adapter-kit";
+import { WebProviderBusyError } from "@rakazo/adapter-kit";
 import { deferred } from "@rakazo/core/test-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { callRemoteMcpTool } from "../../../mcp/remote-mcp.js";
@@ -50,14 +51,25 @@ describe("optional Parallel web provider", () => {
       const peer = parallelMcpFixture({ result });
       const provider = createWebProvider("parallel", peer.network);
       for (const maxChars of [100, 50_000]) {
-        expect(webToolDetails(await webFetchFromTool(provider, context, { url: "https://example.test/page", maxChars }))).toEqual({
+        expect(
+          webToolDetails(
+            await webFetchFromTool(provider, context, {
+              url: "https://example.test/page",
+              maxChars,
+            }),
+          ),
+        ).toEqual({
           url: "https://example.test/page",
           title: "Large source",
           text: `${text.slice(0, maxChars)}\n\n[Content truncated; continue with offset ${maxChars}]`,
           truncated: true,
         });
       }
-      expect(webToolDetails(await webSearchFromTool(provider, context, { query: "question", maxResults: 1 }))).toEqual({
+      expect(
+        webToolDetails(
+          await webSearchFromTool(provider, context, { query: "question", maxResults: 1 }),
+        ),
+      ).toEqual({
         results: [
           { url: "https://example.test/page", title: "Large source", snippet: "Useful evidence" },
         ],
@@ -75,7 +87,7 @@ describe("optional Parallel web provider", () => {
     const peer = parallelMcpFixture({ result: data });
     expect(
       await callRemoteMcpTool(
-        { ...peer.network, endpoint: "https://search.parallel.ai/mcp" },
+        { ...peer.network, endpoint: "https://mcp.parallel.ai/mcp" },
         "web_fetch",
         {},
       ),
@@ -84,14 +96,14 @@ describe("optional Parallel web provider", () => {
       result: { ...data, content: [{ type: "text", text: "界".repeat(400_000) }] },
     });
     const limited = (await callRemoteMcpTool(
-      { ...large.network, endpoint: "https://search.parallel.ai/mcp" },
+      { ...large.network, endpoint: "https://mcp.parallel.ai/mcp" },
       "web_fetch",
       {},
     )) as { truncated: boolean; content: string };
     expect(limited.truncated).toBe(true);
     expect(Buffer.byteLength(limited.content)).toBeLessThanOrEqual(1_000_000);
     const projected = (await callRemoteMcpTool(
-      { ...peer.network, endpoint: "https://search.parallel.ai/mcp" },
+      { ...peer.network, endpoint: "https://mcp.parallel.ai/mcp" },
       "web_fetch",
       {},
       () => ({ content: "界".repeat(400_000) }),
@@ -106,11 +118,15 @@ describe("optional Parallel web provider", () => {
       results: [{ url: "https://example.test/page", title: "Long", excerpts: [], full_content }],
     };
     const peer = parallelMcpFixture({ result: { content: [], structuredContent: data } });
-    expect(webToolDetails(await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
-        url: "https://example.test/page",
-        maxChars: 100,
-        offset: 1_199_998,
-      }))).toMatchObject({ text: "aatail", truncated: false });
+    expect(
+      webToolDetails(
+        await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
+          url: "https://example.test/page",
+          maxChars: 100,
+          offset: 1_199_998,
+        }),
+      ),
+    ).toMatchObject({ text: "aatail", truncated: false });
   });
 
   it("rejects an offset past the read limit before calling Parallel", async () => {
@@ -149,13 +165,19 @@ describe("optional Parallel web provider", () => {
     };
     const peer = parallelMcpFixture({ result: { content: [], structuredContent: data } });
     const provider = createWebProvider("parallel", peer.network);
-    expect(webToolDetails(await webSearchFromTool(provider, context, { query: "q", maxResults: 1 }))).toEqual({
+    expect(
+      webToolDetails(await webSearchFromTool(provider, context, { query: "q", maxResults: 1 })),
+    ).toEqual({
       results: [{ url: "https://example.test/first", title: "First", snippet: "a".repeat(8_000) }],
     });
-    expect(webToolDetails(await webFetchFromTool(provider, context, {
-        url: "https://example.test/first",
-        maxChars: 100,
-      }))).toMatchObject({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(provider, context, {
+          url: "https://example.test/first",
+          maxChars: 100,
+        }),
+      ),
+    ).toMatchObject({
       title: "First",
       text: `${"a".repeat(100)}\n\n[Content truncated; continue with offset 100]`,
       truncated: true,
@@ -183,10 +205,14 @@ describe("optional Parallel web provider", () => {
           },
         },
       });
-      expect(webToolDetails(await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
-          url: "https://example.test/page",
-          maxChars: 100,
-        }))).toMatchObject({ text: expected, truncated });
+      expect(
+        webToolDetails(
+          await webFetchFromTool(createWebProvider("parallel", peer.network), context, {
+            url: "https://example.test/page",
+            maxChars: 100,
+          }),
+        ),
+      ).toMatchObject({ text: expected, truncated });
     }
   });
   it.each([false, true])(
@@ -198,7 +224,11 @@ describe("optional Parallel web provider", () => {
         resolveWebProviderKind({ WEB_PROVIDER: "parallel" }),
         peer.network,
       );
-      expect(webToolDetails(await webSearchFromTool(provider, context, { query: "current question", maxResults: 1 }))).toEqual({
+      expect(
+        webToolDetails(
+          await webSearchFromTool(provider, context, { query: "current question", maxResults: 1 }),
+        ),
+      ).toEqual({
         results: [
           { title: "Source", url: "https://example.test/page", snippet: "Useful evidence" },
         ],
@@ -209,11 +239,12 @@ describe("optional Parallel web provider", () => {
       });
       expect(peer.requests.length).toBeGreaterThan(1);
       for (const request of peer.requests) {
-        expect(request.url).toBe("https://search.parallel.ai/mcp");
+        expect(request.url).toBe("https://mcp.parallel.ai/mcp");
         expect(request.headers.get("user-agent")).toBe(
           "Rakazo/0.1 (+https://github.com/elie222/rakazo; web tools)",
         );
         expect(request.headers.has("authorization")).toBe(false);
+        expect(request.headers.has("x-parallel-mcp-config")).toBe(false);
       }
       expect(resolveWebProviderKind({})).toBe("keyless-http");
       for (const kind of ["", "keyless", "keyless-http"])
@@ -229,15 +260,18 @@ describe("optional Parallel web provider", () => {
     await new ParallelWebProvider(peer.network).search({ query: "question" }, context);
     expect(peer.requests.length).toBeGreaterThan(1);
     for (const request of peer.requests) {
-      expect(request.url).toBe("https://search.parallel.ai/mcp");
+      expect(request.url).toBe("https://mcp.parallel.ai/mcp");
       expect(request.headers.get("authorization")).toBe("Bearer synthetic-key");
+      expect(JSON.parse(request.headers.get("x-parallel-mcp-config")!)).toEqual({
+        web_search: { override: { mode: "fast", advanced_settings: { max_results: 5 } } },
+      });
       expect(request.headers.get("user-agent")).toBe(
         "Rakazo/0.1 (+https://github.com/elie222/rakazo; web tools)",
       );
     }
   });
 
-  it("maps page markdown, caps content and keeps conversation accounting stable", async () => {
+  it("maps page markdown, caps content without sending an invented session ID", async () => {
     const peer = parallelMcpFixture();
     const provider = new ParallelWebProvider(peer.network);
     await provider.search({ query: "question" }, context);
@@ -255,42 +289,7 @@ describe("optional Parallel web provider", () => {
       name: "web_fetch",
       arguments: { urls: ["https://example.test/page"], full_content: true },
     });
-    expect(peer.calls[0]!.arguments.session_id).toMatch(/^[a-f0-9]{64}$/);
-    expect(peer.calls[1]!.arguments.session_id).toBe(peer.calls[0]!.arguments.session_id);
-    await provider.search({ query: "question" }, { ...context, userId: "other-user" });
-    expect(peer.calls[2]!.arguments.session_id).not.toBe(peer.calls[0]!.arguments.session_id);
-  });
-
-  it("salts stable session IDs with the deployment encryption secret", async () => {
-    const peer = parallelMcpFixture();
-    try {
-      vi.stubEnv("ENCRYPTION_KEY", "deployment-a-synthetic-secret-32chars");
-      await createWebProvider("parallel", peer.network).search({ query: "question" }, context);
-      await createWebProvider("parallel", peer.network).search({ query: "question" }, context);
-      vi.stubEnv("ENCRYPTION_KEY", "deployment-b-synthetic-secret-32chars");
-      await createWebProvider("parallel", peer.network).search({ query: "question" }, context);
-      const sessions = peer.calls.map((call) => call.arguments.session_id);
-      expect(sessions[0]).toMatch(/^[a-f0-9]{64}$/);
-      expect(sessions[1]).toBe(sessions[0]);
-      expect(sessions[2]).not.toBe(sessions[0]);
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("works in production workers without the API auth secret", async () => {
-    const peer = parallelMcpFixture();
-    try {
-      vi.stubEnv("NODE_ENV", "production");
-      vi.stubEnv("VITEST", "");
-      vi.stubEnv("RAKAZO_ALLOW_DEV_SECRETS", "");
-      vi.stubEnv("BETTER_AUTH_SECRET", "");
-      vi.stubEnv("ENCRYPTION_KEY", "a".repeat(64));
-      await createWebProvider("parallel", peer.network).search({ query: "question" }, context);
-      expect(peer.calls[0]!.arguments.session_id).toMatch(/^[a-f0-9]{64}$/);
-    } finally {
-      vi.unstubAllEnvs();
-    }
+    expect(peer.calls.every((call) => !("session_id" in call.arguments))).toBe(true);
   });
 
   it.each([
@@ -323,7 +322,7 @@ describe("optional Parallel web provider", () => {
     });
     expect(response).toEqual({ error: expect.stringContaining(message as string) });
     expect(peer.calls).toHaveLength(1);
-    expect(peer.requests.every((request) => request.url === "https://search.parallel.ai/mcp")).toBe(
+    expect(peer.requests.every((request) => request.url === "https://mcp.parallel.ai/mcp")).toBe(
       true,
     );
   });
@@ -384,5 +383,14 @@ describe("optional Parallel web provider", () => {
     expect(peer.requests.findLast((request) => request.method === "POST")!.signal.aborted).toBe(
       true,
     );
+  });
+
+  it("types an HTTP 503 as busy", async () => {
+    const peer = parallelMcpFixture({
+      call: async () => new Response("down", { status: 503 }),
+    });
+    await expect(
+      new ParallelWebProvider(peer.network).fetch({ url: "https://example.test/page" }, context),
+    ).rejects.toBeInstanceOf(WebProviderBusyError);
   });
 });

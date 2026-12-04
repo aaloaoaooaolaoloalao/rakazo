@@ -1,7 +1,7 @@
 import type { Actor } from "@rakazo/contracts";
+import type { AutoProvisionEnv } from "@rakazo/core";
 import {
   AUTO_PROVISION_DEFAULT_BOT_SPAWN_KEY,
-  type AutoProvisionEnv,
   agentsRequireVerifiedEmail,
   autoProvisionDefaultBotName,
   autoProvisionMaxComputersPerUser,

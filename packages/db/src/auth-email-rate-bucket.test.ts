@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  authCredentialEmailRateKey,
-  authCredentialEmailRetryAfterSeconds,
   AUTH_CREDENTIAL_EMAIL_MAX,
   AUTH_CREDENTIAL_EMAIL_WINDOW_MS,
+  authCredentialEmailRateKey,
+  authCredentialEmailRetryAfterSeconds,
 } from "./auth-email-rate-bucket.js";
 
 describe("authCredentialEmailRateKey", () => {

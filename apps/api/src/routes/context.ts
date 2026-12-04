@@ -27,6 +27,7 @@ import {
   kickModelCredentialRefresh,
   listAvailablePiCatalog,
   McpOAuthBroker,
+  memberHoldsUnspentCreditGrant,
   modelCredentialAuthKindsForSpace,
   modelCreditOfferings,
   modelProviderAllowed,
@@ -56,7 +57,13 @@ import {
   modelSupportsRole,
   OPENAI_COMPATIBLE_PROVIDER_ID,
 } from "@rakazo/contracts";
-import { createGroupRepos, createRepos, recordSecurityEvent, runAsTenant } from "@rakazo/db";
+import {
+  assertSpaceNotPaused,
+  createGroupRepos,
+  createRepos,
+  recordSecurityEvent,
+  runAsTenant,
+} from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { assertAgentCapabilityAllowed } from "../agent-email-gate.js";
 import { procedureSecurityEvent } from "../auth/security-audit.js";
@@ -102,11 +109,21 @@ export async function asTenant<T extends { output: unknown }>(
   return { ...result, output: scoped };
 }
 
+/** What a restricted account may still call: the block screen's reads, its appeal and the stream. */
+function keepsRestrictedAccess(path: readonly string[]): boolean {
+  return (
+    path[0] === "announcements" ||
+    path[0] === "health" ||
+    path.join(".") === "notifications.subscribe"
+  );
+}
+
 export function createRouterContext(deps: RouterDeps) {
   const os = implement(appContract).$context<{
     actor: Actor | null;
     /** The signed-in session, so a push token ends with the session that registered it. */
     sessionId?: string;
+    browserSessionCookie?: string;
     nativeSessionId?: string;
     signal?: AbortSignal;
     /** Re-runs the request's auth so a long-lived stream notices sign-out and revocation. */
@@ -116,7 +133,12 @@ export function createRouterContext(deps: RouterDeps) {
     phoneCallsEnabled: deps.env?.phoneCallsEnabled,
     phoneCallRingSeconds: deps.env?.phoneCallRingSeconds,
   });
-  const onboardingDeps = { prisma: deps.prisma, events: deps.events, connectors: deps.connectors };
+  const onboardingDeps = {
+    prisma: deps.prisma,
+    events: deps.events,
+    connectors: deps.connectors,
+    jobs: deps.jobs,
+  };
   const mcpOAuth = deps.mcpOAuth ?? new McpOAuthBroker(deps.prisma, deps.secrets);
   const {
     mcpAwaitsOAuth,
@@ -327,6 +349,9 @@ export function createRouterContext(deps: RouterDeps) {
           ? deploymentModelRole(role, {
               settings,
               deployment: { provider: deps.env.defaultProvider, model: deps.env.defaultModel },
+              unspentCreditGrant:
+                deps.billing?.modelCreditsEnabled === true &&
+                (await memberHoldsUnspentCreditGrant(deps.prisma, actor)),
             }).primary
           : null,
       };
@@ -618,9 +643,11 @@ export function createRouterContext(deps: RouterDeps) {
   });
   const agentSkills = createAgentSkillsService(deps.prisma, deps.events);
 
-  const signedIn = os.middleware(async ({ context, next }) => {
+  const signedIn = os.middleware(async ({ context, next, path }) => {
     const actor = context.actor;
     if (!actor) throw new ORPCError("UNAUTHORIZED");
+    // Listing their Spaces stays open, so a member can switch out of a paused one.
+    if (path.join(".") !== "spaces.list") await assertSpaceNotPaused(deps.prisma, actor.spaceId);
     return asTenant(actor, () => next({ context: { ...context, actor } }));
   });
 
@@ -630,11 +657,14 @@ export function createRouterContext(deps: RouterDeps) {
       const userId = context.actor?.userId;
       if (!userId) throw new ORPCError("UNAUTHORIZED");
       await assertAgentCapabilityAllowed(deps.prisma, userId, path, input);
+      // A restricted account keeps only what its block screen needs: reading why, appealing,
+      // and the live stream that tells it the block was lifted.
+      if (!keepsRestrictedAccess(path)) await deps.announcements?.assertNotRestricted(userId);
       return next();
     })
     .use(async ({ context, next, path }, input) => {
       const result = await next();
-      const event = procedureSecurityEvent(path, input, context.actor);
+      const event = procedureSecurityEvent(path, input, context.actor, result.output);
       if (event) await recordSecurityEvent(event);
       const rosterChange = rosterChangeFor(path, context.actor, input, result.output);
       if (rosterChange) void deps.events?.publishRosterChange?.(rosterChange);

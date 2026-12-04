@@ -288,6 +288,7 @@ function blockHistoryText(
   { toolSteps = false, fromBot = false }: { toolSteps?: boolean; fromBot?: boolean } = {},
 ): string {
   if (block.kind === "text") return fromBot ? withoutCopiedToolSteps(block.text) : block.text;
+  if (block.kind === "feedback_receipt") return JSON.stringify({ ...block, status: "submitted" });
   // Left out of replayed history unless a caller asks: a step list in the bot's own text
   // reads as something it writes, and models copied it instead of calling tools.
   if (block.kind === "steps") return toolSteps ? toolStepsHistoryText(block.steps) : "";
@@ -377,7 +378,9 @@ const EXTENSION_MIME_TYPES: Record<string, AttachmentMimeType> = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".pdf": "application/pdf",
+  ".epub": "application/epub+zip",
   ".txt": "text/plain",
+  ".log": "text/plain",
   ".md": "text/markdown",
   ".markdown": "text/markdown",
   ".csv": "text/csv",
@@ -408,6 +411,7 @@ const MIME_TYPE_EXTENSIONS: Record<AttachmentMimeType, string> = {
   "image/webp": ".webp",
   "image/gif": ".gif",
   "application/pdf": ".pdf",
+  "application/epub+zip": ".epub",
   "text/plain": ".txt",
   "text/markdown": ".md",
   "text/csv": ".csv",

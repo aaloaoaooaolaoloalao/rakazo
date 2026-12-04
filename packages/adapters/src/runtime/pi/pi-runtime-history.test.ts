@@ -54,6 +54,7 @@ vi.mock("./models/pi-openai-compatible-provider.js", () => ({
   registerOpenAiCompatibleRuntime: (models: unknown) => models,
 }));
 
+import { keptToolResult } from "../../runs/turn/tool-step-calls.js";
 import { PiAgentRuntime } from "./pi-runtime.js";
 import { isHistoryReply, toHistory } from "./pi-runtime-history.js";
 
@@ -196,7 +197,14 @@ describe("Pi history replay", () => {
     const image = { name: "a.png", mimeType: "image/png" as const, data: new Uint8Array([1, 2]) };
     const messages = await replay({
       history: [
-        { id: "m1", role: "user", speaker: "User", content: "[image: a.png]", images: [image] },
+        {
+          id: "m1",
+          role: "user",
+          speaker: "User",
+          content: "[image: a.png]",
+          createdAt: "2026-11-19T02:31:45.000Z",
+          images: [image],
+        },
         {
           id: "m2",
           role: "assistant",
@@ -209,6 +217,7 @@ describe("Pi history replay", () => {
     });
     expect(messages[0]!.content).toEqual([
       { type: "text", text: "[User]: [image: a.png]" },
+      { type: "text", text: "[image from this earlier message, sent 2026-11-19 02:31 UTC:]" },
       { type: "image", data: Buffer.from([1, 2]).toString("base64"), mimeType: "image/png" },
     ]);
     expect(messages[1]!.content).toBe("[Anya]: [image: b.png]");
@@ -424,6 +433,46 @@ describe("replaying an earlier reply's tool steps", () => {
     }
   });
 
+  it("replays a long kept result as it was saved, with how much was left out", () => {
+    const saved = keptToolResult(
+      {
+        name: "shell",
+        executionId: "call-1",
+        durationMs: 1,
+        result: { content: [{ type: "text", text: "x".repeat(10_000) }] },
+      },
+      [],
+    )!;
+    expect(saved).toContain("[9000 characters not kept]");
+    const messages = toHistory(
+      [
+        {
+          ...toolReply,
+          segments: [
+            {
+              steps: [
+                {
+                  label: "Shell",
+                  tool: "shell",
+                  count: 1,
+                  calls: [{ arguments: "{}", result: saved }],
+                  outcomes: { succeeded: 1 },
+                },
+              ],
+            },
+            { text: "Done." },
+          ],
+        },
+      ],
+      "",
+      undefined,
+      OFFERED,
+    );
+    expect(messages.find((message) => message.role === "toolResult")?.content).toEqual(
+      text(fenceUntrustedToolResult(saved)),
+    );
+  });
+
   it("says in its result when a replayed call's tool is not offered now", () => {
     const [, result] = toHistory([toolReply], "", undefined, new Set(["read_file"]));
     expect(result).toMatchObject({
@@ -513,12 +562,12 @@ describe("replaying an earlier reply's tool steps", () => {
     expect(first).toMatchObject({
       toolName: "use_tool",
       isError: false,
-      content: [{ text: '{"ok":true}' }],
+      content: [{ text: fenceUntrustedToolResult('{"ok":true}') }],
     });
     expect(second).toMatchObject({
       toolName: "use_tool",
       isError: true,
-      content: [{ text: "No such bot" }],
+      content: [{ text: fenceUntrustedToolResult("No such bot") }],
     });
   });
 
@@ -549,7 +598,9 @@ describe("replaying an earlier reply's tool steps", () => {
       content: [
         {
           type: "text",
-          text: 'computer observed\n{"width":1280}\n[Succeeded. You looked at this image then; it is not kept. What you wrote next: "Done. The page shows dark now."]',
+          text: fenceUntrustedToolResult(
+            'computer observed\n{"width":1280}\n[Succeeded. You looked at this image then; it is not kept. What you wrote next: "Done. The page shows dark now."]',
+          ),
         },
       ],
     });

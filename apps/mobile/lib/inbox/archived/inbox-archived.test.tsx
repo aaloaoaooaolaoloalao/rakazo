@@ -49,6 +49,7 @@ vi.mock("react-native", () => {
     Object.assign({}, ...[style].flat(Number.POSITIVE_INFINITY).filter(Boolean));
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    I18nManager: { isRTL: false },
     Alert: { alert: mocks.alert },
     Platform: { OS: "ios" },
     PlatformColor: (name: string) => name,

@@ -28,6 +28,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-g
 import { KeyboardAvoidingView, KeyboardProvider } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RestrictionGate } from "../components/announcements/restriction-gate";
 import { CallCard } from "../components/calls/CallCard";
 import { IncomingCall } from "../components/calls/IncomingCall";
 import { VoicePlayerBar } from "../components/calls/voice-player-bar";
@@ -69,6 +70,7 @@ import { useCallActive } from "../lib/calls/call-session";
 import { startIncomingCalls } from "../lib/calls/incoming-calls";
 import { loadComposerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-preference";
 import { loadComposerModelPickerPreference } from "../lib/composer/composer-model-picker-preference";
+import { useDeviceRuntime } from "../lib/devices/device-runtime";
 import { bootstrapI18n, refreshDeviceDateFormat } from "../lib/i18n/i18n";
 import { clearLastBot } from "../lib/inbox/last-bot";
 import { clearSavedChats } from "../lib/inbox/saved-chats";
@@ -295,6 +297,7 @@ function LayoutContent() {
   const [ready, setReady] = useState(false);
   useNavigatorMounted(ready);
   useNotificationResponses(ready);
+  useDeviceRuntime();
   useEffect(() => {
     if (Platform.OS !== "ios") return;
     let active = true;
@@ -682,6 +685,7 @@ function LayoutContent() {
               <MessageMenuHost />
               <MessageActionSheetHost />
               <IncomingCall />
+              <RestrictionGate enabled={!["/sign-in"].includes(pathname)} />
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

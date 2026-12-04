@@ -132,6 +132,7 @@ vi.mock("../api/session", () => ({
 // Cache updates reach the screen inside act instead of on a later timer.
 notifyManager.setScheduler((callback) => callback());
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
+vi.mock("../api/roster-signals", () => ({ useSpaceChanges: () => {} }));
 vi.mock("../api/api", () => ({
   currentApiBase: () => "https://app.example.test",
   captureApiRequestContext: async (spaceId: string | null = "space-fixture") => ({
@@ -213,6 +214,8 @@ vi.mock("../api/api", () => ({
         deploymentPrimary: main ? null : APPROVAL_DEFAULT,
       };
     }
+    if (procedure === "models/organizationConnections/available")
+      return { connections: [], selectedId: null, canManage: false };
     if (procedure === "models/forRole") return mocks.catalogEmpty ? [] : catalog;
     if (procedure === "models/setRole") {
       await result;

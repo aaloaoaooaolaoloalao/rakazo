@@ -5,7 +5,7 @@ vi.mock("../settings/ai-consent", () => ({
   promptAiConsent: vi.fn(),
   promptPageRevisionConsent: vi.fn(),
 }));
-vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
+vi.mock("react-native", () => ({ Platform: { OS: "ios" }, NativeModules: {} }));
 
 import type { RpcInput } from "@rakazo/contracts";
 import { isServerUnreachable } from "@rakazo/core";
@@ -28,6 +28,7 @@ import {
   rpc,
   selectedSpaceId,
   setCachedApiBase,
+  subscribeAccountRestricted,
   subscribeAiConsentGranted,
   subscribeServerReachable,
   subscribeSessionRejected,
@@ -1060,6 +1061,33 @@ describe("mobile API requests", () => {
       expect(store.get("rakazo.session_token")).toBe("session-token");
     } finally {
       unsubscribe();
+    }
+  });
+
+  it("tells the app when the account is restricted and keeps the session and the Space", async () => {
+    const store = new Map<string, string>([["rakazo.session_token", "session-token"]]);
+    mockSecureStore(store);
+    await loadApiBase();
+    const restricted = vi.fn();
+    const rejected = vi.fn();
+    const unsubscribeRestricted = subscribeAccountRestricted(restricted);
+    const unsubscribeRejected = subscribeSessionRejected(rejected);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => rpcErrorResponse(403, "ACCOUNT_RESTRICTED", "This account is restricted")),
+    );
+
+    try {
+      await expect(rpc("bots/list")).rejects.toMatchObject({
+        status: 403,
+        code: "ACCOUNT_RESTRICTED",
+      });
+      expect(restricted).toHaveBeenCalledOnce();
+      expect(rejected).not.toHaveBeenCalled();
+      expect(store.get("rakazo.session_token")).toBe("session-token");
+    } finally {
+      unsubscribeRestricted();
+      unsubscribeRejected();
     }
   });
 

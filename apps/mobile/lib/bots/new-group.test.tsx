@@ -113,6 +113,7 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    I18nManager: { isRTL: false },
     Platform: { OS: "ios" },
     AccessibilityInfo: { announceForAccessibility: announce },
     BackHandler: {

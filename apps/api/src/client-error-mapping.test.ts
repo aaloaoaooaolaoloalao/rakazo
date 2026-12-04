@@ -1,10 +1,6 @@
 import { ORPCError, onError, os } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
-import {
-  ComputerBusyError,
-  ComputerSpaceDeletingError,
-  WorkspacePathError,
-} from "@rakazo/adapters";
+import { WorkspacePathError } from "@rakazo/adapters";
 import { ClientError } from "@rakazo/core";
 import {
   BotSectionNameConflictError,
@@ -84,7 +80,12 @@ const REFUSALS: Array<[error: Error, code: string, status: number, message: stri
     400,
     "The space owner cannot leave; delete the space instead",
   ],
-  [new ComputerLimitError(3), "BAD_REQUEST", 400, "User computer limit (3) reached"],
+  [
+    new ComputerLimitError(3),
+    "BAD_REQUEST",
+    400,
+    "כבר יש לך מחשב פעיל. כל הבוטים שלך משתמשים באותו מחשב, ולא ניתן לפתוח מחשב נוסף.",
+  ],
   [
     new InstructionConflictError("Review the current instructions before restoring."),
     "CONFLICT",
@@ -92,8 +93,6 @@ const REFUSALS: Array<[error: Error, code: string, status: number, message: stri
     "Review the current instructions before restoring.",
   ],
   [new BotSectionNameConflictError(), "CONFLICT", 409, "Section name already used"],
-  [new ComputerBusyError(), "CONFLICT", 409, "Computer is busy"],
-  [new ComputerSpaceDeletingError(), "CONFLICT", 409, "Computer is busy"],
   [new PageListCursorError(), "BAD_REQUEST", 400, "Invalid page list cursor"],
   [
     new PageShareConflictError(),

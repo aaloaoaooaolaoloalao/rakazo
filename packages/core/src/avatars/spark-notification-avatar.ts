@@ -1,6 +1,6 @@
 import { BotAvatarValueSchema, parseBotAvatarValue } from "@rakazo/contracts";
-import { layoutSparkDots, poseAt, sparkShape } from "./spark-dot-geometry.js";
 import { resolvePersonaColorDef } from "./bot-avatar-colors.js";
+import { layoutSparkDots, poseAt, sparkShape } from "./spark-dot-geometry.js";
 
 const NOTIFICATION_SIZE = 96;
 
@@ -18,10 +18,7 @@ export function sparkNotificationAvatarSource(bot: {
     bot.id,
     parsed && "color" in parsed ? parsed.color : bot.color,
   ).hex;
-  const shape = sparkShape(
-    parsed?.kind === "shape" ? parsed.shapeIndex : undefined,
-    bot.id,
-  );
+  const shape = sparkShape(parsed?.kind === "shape" ? parsed.shapeIndex : undefined, bot.id);
   const pose = poseAt("idle", 0, true);
   const dots = layoutSparkDots(shape, NOTIFICATION_SIZE, color, pose);
   const body = dots

@@ -1752,7 +1752,11 @@ describe("sendThreadMessage", () => {
         bot: { computer: null },
       } as ThreadTarget;
       const enqueue = vi.fn().mockResolvedValue(undefined);
-      const analytics = { capture: vi.fn(), flush: async () => undefined };
+      const analytics = {
+        capture: vi.fn(),
+        setPersonProperties: vi.fn(),
+        flush: async () => undefined,
+      };
 
       await expect(
         sendThreadMessage(
@@ -1831,6 +1835,7 @@ describe("sendThreadMessage", () => {
   async function verifyMultiplePrivateQuestionReplies(explicitReply: boolean) {
     const waitingAsk = {
       id: "ask-1",
+      seq: 1,
       blocks: [{ kind: "ask", text: "Which city should I use?", status: "pending" }],
     };
     const tx = {
@@ -1874,6 +1879,8 @@ describe("sendThreadMessage", () => {
             : waitingAsk,
         ),
         update: vi.fn(),
+        // A later message dismisses a card only after two user messages have passed it.
+        count: vi.fn().mockResolvedValue(2),
       },
       run: {
         findMany: vi.fn().mockResolvedValue([
@@ -1993,7 +2000,9 @@ describe("sendThreadMessage", () => {
     });
     expect(tx.message.update).toHaveBeenCalledWith({
       where: { id: "ask-older" },
-      data: { blocks: [expect.objectContaining({ status: "answered", answer: "Paris" })] },
+      data: {
+        blocks: [expect.objectContaining({ status: "answered", answer: "", dismissed: true })],
+      },
     });
     expect(tx.event.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -2066,7 +2075,11 @@ describe("sendThreadMessage", () => {
       threadId: "thread-1",
       bot: { computer: null },
     } as ThreadTarget;
-    const analytics = { capture: vi.fn(), flush: async () => undefined };
+    const analytics = {
+      capture: vi.fn(),
+      setPersonProperties: vi.fn(),
+      flush: async () => undefined,
+    };
 
     await expect(
       sendThreadMessage(
@@ -2108,6 +2121,7 @@ describe("sendThreadMessage", () => {
   async function verifyMultipleGroupQuestionReplies(explicitReply: boolean) {
     const waitingAsk = {
       id: "ask-1",
+      seq: 1,
       blocks: [{ kind: "ask", text: "Which city should I use?", status: "pending" }],
     };
     const tx = {
@@ -2151,6 +2165,8 @@ describe("sendThreadMessage", () => {
             : waitingAsk,
         ),
         update: vi.fn(),
+        // A later message dismisses a card only after two user messages have passed it.
+        count: vi.fn().mockResolvedValue(2),
       },
       run: {
         findMany: vi.fn().mockResolvedValue([
@@ -2276,7 +2292,9 @@ describe("sendThreadMessage", () => {
     });
     expect(tx.message.update).toHaveBeenCalledWith({
       where: { id: "ask-older" },
-      data: { blocks: [expect.objectContaining({ status: "answered", answer: "Paris" })] },
+      data: {
+        blocks: [expect.objectContaining({ status: "answered", answer: "", dismissed: true })],
+      },
     });
     expect(tx.task.create).not.toHaveBeenCalled();
     expect(tx.run.create).not.toHaveBeenCalled();
@@ -2303,6 +2321,7 @@ describe("sendThreadMessage", () => {
       for (const approval of [false, true]) {
         const ask = {
           id: "ask-old",
+          seq: 1,
           blocks: [
             {
               kind: "ask",
@@ -2333,6 +2352,8 @@ describe("sendThreadMessage", () => {
             findMany: vi.fn().mockResolvedValue([ask]),
             findFirst: vi.fn().mockResolvedValue({ id: approval ? "ask-old" : "newer-message" }),
             update: vi.fn(),
+            // A later message dismisses a card only after two user messages have passed it.
+            count: vi.fn().mockResolvedValue(2),
           },
           run: {
             findFirst: vi.fn().mockResolvedValue({ taskId: "task-old" }),
@@ -2416,11 +2437,7 @@ describe("sendThreadMessage", () => {
             where: { id: "ask-old" },
             data: {
               blocks: [
-                expect.objectContaining({
-                  status: "answered",
-                  answer: "Keep working",
-                  answerMessageId: "msg-new",
-                }),
+                expect.objectContaining({ status: "answered", answer: "", dismissed: true }),
               ],
             },
           });
@@ -2557,7 +2574,7 @@ describe("sendThreadMessage", () => {
             runId: null,
             createdAt: new Date(),
           }),
-          findMany: vi.fn(),
+          findMany: vi.fn().mockResolvedValue([]),
           findFirst: vi.fn(),
           update: vi.fn(),
         },

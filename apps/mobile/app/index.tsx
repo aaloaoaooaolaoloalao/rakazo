@@ -27,6 +27,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AnnouncementBanner } from "../components/announcements/announcement-banner";
 import { BotOrganizeModal } from "../components/inbox/bot-organize-modal";
 import { ActivitySection } from "../components/inbox/inbox-activity";
 import { InboxErrorState } from "../components/inbox/inbox-error-state";
@@ -44,21 +45,24 @@ import { INBOX_TOOLBAR_ROOM, InboxToolbar } from "../components/inbox/inbox-tool
 import { NativeInboxList } from "../components/inbox/native-inbox-list";
 import { OrganizationTitleMenu } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
+import { ServerTitleMenu } from "../components/inbox/server-menu";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
+import { useActiveAnnouncements } from "../lib/announcements/announcements";
 import { currentApiBase, selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
 import { useRosterSignals } from "../lib/api/roster-signals";
+import { savedServers } from "../lib/api/saved-servers";
+import { showsServerTitle } from "../lib/api/server-menu";
 import {
   currentReadySessionGeneration,
   currentSessionGeneration,
-  loadSessionToken,
+  settledSessionToken,
   subscribeSessionGeneration,
 } from "../lib/api/session";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { signOut } from "../lib/auth/api-auth";
-import { sparkSignOutDestination } from "../lib/onboarding/onboarding-gate";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
 import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
@@ -105,7 +109,10 @@ import { iosAtLeast } from "../lib/native/native-controls";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { loadOnboardingDraft } from "../lib/onboarding/onboarding-draft";
-import { signedOutOnboardingHref } from "../lib/onboarding/onboarding-gate";
+import {
+  signedOutOnboardingHref,
+  sparkSignOutDestination,
+} from "../lib/onboarding/onboarding-gate";
 import { askForReviewIfDue } from "../lib/platform/store-review";
 import { loadActivityMode, saveActivityMode } from "../lib/preferences/activity-mode";
 import { usePublishSearchInbox } from "../lib/search/use-publish-search-inbox";
@@ -208,6 +215,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   } = useInbox(spaceActionRef);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [hasSession, setHasSession] = useState(false);
+  const hasBanner = Boolean(useActiveAnnouncements(hasSession)?.banners.length);
   const [returningUser, setReturningUser] = useState(false);
   const [organizeTarget, setOrganizeTarget] = useState<OrganizeTarget | null>(null);
   const organizeRequestId = useRef(0);
@@ -267,7 +275,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   }, []);
 
   useEffect(() => {
-    void Promise.all([loadSessionToken(), hasSignedInBefore()]).then(([token, before]) => {
+    void Promise.all([settledSessionToken(), hasSignedInBefore()]).then(([token, before]) => {
       // Sessions saved before this mark existed are recorded on their first open.
       if (token) void rememberSignedIn();
       setHasSession(Boolean(token));
@@ -717,12 +725,23 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   );
 
   const organizations = useOrganizations(hasSession && !onShareSelect).data;
-  const hasOrganizationMenu =
-    showOrganizations() && organizationSwitchActions(organizations).length > 0;
-  const headerTitle = useMemo(
-    () => (hasOrganizationMenu ? () => <OrganizationTitleMenu list={organizations} /> : undefined),
-    [hasOrganizationMenu, organizations],
-  );
+  const organizationList = showOrganizations() ? organizations : undefined;
+  const hasOrganizationMenu = organizationSwitchActions(organizationList).length > 0;
+  const currentServer = currentApiBase();
+  const servers = savedServers();
+  const hasServerMenu = hasSession && !onShareSelect && showsServerTitle(currentServer, servers);
+  const headerTitle = useMemo(() => {
+    if (hasServerMenu) {
+      return () => (
+        <ServerTitleMenu
+          current={currentServer}
+          servers={servers}
+          organizations={organizationList}
+        />
+      );
+    }
+    if (hasOrganizationMenu) return () => <OrganizationTitleMenu list={organizationList} />;
+  }, [hasServerMenu, currentServer, servers, hasOrganizationMenu, organizationList]);
 
   useInboxHeader({
     nativeHeader,
@@ -849,9 +868,10 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   const activityView = !onShareSelect && activityMode && Boolean(userId);
   const showActivity = activityView && !showLoadFailure;
   const rows = activityView || showLoadFailure ? [] : listData;
-  const hasListHeader = Boolean(inlineError || spaceRecoveryId || showActivity);
+  const hasListHeader = Boolean(inlineError || spaceRecoveryId || showActivity || hasBanner);
   const listHeader = (
     <>
+      {hasBanner ? <AnnouncementBanner /> : null}
       {inlineError ? <Text style={styles.error}>{inlineError}</Text> : null}
       {spaceRecoveryId ? (
         <Pressable

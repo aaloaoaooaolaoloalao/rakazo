@@ -1067,6 +1067,12 @@ describe("lastingWriteKind", () => {
     expect(lastingWriteKind({ toolName: "schedule_update", args: { on: "email" } })).toBe(
       "routine",
     );
+    expect(
+      lastingWriteKind({
+        toolName: "schedule_update",
+        args: { promptEdits: [{ find: "a", replace: "b" }] },
+      }),
+    ).toBe("routine");
     expect(lastingWriteKind({ toolName: "update_bot", args: { instructions: "i" } })).toBe(
       "instructions",
     );
@@ -1080,7 +1086,10 @@ describe("lastingWriteKind", () => {
       undefined,
     );
     expect(
-      lastingWriteKind({ toolName: "schedule_update", args: { prompt: "  ", active: false } }),
+      lastingWriteKind({
+        toolName: "schedule_update",
+        args: { prompt: "  ", promptEdits: [], active: false },
+      }),
     ).toBe(undefined);
     expect(lastingWriteKind({ toolName: "update_bot", args: { model: "m" } })).toBe(undefined);
     expect(
@@ -1370,6 +1379,16 @@ describe("approvalRuleEffectChoices", () => {
     ]);
     expect(approvalRuleEffectChoices(rule("category", "email"))).toEqual([]);
   });
+
+  it.each(["resume", "mcp__demo__resume", "installed__install-1__resume", "installed.resume.2"])(
+    "omits standing approval for %s",
+    (matchValue) => {
+      expect(approvalRuleEffectChoices({ effect: "deny", matchKind: "tool", matchValue })).toEqual([
+        "require_approval",
+        "deny",
+      ]);
+    },
+  );
 });
 
 describe("unattendedApprovalExpireAfterMs", () => {

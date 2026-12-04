@@ -48,7 +48,9 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
       });
 
-      expect(webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" }))).toEqual({
+      expect(
+        webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" })),
+      ).toEqual({
         url: "https://example.test/doc",
         title: "Untitled",
         text: body,
@@ -78,7 +80,9 @@ describe("keyless HTTP web provider", () => {
       fetch: async () => new Response(body, { headers: { "content-type": contentType } }),
       resolveHostname: publicResolver,
     });
-    expect(webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/data" }))).toEqual({
+    expect(
+      webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/data" })),
+    ).toEqual({
       url: "https://example.test/data",
       title: "Untitled",
       text: body,
@@ -102,7 +106,9 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
       });
       expect(
-        webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/start" })),
+        webToolDetails(
+          await webFetchFromTool(provider, ctx, { url: "https://example.test/start" }),
+        ),
       ).toMatchObject({
         url: "https://example.test/final",
         text: "Use <project-root>/src",
@@ -144,7 +150,9 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
         maxBufferBytes: 100,
       });
-      expect(webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" }))).toEqual({
+      expect(
+        webToolDetails(await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" })),
+      ).toEqual({
         error: "Response is too large",
       });
     },
@@ -193,7 +201,11 @@ describe("keyless HTTP web provider", () => {
         resolveHostname: publicResolver,
       });
       const result = await webFetchFromTool(provider, ctx, { url: "https://example.test/doc" });
-      expect(webToolDetails(result)).toMatchObject({ title: "Doc", text: "hello world", truncated: false });
+      expect(webToolDetails(result)).toMatchObject({
+        title: "Doc",
+        text: "hello world",
+        truncated: false,
+      });
     }
   });
 
@@ -304,8 +316,8 @@ describe("keyless HTTP web provider", () => {
     expect(last).toMatchObject({ text: long.slice(360), truncated: false });
   });
 
-  it("falls back to HTML strip when Readability finds nothing", () => {
-    const extracted = extractReadableText(
+  it("falls back to HTML strip when Readability finds nothing", async () => {
+    const extracted = await extractReadableText(
       "<html><title>Plain</title><body><div>just text here</div></body></html>",
       "https://example.test/",
     );
@@ -313,13 +325,13 @@ describe("keyless HTTP web provider", () => {
     expect(extracted.text).toContain("just text here");
   });
 
-  it("keeps the HTML strip fallback's output", () => {
+  it("keeps the HTML strip fallback's output", async () => {
     const html = [
       "<frameset><TITLE lang=en>A  <b>page</b></title><style>p{}</style>",
       "<script type=x>var a = '<p>no</p>';</SCRIPT>keep 1 < 2 and <> too",
       "<p>one</p>   \n\n\n\n<div>two</div><script>unclosed</frameset>",
     ].join("");
-    expect(extractReadableText(html, "https://example.test/")).toEqual({
+    expect(await extractReadableText(html, "https://example.test/")).toEqual({
       title: "A <b>page</b>",
       text: "A page keep 1 too one\n\n two unclosed",
     });
@@ -335,23 +347,23 @@ describe("keyless HTTP web provider", () => {
       "nested elements",
       '<div><div><span><i></i></span><a href="/">x</a></div></div>'.repeat(5_000),
     ],
-  ])("extracts a page full of %s in linear time", (_name, html) => {
-    expectLinearTime(() => extractReadableText(html, "https://example.test/"));
+  ])("extracts a page full of %s in linear time", async (_name, html) => {
+    await expectLinearTime(() => extractReadableText(html, "https://example.test/"));
   });
 
-  it("keeps the text of a page too large for article extraction", () => {
+  it("keeps the text of a page too large for article extraction", async () => {
     const html = `<html><head><title>Big</title></head><body><nav>Menu</nav>${"<div><span>row</span></div>".repeat(6_000)}<p>Closing paragraph</p></body></html>`;
-    const page = extractReadableText(html, "https://example.test/");
+    const page = await extractReadableText(html, "https://example.test/");
     expect(page.title).toBe("Big");
     expect(page.text).toContain("Menu");
     expect(page.text).toContain("Closing paragraph");
   });
 
-  it("parses HTML search results with a cap", () => {
+  it("parses HTML search results with a cap", async () => {
     const html = Array.from({ length: 12 }, (_, i) => {
       return `<div class="result"><a class="result__a" href="https://example.test/${i}">T${i}</a><div class="result__snippet">S${i}</div></div>`;
     }).join("");
-    expect(parseDuckDuckGoResults(html, 3)).toHaveLength(3);
+    expect(await parseDuckDuckGoResults(html, 3)).toHaveLength(3);
   });
 });
 
@@ -423,6 +435,18 @@ describe("keyless HTTP image fetch", () => {
         "https://example.test/photo.avif is an image in a format that cannot be read (image/avif).",
     });
   });
+
+  it("says a PDF cannot be read instead of returning its bytes as text", async () => {
+    const result = await webFetchFromTool(
+      serving(new TextEncoder().encode("%PDF-1.7\n1 0 obj\n<< >>\nstream\n"), "application/pdf"),
+      ctx,
+      { url: "https://example.test/report.pdf" },
+      true,
+    );
+    expect(result).toEqual({
+      error: "https://example.test/report.pdf is a PDF, which cannot be read as text.",
+    });
+  });
 });
 
 describe("web tool apply with fake provider", () => {
@@ -439,12 +463,17 @@ describe("web tool apply with fake provider", () => {
       truncated: false,
     };
 
-    const $_web = await webSearchFromTool(fake, ctx, { query: "q", maxResults: 1 }); expect(webToolDetails($_web)).toEqual({
+    const $_web = await webSearchFromTool(fake, ctx, { query: "q", maxResults: 1 });
+    expect(webToolDetails($_web)).toEqual({
       results: [{ title: "One", url: "https://example.test/1", snippet: "s1" }],
     });
     expect(fake.lastSearch?.query).toBe("q");
 
-    expect(webToolDetails(await webFetchFromTool(fake, ctx, { url: "https://example.test/1", maxChars: 100 }))).toEqual({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(fake, ctx, { url: "https://example.test/1", maxChars: 100 }),
+      ),
+    ).toEqual({
       url: "https://example.test/1",
       title: "One",
       text: "Body text",
@@ -455,7 +484,8 @@ describe("web tool apply with fake provider", () => {
   it("surfaces provider errors as tool errors", async () => {
     const fake = new FakeWebProvider();
     fake.searchError = new Error("boom");
-    const $_web = await webSearchFromTool(fake, ctx, { query: "q" }); expect(webToolDetails($_web)).toEqual({
+    const $_web = await webSearchFromTool(fake, ctx, { query: "q" });
+    expect(webToolDetails($_web)).toEqual({
       error: "boom",
     });
   });
@@ -522,7 +552,14 @@ describe("web tool clamps", () => {
     expect(fake.lastFetch?.offset).toBe(-3);
 
     const rejected = new FakeWebProvider();
-    expect(webToolDetails(await webFetchFromTool(rejected, ctx, {         url: "https://example.test/1",         offset: MAX_WEB_FETCH_OFFSET + 1,       }))).toEqual({
+    expect(
+      webToolDetails(
+        await webFetchFromTool(rejected, ctx, {
+          url: "https://example.test/1",
+          offset: MAX_WEB_FETCH_OFFSET + 1,
+        }),
+      ),
+    ).toEqual({
       error: `web_fetch can skip at most ${MAX_WEB_FETCH_OFFSET} characters.`,
     });
     expect(rejected.lastFetch).toBeUndefined();

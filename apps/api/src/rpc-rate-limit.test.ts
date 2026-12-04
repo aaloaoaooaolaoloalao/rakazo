@@ -10,7 +10,7 @@ vi.mock("@rakazo/db", async (original) => ({
     recorded.push(event);
   }),
 }));
-vi.mock("./client-ip.js", () => ({
+vi.mock("./http/client-ip.js", () => ({
   requestClientIp: (c: { req: { header: (name: string) => string | undefined } }) =>
     c.req.header("x-test-ip"),
 }));

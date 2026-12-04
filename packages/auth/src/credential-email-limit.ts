@@ -1,8 +1,5 @@
 import type { PrismaClient } from "@rakazo/db";
-import {
-  authCredentialEmailRetryAfterSeconds,
-  takeAuthCredentialEmailBucket,
-} from "@rakazo/db";
+import { authCredentialEmailRetryAfterSeconds, takeAuthCredentialEmailBucket } from "@rakazo/db";
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 

@@ -3,6 +3,7 @@ import type {
   AgentHomeStore,
   ArtifactStore,
   JobPublisher,
+  MediaGenerationProvider,
   MemoryStore,
   NotificationProvider,
   PaymentWalletProvider,
@@ -14,11 +15,14 @@ import type {
 import type {
   CloudAgentConnection,
   CodexLiveCatalog,
+  ComputerSignInClient,
   ConnectorRegistry,
   createPageRevisions,
+  EncryptedSecretStore,
   FaviconResolver,
   IntegrationProviderSettings,
   McpConnector,
+  McpEventClient,
   McpOAuthBroker,
   MeetingCalendarService,
   MeetingService,
@@ -29,6 +33,7 @@ import type {
   PlanLimitsReader,
   PluginRepoFetcher,
   PluginTextReader,
+  ProtectedBrowserLauncher,
   ProviderCatalogCache,
   PushTokenStore,
   RemoteConnectorDependencies,
@@ -38,11 +43,14 @@ import type {
   verifyModelServesAgents,
   WorkActivities,
 } from "@rakazo/adapters";
+import { computerProviderRegistry, computerSignInClient } from "@rakazo/adapters";
 import type { Auth } from "@rakazo/auth";
 import type { LabFeature, ModelCredential, NavLink } from "@rakazo/contracts";
 import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { Announcements } from "./announcements/announcements.js";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
+import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
 import type { VoiceDeps } from "./calls/voice.js";
 import type { AppEnv } from "./env.js";
 import { meetingCalendarRoutes } from "./meetings/calendar/calendar-routes.js";
@@ -51,6 +59,7 @@ import { meetingRoutes } from "./meetings/meeting-routes.js";
 import { accountRoutes } from "./routes/account.js";
 import { availabilityRoutes } from "./routes/availability.js";
 import { boardsRoutes } from "./routes/boards.js";
+import { botAvatarRoutes } from "./routes/bot-avatars.js";
 import { botsRoutes } from "./routes/bots.js";
 import { capabilitiesRoutes } from "./routes/capabilities.js";
 import { computerRoutes } from "./routes/computer.js";
@@ -58,6 +67,8 @@ import { computerProviderRoutes } from "./routes/computer-provider.js";
 import { connectionsRoutes } from "./routes/connections.js";
 import { contentRoutes } from "./routes/content.js";
 import { createRouterContext } from "./routes/context.js";
+import { credentialProviderRoutes } from "./routes/credential-providers.js";
+import { devicesRoutes } from "./routes/devices.js";
 import { mcpRoutes } from "./routes/mcp.js";
 import { memoryRoutes } from "./routes/memory.js";
 import { messagingRoutes } from "./routes/messaging.js";
@@ -83,7 +94,7 @@ export interface RouterDeps {
   meetingAnswers?: ReturnType<typeof createMeetingAnswers>;
   pushTokens: PushTokenStore;
   /** Absent when the deployment cannot update a phone's live status card. */
-  workActivities?: Pick<WorkActivities, "register" | "registerStarts">;
+  workActivities?: Pick<WorkActivities, "register" | "registerStarts" | "endSession">;
   /** Stops a call's ring on the owner's other devices once it is settled. */
   notifications?: NotificationProvider;
   analytics?: ProductAnalytics;
@@ -105,6 +116,12 @@ export interface RouterDeps {
   memoryProviders: MemoryProviderResolver;
   home: AgentHomeStore;
   secrets: SecretStore;
+  /** The deployment's image and video provider, when one is configured. */
+  mediaGeneration?: MediaGenerationProvider;
+  organizationLoginBrowser?: {
+    launch: ProtectedBrowserLauncher;
+    encryption: EncryptedSecretStore;
+  };
   oauthLogins: PiOAuthLogins<ModelCredential>;
   /** Live Codex catalog seam; defaults to the shared per-process cache. */
   codexCatalog?: CodexLiveCatalog;
@@ -127,6 +144,7 @@ export interface RouterDeps {
   mcpOAuth?: McpOAuthBroker;
   /** Probes MCP server health; without it servers are never probed from here. */
   mcp?: Pick<McpConnector, "probe">;
+  mcpEvents?: Pick<McpEventClient, "servers" | "types" | "validate">;
   connectors: ConnectorRegistry;
   remoteConnectors?: RemoteConnectorDependencies;
   pluginRepoFetcher?: PluginRepoFetcher;
@@ -146,6 +164,8 @@ export interface RouterDeps {
   /** Present only when the deployment bills; self-hosted installs leave it unset. */
   billing?: BillingService;
   email?: TransactionalEmailProvider;
+  /** Operator announcements and account restrictions; absent where a test builds no such service. */
+  announcements?: Announcements;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
   env: {
@@ -181,6 +201,10 @@ export interface RouterDeps {
     mcpAllowPrivateEndpoint?: boolean;
     desktopHostChoiceEnabled?: boolean;
     computerSettingsEnabled?: boolean;
+    /** The apps this deployment registered with computer providers, so accounts sign in to them. */
+    computerSignInClients?: ComputerSignInClient[];
+    /** Signs computer sign-in state, so only the person who started one can finish it. */
+    computerSignInKey?: string;
     mcpStdioEnabled?: boolean;
     mcpStdioAllowedCommands?: string[];
   };
@@ -192,12 +216,14 @@ export function createRouter(deps: RouterDeps) {
 
   return os.router({
     ...accountRoutes(ctx),
+    ...apiKeysRoutes(ctx),
     ...meetingRoutes(ctx),
     ...meetingCalendarRoutes(ctx),
     ...spacesRoutes(ctx),
     ...organizationsRoutes(ctx),
     ...modelsRoutes(ctx),
     ...botsRoutes(ctx),
+    ...botAvatarRoutes(ctx),
     ...threadsRoutes(ctx),
     ...computerRoutes(ctx),
     ...computerProviderRoutes(ctx),
@@ -208,12 +234,14 @@ export function createRouter(deps: RouterDeps) {
     ...mcpRoutes(ctx),
     ...onboardingRoutes(ctx),
     ...availabilityRoutes(ctx),
+    ...devicesRoutes(ctx),
     ...connectionsRoutes(ctx),
     ...messagingRoutes(ctx),
     ...contentRoutes(ctx),
     ...pagesRoutes(ctx),
     ...paymentWalletRoutes(ctx),
     ...spendingLimitRoutes(ctx),
+    ...credentialProviderRoutes(ctx),
   });
 }
 
@@ -250,6 +278,12 @@ export function routerEnv(env: AppEnv): RouterDeps["env"] {
     mcpAllowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
     desktopHostChoiceEnabled: Boolean(env.desktopStackToken),
     computerSettingsEnabled: env.computerSettingsEnabled,
+    computerSignInClients: computerProviderRegistry.flatMap(
+      (provider) => computerSignInClient(provider.id, env.sandboxOptions) ?? [],
+    ),
+    computerSignInKey: createHmac("sha256", env.authSecret)
+      .update("computer-sign-in-state")
+      .digest("hex"),
     mcpStdioEnabled: env.mcpStdioEnabled,
     mcpStdioAllowedCommands: env.mcpStdioAllowedCommands,
   };

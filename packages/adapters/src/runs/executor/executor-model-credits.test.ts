@@ -80,16 +80,16 @@ describe("funding selects credentials without deleting saved connections", () =>
               }
             : null;
           const credentialRow = personal
-              ? {
-                  id: "personal",
-                  userId: "user",
-                  provider,
-                  secretId: "personal-secret",
-                  defaultModel: model.id,
-                  updatedAt: new Date(),
-                  createdAt: new Date(),
-                }
-              : null;
+            ? {
+                id: "personal",
+                userId: "user",
+                provider,
+                secretId: "personal-secret",
+                defaultModel: model.id,
+                updatedAt: new Date(),
+                createdAt: new Date(),
+              }
+            : null;
           const executor = createRunExecutor({
             billingEnabled,
             deploymentModelKey: "fixture-deployment-key",

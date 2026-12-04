@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ExecutorDeps } from "./runs/executor/executor-deps.js";
 import { retryRoutineRun, wakeRoutine } from "./runs/assembly/run-routines.js";
+import type { ExecutorDeps } from "./runs/executor/executor-deps.js";
 
 const scheduledAt = new Date("2026-11-17T08:00:00Z");
 
@@ -31,6 +31,7 @@ function fixture(options: { emailVerified: boolean; crons?: string[] }) {
       })),
     },
     user: { findUnique: vi.fn(async () => ({ emailVerified: options.emailVerified })) },
+    space: { findFirst: vi.fn(async () => null) },
     run: {
       findUnique: vi.fn(async () => ({
         id: "run-0",
