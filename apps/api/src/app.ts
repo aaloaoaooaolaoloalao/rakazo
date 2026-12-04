@@ -102,6 +102,8 @@ import { finishStalledOrganizationDeletions } from "./account/account-deletion.j
 import { mountAccountExportRoute } from "./account/account-export.js";
 import { mountAccountImportRoute } from "./account/account-import.js";
 import { mountAuditExportRoute } from "./account/audit-export.js";
+import { announcementAdminRoutes } from "./announcements/admin-routes.js";
+import { createAnnouncements } from "./announcements/announcements.js";
 import { appFeedbackRoutes } from "./app-feedback.js";
 import { mountAuthCapabilities } from "./auth/auth-capabilities.js";
 import {
@@ -692,7 +694,15 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
       providerId: meetingProvider.describe().id,
       enabled: (spaceId) => meetings.enabled(spaceId),
     });
+  const announcements = createAnnouncements({
+    prisma,
+    events,
+    email,
+    adminEmails: env.adminEmails,
+    onEmailError,
+  });
   const routerDeps: RouterDeps = {
+    announcements,
     organizationLoginBrowser: await organizationLoginBrowser(env.encryptionKey),
     // The server's own screen is independent of a routine's paired-computer approval.
     userDevices: userDevicesOverride ?? userDevices,
@@ -851,7 +861,19 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   }
   app.route(
     "/",
+    announcementAdminRoutes({ announcements, token: process.env.ANNOUNCEMENTS_ADMIN_TOKEN }),
+  );
+  app.route(
+    "/",
     appFeedbackRoutes({
+      storedAnnouncements: async (locale) =>
+        (await announcements.forEveryone()).flatMap((banner) => {
+          const title =
+            (locale === "he" ? banner.titleHe : banner.titleEn) ?? banner.titleHe ?? banner.titleEn;
+          const body =
+            (locale === "he" ? banner.bodyHe : banner.bodyEn) ?? banner.bodyHe ?? banner.bodyEn;
+          return title && body ? [{ id: banner.id, title, body }] : [];
+        }),
       announcementsJson: process.env.ANNOUNCEMENTS_JSON,
       bugReportsDir: process.env.BUG_REPORTS_DIR,
       adminEmails: env.adminEmails,

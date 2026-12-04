@@ -27,6 +27,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AnnouncementBanner } from "../components/announcements/announcement-banner";
 import { BotOrganizeModal } from "../components/inbox/bot-organize-modal";
 import { ActivitySection } from "../components/inbox/inbox-activity";
 import { InboxErrorState } from "../components/inbox/inbox-error-state";
@@ -46,6 +47,7 @@ import { OrganizationTitleMenu } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
 import { ServerTitleMenu } from "../components/inbox/server-menu";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
+import { useActiveAnnouncements } from "../lib/announcements/announcements";
 import { currentApiBase, selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import type { MobileBot, MobileGroup } from "../lib/api/mobile-types";
@@ -213,6 +215,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   } = useInbox(spaceActionRef);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [hasSession, setHasSession] = useState(false);
+  const hasBanner = Boolean(useActiveAnnouncements(hasSession)?.banners.length);
   const [returningUser, setReturningUser] = useState(false);
   const [organizeTarget, setOrganizeTarget] = useState<OrganizeTarget | null>(null);
   const organizeRequestId = useRef(0);
@@ -865,9 +868,10 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   const activityView = !onShareSelect && activityMode && Boolean(userId);
   const showActivity = activityView && !showLoadFailure;
   const rows = activityView || showLoadFailure ? [] : listData;
-  const hasListHeader = Boolean(inlineError || spaceRecoveryId || showActivity);
+  const hasListHeader = Boolean(inlineError || spaceRecoveryId || showActivity || hasBanner);
   const listHeader = (
     <>
+      {hasBanner ? <AnnouncementBanner /> : null}
       {inlineError ? <Text style={styles.error}>{inlineError}</Text> : null}
       {spaceRecoveryId ? (
         <Pressable

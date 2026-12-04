@@ -47,6 +47,7 @@ import { computerProviderRegistry, computerSignInClient } from "@rakazo/adapters
 import type { Auth } from "@rakazo/auth";
 import type { LabFeature, ModelCredential, NavLink } from "@rakazo/contracts";
 import type { BoardEvents, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { Announcements } from "./announcements/announcements.js";
 import type { BillingService } from "./billing/billing.js";
 import type { CreditCode } from "./billing/credit-codes.js";
 import { apiKeysRoutes } from "./bot-access/api-key-routes.js";
@@ -163,6 +164,8 @@ export interface RouterDeps {
   /** Present only when the deployment bills; self-hosted installs leave it unset. */
   billing?: BillingService;
   email?: TransactionalEmailProvider;
+  /** Operator announcements and account restrictions; absent where a test builds no such service. */
+  announcements?: Announcements;
   onEmailError?: (error: unknown) => void;
   speechSummary?: VoiceDeps["speechSummary"];
   env: {

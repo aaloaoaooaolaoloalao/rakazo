@@ -154,6 +154,7 @@ export const SpaceChangeKind = z.enum([
   "vault",
   /** Work is waiting for one of the user's paired phones. */
   "deviceWork",
+  "announcements",
 ]);
 export type SpaceChangeKind = z.infer<typeof SpaceChangeKind>;
 

@@ -22,7 +22,14 @@ import {
   SandboxUnresponsiveError,
 } from "@rakazo/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { runAsSystem, runAsTenant, SpacePausedError, spacePaused } from "@rakazo/db";
+import {
+  activeUserRestriction,
+  cancelRunsInTransaction,
+  runAsSystem,
+  runAsTenant,
+  SpacePausedError,
+  spacePaused,
+} from "@rakazo/db";
 import { getLogger, warnExpectedFailure } from "@rakazo/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
@@ -228,7 +235,21 @@ export function createBackgroundJobHandlers(deps: {
         deps.prisma.pageApp.deleteMany({ where: { id: appId, lastUsedAt: null } }),
       );
     },
-    "run.continue": asOwner(run, async (payload, execution, { spaceId }) => {
+    "run.continue": asOwner(run, async (payload, execution, { spaceId, userId }) => {
+      // A restricted account's agents stop: its runs end here instead of taking another turn.
+      if (await activeUserRestriction(deps.prisma, userId)) {
+        const stopped = await deps.prisma.run.findUnique({
+          where: { id: payload.runId },
+          select: { id: true, taskId: true, userId: true, spaceId: true },
+        });
+        if (stopped) {
+          await deps.prisma.$transaction((tx) =>
+            cancelRunsInTransaction(tx, [stopped], new Date()),
+          );
+        }
+        await deps.events.publishSpaceChange?.(spaceId, "runs");
+        return;
+      }
       try {
         if (execution)
           await deps.executor.continueRun(payload.runId, deps.workerId, execution.onRunStarted);

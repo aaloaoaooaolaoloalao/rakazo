@@ -33,6 +33,8 @@ export interface AppFeedbackDeps {
   email?: TransactionalEmailProvider;
   onEmailError?: (error: unknown) => void;
   userIdFor: (request: Request) => Promise<string | undefined>;
+  /** Announcements written through the operator's tools for every account. */
+  storedAnnouncements?: (locale: "he" | "en") => Promise<Announcement[]>;
 }
 
 /** Compares dotted numeric versions ("2.0.10" > "2.0.9"). */
@@ -83,9 +85,15 @@ export function appFeedbackRoutes(deps: AppFeedbackDeps) {
   const app = new Hono();
   const announcements = parseAnnouncements(deps.announcementsJson);
 
-  app.get("/api/announcements", (c) => {
-    const items = announcementsFor(announcements, c.req.query("platform"), c.req.query("version"));
-    c.header("cache-control", "private, max-age=300");
+  app.get("/api/announcements", async (c) => {
+    const locale = c.req.query("locale") === "he" ? "he" : "en";
+    const stored = (await deps.storedAnnouncements?.(locale)) ?? [];
+    const items = announcementsFor(
+      [...stored, ...announcements],
+      c.req.query("platform"),
+      c.req.query("version"),
+    );
+    c.header("cache-control", "private, max-age=60");
     return c.json({ announcements: items });
   });
 

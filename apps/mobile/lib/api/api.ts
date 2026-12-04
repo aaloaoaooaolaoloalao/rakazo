@@ -1,6 +1,10 @@
 import { t } from "@lingui/core/macro";
 import type { RpcInput, RpcOutput, RpcPath, ThreadSnapshot } from "@rakazo/contracts";
-import { CLIENT_UPDATE_REQUIRED_STATUS, parseServerHeaders } from "@rakazo/contracts";
+import {
+  ACCOUNT_RESTRICTED,
+  CLIENT_UPDATE_REQUIRED_STATUS,
+  parseServerHeaders,
+} from "@rakazo/contracts";
 import {
   aiConsentTargets,
   aiDataUsesForProcedure,
@@ -656,6 +660,14 @@ export function subscribeSessionRejected(listener: () => void): () => void {
     sessionRejectedListeners.delete(listener);
   };
 }
+const accountRestrictedListeners = new Set<() => void>();
+/** Runs when the server refuses a request because the account is restricted. */
+export function subscribeAccountRestricted(listener: () => void): () => void {
+  accountRestrictedListeners.add(listener);
+  return () => {
+    accountRestrictedListeners.delete(listener);
+  };
+}
 async function rejectSession() {
   // The server ended the session; the user never asked to leave. Keep the unsent
   // queue, so the app can report those messages before a sign-in deletes them.
@@ -894,6 +906,9 @@ async function request(
         }
         if (!selectedSpaceId()) await clearStaleSpaceSelection();
         throw new Error(message);
+      }
+      if (error?.code === ACCOUNT_RESTRICTED) {
+        for (const listener of accountRestrictedListeners) listener();
       }
       throw Object.assign(
         httpError(message, res, typeof error?.code === "string" ? error.code : undefined),

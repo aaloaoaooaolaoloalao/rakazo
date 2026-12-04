@@ -96,6 +96,7 @@ describe("createBackgroundJobHandlers", () => {
         messagingOutbound: missing(),
         externalMessage: missing(),
         externalConversation: missing(),
+        userRestriction: { findFirst: vi.fn(async () => null) },
       },
       events: { publishSpaceChange },
       workerId: "worker-1",
@@ -117,6 +118,37 @@ describe("createBackgroundJobHandlers", () => {
       "messaging reply delivery error",
       failure,
     );
+  });
+
+  it("ends a run instead of taking a turn when its owner is restricted", async () => {
+    const { continueRun, publishSpaceChange } = chatHandlers();
+    const cancelled = vi.fn(async () => [{ id: "run-1" }]);
+    // Every table answers an empty write, so only the run's own cancel is read back.
+    const table = (name: string) =>
+      new Proxy(
+        {},
+        {
+          get: (_target, method) =>
+            name === "run" && method === "updateManyAndReturn"
+              ? cancelled
+              : vi.fn(async () => (method === "findMany" ? [] : { count: 0 })),
+        },
+      );
+    const tx = new Proxy({}, { get: (_target, name) => table(String(name)) });
+    const restricted = createBackgroundJobHandlers({
+      executor: { continueRun },
+      prisma: {
+        run: { findUnique: vi.fn(async () => ({ ...owner, id: "run-1", taskId: "task-1" })) },
+        userRestriction: { findFirst: vi.fn(async () => ({ id: "restriction-1" })) },
+        $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)),
+      },
+      events: { publishSpaceChange },
+      workerId: "worker-1",
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    await restricted["run.continue"]({ runId: "run-1" });
+    expect(continueRun).not.toHaveBeenCalled();
+    expect(cancelled).toHaveBeenCalledOnce();
+    expect(publishSpaceChange).toHaveBeenCalledExactlyOnceWith(owner.spaceId, "runs");
   });
 
   it("signals the run's Space even when its turn throws", async () => {
@@ -240,7 +272,10 @@ describe("createBackgroundJobHandlers", () => {
     const lookups = { findUnique: vi.fn(async () => owner) };
     const handlers = createBackgroundJobHandlers({
       executor: { continueRun } as unknown as ReturnType<typeof createRunExecutor>,
-      prisma: { run: lookups } as unknown as PrismaClient,
+      prisma: {
+        run: lookups,
+        userRestriction: { findFirst: vi.fn(async () => null) },
+      } as unknown as PrismaClient,
       sandbox: {} as unknown as SandboxProvider,
       home: {} as unknown as AgentHomeStore,
       artifacts: {} as unknown as ArtifactStore,
@@ -282,6 +317,7 @@ describe("createBackgroundJobHandlers", () => {
           findUnique: vi.fn(async () => ({ threadId: "thread-1", identityId: null })),
         },
         space: { findUnique: vi.fn(async () => ({ pausedAt: new Date() })) },
+        userRestriction: { findFirst: vi.fn(async () => null) },
       } as unknown as PrismaClient,
       events: { publishSpaceChange: vi.fn(async () => undefined) } as unknown as ThreadEvents,
       workerId: "worker-1",

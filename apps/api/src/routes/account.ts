@@ -32,7 +32,9 @@ import {
 } from "@rakazo/core";
 import { urlSite } from "@rakazo/core/egress";
 import {
+  accountAnnouncementsChangesScope,
   accountPreferencesChangesScope,
+  announcementsChangesScope,
   auditLogAccess,
   auditLogScope,
   commitBotUpdate,
@@ -99,6 +101,10 @@ const defaultAutoReviewPreference = { enabled: true, skipApprovals: false };
 export function accountRoutes(ctx: RouterContext) {
   const { deps, os, authed } = ctx;
   const releaseFreshness = createReleaseFreshness({ revision: deps.env?.gitSha });
+  const announcements = () => {
+    if (!deps.announcements) throw new ORPCError("NOT_FOUND");
+    return deps.announcements;
+  };
   const preferencesChanged = (userId: string) =>
     deps.events.publishSpaceChange?.(accountPreferencesChangesScope(userId), "preferences");
 
@@ -107,6 +113,19 @@ export function accountRoutes(ctx: RouterContext) {
       await requireAdmin(deps, context.actor.userId);
       return releaseFreshness();
     }),
+    announcements: {
+      active: authed.announcements.active.handler(({ context }) =>
+        announcements().active(context.actor.userId),
+      ),
+      dismiss: authed.announcements.dismiss.handler(async ({ context, input }) => {
+        await announcements().dismiss(context.actor.userId, input.id);
+        return { ok: true as const };
+      }),
+      appeal: authed.announcements.appeal.handler(async ({ context, input }) => {
+        await announcements().appeal(context.actor.userId, input.text);
+        return { ok: true as const };
+      }),
+    },
     aiConsent: {
       status: authed.aiConsent.status.handler(({ context, input }) =>
         aiConsentStatus(deps, context.actor, input),
@@ -481,7 +500,9 @@ export function accountRoutes(ctx: RouterContext) {
             | "pages"
             | "deploymentModel"
             | "preferences"
-            | "vault",
+            | "vault"
+            | "announcements"
+            | "announcementsAll",
         ): AsyncGenerator<{ spaceChange: SpaceChangeKind }> {
           if (!followSpaceChanges) return;
           let scope = spaceId;
@@ -501,6 +522,10 @@ export function accountRoutes(ctx: RouterContext) {
             scope = accountPreferencesChangesScope(userId);
           } else if (special === "vault") {
             scope = vaultChangesScope(userId);
+          } else if (special === "announcements") {
+            scope = accountAnnouncementsChangesScope(userId);
+          } else if (special === "announcementsAll") {
+            scope = announcementsChangesScope;
           }
           // The app re-reads what these cover only on signals, so a failure ends the stream and
           // the app reconnects and re-reads. Alerts keep flowing for a while first, so a lasting
@@ -509,14 +534,15 @@ export function accountRoutes(ctx: RouterContext) {
             for await (const spaceChange of followSpaceChanges(scope, signal)) {
               if (
                 special
-                  ? spaceChange === special
+                  ? spaceChange === (special === "announcementsAll" ? "announcements" : special)
                   : spaceChange !== "meetingCalendar" &&
                     spaceChange !== "nativeCalendar" &&
                     spaceChange !== "deviceWork" &&
                     spaceChange !== "pages" &&
                     spaceChange !== "deploymentModel" &&
                     spaceChange !== "preferences" &&
-                    spaceChange !== "vault"
+                    spaceChange !== "vault" &&
+                    spaceChange !== "announcements"
               )
                 yield { spaceChange };
             }
@@ -551,6 +577,8 @@ export function accountRoutes(ctx: RouterContext) {
             spaceChanges(signal, "preferences"),
             // Only provider logins change the vault behind the person's back.
             ...(credentialProviderOriginsFor(userId).length ? [spaceChanges(signal, "vault")] : []),
+            spaceChanges(signal, "announcements"),
+            spaceChanges(signal, "announcementsAll"),
             organizationChanges(signal),
           ),
         );
