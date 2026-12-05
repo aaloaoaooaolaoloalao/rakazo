@@ -1263,6 +1263,8 @@ export interface BackgroundJobPayloads {
     userId: string;
     message: Pick<TransactionalEmail, "subject" | "text" | "html" | "headers">;
   };
+  /** Revoke Composio connected accounts and trigger instances for every entity id of a deleted user. */
+  "account.composio-purge": { userId: string; entityIds: string[] };
 }
 
 /**

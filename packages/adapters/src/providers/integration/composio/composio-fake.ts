@@ -210,6 +210,8 @@ export class FakeComposioClient implements ComposioClient {
   readonly providerRevokes: string[] = [];
   readonly deletedAccountIds: string[] = [];
   readonly deletedWithRevokeOnDelete: string[] = [];
+  readonly triggerInstances: Array<{ id: string; connectedAccountId: string }> = [];
+  readonly deletedTriggerIds: string[] = [];
   revokeShouldFailForToolkit: string | null = null;
   readonly executions: Array<{
     userId: string;
@@ -352,6 +354,32 @@ export class FakeComposioClient implements ComposioClient {
   readonly authConfigs: ComposioClient["authConfigs"] = {
     list: async () => ({ items: [], nextCursor: null }),
   };
+
+  readonly triggerApi: NonNullable<ComposioClient["triggers"]> = {
+    listActive: async ({ connectedAccountIds, cursor }) => {
+      const wanted = new Set(connectedAccountIds);
+      const matches = this.triggerInstances.filter((trigger) =>
+        wanted.has(trigger.connectedAccountId),
+      );
+      const limit = 50;
+      const start = Number(cursor ?? 0);
+      const end = start + limit;
+      return {
+        items: matches.slice(start, end).map((trigger) => ({ id: trigger.id })),
+        nextCursor: end < matches.length ? String(end) : null,
+      };
+    },
+    delete: async (triggerId: string) => {
+      const index = this.triggerInstances.findIndex((trigger) => trigger.id === triggerId);
+      if (index < 0) throw notFound(`Trigger ${triggerId} not found`);
+      this.triggerInstances.splice(index, 1);
+      this.deletedTriggerIds.push(triggerId);
+    },
+  };
+
+  get triggers(): ComposioClient["triggers"] {
+    return this.triggerApi;
+  }
 
   async create(userId: string, config: ToolRouterCreateSessionConfig): Promise<ComposioSession> {
     this.created.push({ userId, config });

@@ -46,6 +46,7 @@ import {
   createTicketChangeNotifier,
   drainRuns,
   GraphileJobPublisher,
+  scheduleComposioAccountPurge,
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
   machineCleanupRecords,
@@ -518,9 +519,9 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     ...accountLifecycle,
     beforeDeleteUser: async (userId) => {
       if (stack.composio) {
-        await stack.composio
-          .purgeUserConnectedAccounts(userId)
-          .catch((error) => getLogger().error("account.delete.composio_purge_failed", error));
+        await scheduleComposioAccountPurge({ prisma, jobs }, userId).catch((error) =>
+          getLogger().error("account.delete.composio_purge_enqueue_failed", error),
+        );
       }
       await accountLifecycle.beforeDeleteUser(userId);
     },

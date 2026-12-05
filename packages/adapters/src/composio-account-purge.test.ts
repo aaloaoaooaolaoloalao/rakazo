@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ComposioConnector } from "./providers/integration/composio/composio-connector.js";
 import { FakeComposioClient as FakeClient } from "./providers/integration/composio/composio-fake.js";
 
@@ -17,6 +17,35 @@ function addAccount(fake: FakeClient, userId: string, toolkit: string) {
   return id;
 }
 
+describe("ComposioConnector.purgeComposioEntity", () => {
+  it("deletes trigger instances before revoking connected accounts", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    fake.triggerInstances.push({ id: "ti_gmail", connectedAccountId: gmail });
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.deletedTriggerIds).toEqual(["ti_gmail"]);
+    expect(fake.accounts).toEqual([]);
+  });
+
+  it("treats a missing trigger as already gone", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    fake.triggerInstances.push({ id: "ti_missing", connectedAccountId: gmail });
+    const deleted = fake.triggerApi.delete.bind(fake.triggerApi);
+    vi.spyOn(fake.triggerApi, "delete").mockImplementation(async (triggerId) => {
+      const error = Object.assign(new Error("not found"), { status: 404 });
+      if (triggerId === "ti_missing") throw error;
+      return deleted(triggerId);
+    });
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.accounts).toEqual([]);
+  });
+});
+
 describe("ComposioConnector.purgeUserConnectedAccounts", () => {
   it("revokes and deletes each connected account for the user", async () => {
     const fake = new FakeClient();
@@ -29,6 +58,30 @@ describe("ComposioConnector.purgeUserConnectedAccounts", () => {
     expect(fake.providerRevokes.sort()).toEqual([gmail, github].sort());
     expect(fake.deletedWithRevokeOnDelete.sort()).toEqual([gmail, github].sort());
     expect(fake.accounts.map((account) => account.id)).toEqual([`ca_user-2_GMAIL_2`]);
+  });
+
+  it("still deletes when revoke returns 404", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    vi.spyOn(fake.connectedAccounts, "revoke").mockImplementation(async () => {
+      throw Object.assign(new Error("not found"), { status: 404 });
+    });
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.deletedWithRevokeOnDelete).toEqual([gmail]);
+  });
+
+  it("still deletes when revoke returns 409", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    vi.spyOn(fake.connectedAccounts, "revoke").mockRejectedValue(
+      Object.assign(new Error("conflict"), { status: 409 }),
+    );
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.deletedWithRevokeOnDelete).toEqual([gmail]);
   });
 
   it("continues when revoke fails for one toolkit", async () => {

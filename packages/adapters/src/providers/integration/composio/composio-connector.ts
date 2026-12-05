@@ -120,6 +120,14 @@ export type ComposioClient = {
       nextCursor: string | null;
     }>;
   };
+  triggers?: {
+    listActive(query: {
+      connectedAccountIds: string[];
+      showDisabled?: boolean;
+      cursor?: string;
+    }): Promise<{ items: Array<{ id: string }>; nextCursor?: string | null }>;
+    delete(triggerId: string, requestOptions?: ComposioRequestOptions): Promise<void>;
+  };
 };
 
 const COMPOSIO_API_BASE = "https://backend.composio.dev/api/v3.1";
@@ -144,7 +152,12 @@ export function isComposioEnabled(apiKey: string | undefined): boolean {
 export interface ComposioProvider extends ManagedConnectorProvider {
   warmDirectory(): Promise<void>;
   listConnectedSlugs(userId: string): Promise<string[]>;
-  /** Revoke and delete every Composio connected account for this Rakazo user id. Best-effort. */
+  /**
+   * Revoke and delete every Composio connected account and trigger instance for this Composio
+   * entity id (a Rakazo user id or `organization:<id>`). Rejects when accounts cannot be listed.
+   */
+  purgeComposioEntity(entityId: string, signal?: AbortSignal): Promise<void>;
+  /** @deprecated Prefer purgeComposioEntity; swallows failures for callers that must not throw. */
   purgeUserConnectedAccounts(userId: string, signal?: AbortSignal): Promise<void>;
 }
 
@@ -969,20 +982,23 @@ export class ComposioConnector implements ComposioProvider {
    * mapped to this user id, then delete each row at Composio with revoke_on_delete.
    * Failures for one account do not block the rest or account deletion.
    */
-  async purgeUserConnectedAccounts(userId: string, signal?: AbortSignal): Promise<void> {
+  async purgeComposioEntity(entityId: string, signal?: AbortSignal): Promise<void> {
     const requestOptions = { signal };
-    let accounts: Array<{ id: string; toolkitSlug?: string }>;
+    const accounts = await this.listAllConnectedAccounts(entityId, requestOptions);
+    for (const account of accounts) {
+      await this.deleteTriggersForConnectedAccount(account.id, requestOptions);
+      await this.revokeAndDeleteConnectedAccount(account.id, account.toolkitSlug, requestOptions);
+    }
+  }
+
+  async purgeUserConnectedAccounts(userId: string, signal?: AbortSignal): Promise<void> {
     try {
-      accounts = await this.listAllConnectedAccounts(userId, requestOptions);
+      await this.purgeComposioEntity(userId, signal);
     } catch (error) {
-      getLogger().warn("account.delete.composio_list_failed", {
+      getLogger().warn("account.delete.composio_purge_failed", {
         "user.id": userId,
         error: sanitizeIntegrationError(error),
       });
-      return;
-    }
-    for (const account of accounts) {
-      await this.revokeAndDeleteConnectedAccount(account.id, account.toolkitSlug, requestOptions);
     }
   }
 
@@ -1043,6 +1059,112 @@ export class ComposioConnector implements ComposioProvider {
     });
   }
 
+  private async deleteTriggersForConnectedAccount(
+    accountId: string,
+    requestOptions?: ComposioRequestOptions,
+  ): Promise<void> {
+    let triggerIds: string[];
+    try {
+      triggerIds = await this.listTriggerIdsForAccount(accountId, requestOptions);
+    } catch (error) {
+      getLogger().warn("account.delete.composio_trigger_list_failed", {
+        "connected_account.id": accountId,
+        error: sanitizeIntegrationError(error),
+      });
+      return;
+    }
+    for (const triggerId of triggerIds) {
+      try {
+        await this.deleteTriggerInstance(triggerId, requestOptions);
+      } catch (error) {
+        if (isComposioNotFoundError(error)) continue;
+        getLogger().warn("account.delete.composio_trigger_delete_failed", {
+          "trigger.id": triggerId,
+          "connected_account.id": accountId,
+          error: sanitizeIntegrationError(error),
+        });
+      }
+    }
+  }
+
+  private async listTriggerIdsForAccount(
+    accountId: string,
+    requestOptions?: ComposioRequestOptions,
+  ): Promise<string[]> {
+    const client = await this.sdk();
+    if (client.triggers) {
+      const ids: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await client.triggers.listActive({
+          connectedAccountIds: [accountId],
+          showDisabled: true,
+          ...(cursor ? { cursor } : {}),
+        });
+        for (const item of page.items) {
+          const id = item.id?.trim();
+          if (id) ids.push(id);
+        }
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return ids;
+    }
+    if (!this.apiKey) return [];
+    const items = await collectPages(async (cursor) => {
+      const params = new URLSearchParams();
+      params.set("connected_account_ids", accountId);
+      params.set("show_disabled", "true");
+      params.set("limit", "50");
+      if (cursor) params.set("cursor", cursor);
+      const response = await fetch(
+        `${COMPOSIO_API_BASE}/trigger_instances/active?${params.toString()}`,
+        {
+          headers: { "x-api-key": this.apiKey ?? "" },
+          signal: requestOptions?.signal,
+        },
+      );
+      if (response.status === 404) return { items: [], cursor: undefined };
+      if (!response.ok) {
+        throw Object.assign(
+          new Error(`Composio trigger list failed with HTTP ${response.status}`),
+          { status: response.status },
+        );
+      }
+      const body = (await response.json()) as {
+        items?: Array<{ id?: string }>;
+        next_cursor?: string | null;
+      };
+      return {
+        items: body.items ?? [],
+        cursor: body.next_cursor ?? undefined,
+      };
+    }, MAX_ACCOUNT_PAGES);
+    return items.flatMap((item) => {
+      const id = item.id?.trim();
+      return id ? [id] : [];
+    });
+  }
+
+  private async deleteTriggerInstance(
+    triggerId: string,
+    requestOptions?: ComposioRequestOptions,
+  ): Promise<void> {
+    const client = await this.sdk();
+    if (client.triggers) {
+      await client.triggers.delete(triggerId, requestOptions);
+      return;
+    }
+    if (!this.apiKey) {
+      throw new Error("Composio API key is required to delete trigger instances");
+    }
+    await composioApiRequest(
+      this.apiKey,
+      "DELETE",
+      `/trigger_instances/manage/${encodeURIComponent(triggerId)}`,
+      requestOptions?.signal,
+    );
+  }
+
   private async revokeAndDeleteConnectedAccount(
     accountId: string,
     toolkitSlug: string | undefined,
@@ -1051,12 +1173,14 @@ export class ComposioConnector implements ComposioProvider {
     try {
       await this.revokeConnectedAccountAtProvider(accountId, requestOptions);
     } catch (error) {
-      if (isComposioNotFoundError(error)) return;
-      if (isComposioRevocationNotSupportedError(error)) {
-        getLogger().warn("account.delete.composio_revoke_unsupported", {
-          "connected_account.id": accountId,
-          ...(toolkitSlug ? { "toolkit.slug": toolkitSlug } : {}),
-        });
+      if (isComposioRevokeBenignError(error)) {
+        if (!isComposioNotFoundError(error)) {
+          getLogger().warn("account.delete.composio_revoke_skipped", {
+            "connected_account.id": accountId,
+            ...(toolkitSlug ? { "toolkit.slug": toolkitSlug } : {}),
+            error: sanitizeIntegrationError(error),
+          });
+        }
       } else {
         getLogger().warn("account.delete.composio_revoke_failed", {
           "connected_account.id": accountId,
@@ -1174,11 +1298,13 @@ async function composioApiRequest(
   }
 }
 
-function isComposioRevocationNotSupportedError(error: unknown): boolean {
+/** Revoke responses that mean upstream OAuth is already gone or cannot be revoked programmatically. */
+function isComposioRevokeBenignError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
+  if (isComposioNotFoundError(error)) return true;
   const candidate = error as { status?: unknown; statusCode?: unknown; message?: unknown };
   const status = candidate.status ?? candidate.statusCode;
-  if (status === 400) return true;
+  if (status === 400 || status === 409) return true;
   const message = String(
     candidate.message ?? (error instanceof Error ? error.message : error),
   ).toLowerCase();

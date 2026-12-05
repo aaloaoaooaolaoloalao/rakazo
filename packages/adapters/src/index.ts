@@ -97,6 +97,7 @@ export * from "./email/inbound-email.js";
 export * from "./email/lifecycle-email.js";
 export * from "./graphile-task-guard.js";
 export * from "./ingress/ingress-factory.js";
+export * from "./integrations/composio-account-purge.js";
 export * from "./integrations/connection-cleanup.js";
 export {
   connectedContext,
