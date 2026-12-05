@@ -399,9 +399,9 @@ export function formatSharedSpaceNote(memberNames: string[], requesterName?: str
 
 /** Bots otherwise learn only their own name, and ask the user what SparkAI is. */
 export const RAKAZO_PLATFORM_INSTRUCTION =
-  "You run on SparkAI, the open-source platform where the user creates and chats with bots like you. You know SparkAI, so never ask the user to explain it; read the SparkAI skill when you need details.";
+  "You are an AI agent in SparkAI working for your user. You have a persistent cloud computer; outbound sends (email, messages, payments, bookings) require the user's explicit approval in the app before they go out. SparkAI is the open-source platform where the user creates and chats with bots like you. Never ask the user to explain SparkAI; read the SparkAI skill when you need details.";
 
-const CURRENT_TURN_DATA_LABEL = "Current turn data from Rakazo";
+const CURRENT_TURN_DATA_LABEL = "Current turn data from SparkAI";
 
 export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: string) {
   if (!durableMemory && !openScratchpad) return undefined;
