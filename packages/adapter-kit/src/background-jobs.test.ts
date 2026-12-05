@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  composioAccountPurgeJob,
+  composioAccountPurgeJobKey,
+  COMPOSIO_ACCOUNT_PURGE_MAX_ATTEMPTS,
   connectionCleanupJob,
   connectionCleanupJobKey,
   dispatchBackgroundJob,
@@ -64,6 +67,7 @@ function handlers(): BackgroundJobHandlers {
     "media.poll": vi.fn(async () => undefined),
     "push.receipt": vi.fn(async () => undefined),
     "email.lifecycle": vi.fn(async () => undefined),
+    "account.composio-purge": vi.fn(async () => undefined),
   };
 }
 
@@ -85,6 +89,21 @@ describe("background job contracts", () => {
     expect(() =>
       parseBackgroundJob("memory.purge-history", { ...payload, connectionIdentity: undefined }),
     ).toThrow();
+  });
+
+  it("validates and dispatches Composio account purge jobs", async () => {
+    const payload = { userId: "user-1", entityIds: ["user-1", "organization:org-1"] };
+    const job = composioAccountPurgeJob(payload);
+    expect(job).toMatchObject({
+      name: "account.composio-purge",
+      payload,
+      replaceKey: composioAccountPurgeJobKey("user-1"),
+      maxAttempts: COMPOSIO_ACCOUNT_PURGE_MAX_ATTEMPTS,
+    });
+    const target = handlers();
+    await dispatchBackgroundJob(target, job.name, job.payload);
+    expect(target["account.composio-purge"]).toHaveBeenCalledWith(payload);
+    expect(() => parseBackgroundJob("account.composio-purge", { userId: "user-1", entityIds: [] })).toThrow();
   });
 
   it("dispatches a chat message's backup job with the attempt it is on", async () => {

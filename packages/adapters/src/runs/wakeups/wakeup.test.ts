@@ -41,6 +41,7 @@ function handlers(): BackgroundJobHandlers {
     "messaging.deliver": vi.fn(async () => undefined),
     "messaging.progress": vi.fn(async () => undefined),
     "secret.cleanup": vi.fn(async () => undefined),
+    "account.composio-purge": vi.fn(async () => undefined),
     "messaging.credential-cleanup": vi.fn(async () => undefined),
     "connection.cleanup": vi.fn(async () => undefined),
     "connection.hosted-sign-in-cleanup": vi.fn(async () => undefined),

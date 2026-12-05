@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ComposioConnector } from "./providers/integration/composio/composio-connector.js";
 import { FakeComposioClient as FakeClient } from "./providers/integration/composio/composio-fake.js";
 
@@ -16,6 +16,35 @@ function addAccount(fake: FakeClient, userId: string, toolkit: string) {
   });
   return id;
 }
+
+describe("ComposioConnector.purgeComposioEntity", () => {
+  it("deletes trigger instances before revoking connected accounts", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    fake.triggerInstances.push({ id: "ti_gmail", connectedAccountId: gmail });
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.deletedTriggerIds).toEqual(["ti_gmail"]);
+    expect(fake.accounts).toEqual([]);
+  });
+
+  it("treats a missing trigger as already gone", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    fake.triggerInstances.push({ id: "ti_missing", connectedAccountId: gmail });
+    const deleted = fake.triggerApi.delete.bind(fake.triggerApi);
+    vi.spyOn(fake.triggerApi, "delete").mockImplementation(async (triggerId) => {
+      const error = Object.assign(new Error("not found"), { status: 404 });
+      if (triggerId === "ti_missing") throw error;
+      return deleted(triggerId);
+    });
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.accounts).toEqual([]);
+  });
+});
 
 describe("ComposioConnector.purgeUserConnectedAccounts", () => {
   it("revokes and deletes each connected account for the user", async () => {

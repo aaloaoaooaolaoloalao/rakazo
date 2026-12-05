@@ -63,8 +63,11 @@ import {
   deviceInvocationDue,
   expireDeviceInvocation,
 } from "../../devices/execution/device-invocations.js";
+import { retryComposioAccountPurge } from "../../integrations/composio-account-purge.js";
 import { retryConnectionCleanup } from "../../integrations/connection-cleanup.js";
 import type { ConnectorRegistry } from "../../integrations/connector-registry.js";
+import type { ComposioProvider } from "../../providers/integration/composio/composio-connector.js";
+import { prepareManagedConnectorForTransaction } from "../../integrations/integration-provider-settings.js";
 import { pollMediaVideo } from "../../media/media-video-poll.js";
 import {
   abandonRetainedConversation,
@@ -304,6 +307,20 @@ export function createBackgroundJobHandlers(deps: {
     }),
     "secret.cleanup": async (cleanup) => {
       await retrySecretCleanup(cleanupDeps, cleanup);
+    },
+    "account.composio-purge": async (payload, _execution, attempt) => {
+      const configured = deps.connectors?.managed("composio");
+      if (!configured) return;
+      const prepared = await prepareManagedConnectorForTransaction(configured);
+      const provider = prepared.provider as ComposioProvider | undefined;
+      if (!provider) {
+        throw new RetryJobLaterError(10 * 60_000, {
+          cause: new Error("Composio has no credentials to purge connected accounts with"),
+        });
+      }
+      await runAsSystem("revoke Composio data for a deleted account", () =>
+        retryComposioAccountPurge(provider, payload, attempt),
+      );
     },
     "connection.cleanup": asOwner(
       async (payload: BackgroundJobPayloads["connection.cleanup"]) => payload,

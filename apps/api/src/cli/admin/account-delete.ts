@@ -10,6 +10,8 @@ import {
   PostgresRealtimeFanout,
   RunJobPublisher,
   RunStarter,
+  isComposioEnabled,
+  scheduleComposioAccountPurge,
   SpaceMemoryProviderResolver,
   UserDevices,
   userDeviceForwardSecret,
@@ -116,6 +118,10 @@ async function deleteAccount(
         provider && createBillingService({ prisma, provider, realtime, webOrigin: env.webOrigin }),
       pushTokens,
       workActivities,
+      scheduleComposioAccountPurge: isComposioEnabled(env.composioApiKey)
+        ? (targetUserId) =>
+            scheduleComposioAccountPurge({ prisma, jobs }, targetUserId).then(() => undefined)
+        : undefined,
       spaceDeletion: {
         prisma,
         sandbox,

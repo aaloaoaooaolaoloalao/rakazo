@@ -187,6 +187,10 @@ const payloadSchemas = {
       headers: z.record(z.string(), z.string()).optional(),
     }),
   }),
+  "account.composio-purge": z.object({
+    userId: z.string().min(1),
+    entityIds: z.array(z.string().min(1)).min(1),
+  }),
 } satisfies { [Name in BackgroundJobName]: z.ZodType<BackgroundJobPayloads[Name]> };
 
 /** Durable Graphile task identifiers for every background job handler. */
@@ -663,5 +667,23 @@ export function lifecycleEmailJob(
     replaceKey: `email.lifecycle:${payload.kind}:${payload.userId}:${payload.organizationId}`,
     queueName: `email.lifecycle:${payload.userId}`,
     maxAttempts: LIFECYCLE_EMAIL_MAX_ATTEMPTS,
+  };
+}
+
+export function composioAccountPurgeJobKey(userId: string): string {
+  return `account.composio-purge:${userId}`;
+}
+
+/** Tries of one account's Composio purge before it is given up and reported. */
+export const COMPOSIO_ACCOUNT_PURGE_MAX_ATTEMPTS = 20;
+
+export function composioAccountPurgeJob(
+  payload: BackgroundJobPayloads["account.composio-purge"],
+): BackgroundJob {
+  return {
+    name: "account.composio-purge",
+    payload,
+    replaceKey: composioAccountPurgeJobKey(payload.userId),
+    maxAttempts: COMPOSIO_ACCOUNT_PURGE_MAX_ATTEMPTS,
   };
 }
