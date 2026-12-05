@@ -23,6 +23,9 @@ import {
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import type { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { createRunExecutor } from "../executor/executor.js";
+import { RoutedPushProvider } from "../../apns.js";
+import { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { MemoryPushTokenStore } from "../../notifications/push-token-store.test-support.js";
 import { createBackgroundJobHandlers } from "./background-job-handlers.js";
 
 vi.mock("../../memory/conversation-memory.js", () => ({
@@ -734,6 +737,23 @@ describe("memory.retain-turn", () => {
       "run-1",
       expect.objectContaining({ generation: 3 }),
     );
+  });
+});
+
+describe("push.receipt job", () => {
+  it("checks Expo receipts when notifications are routed", async () => {
+    const tokens = new MemoryPushTokenStore();
+    const expo = new ExpoPushProvider(tokens);
+    const routed = new RoutedPushProvider(expo, tokens);
+    const checkReceipt = vi.spyOn(expo, "checkReceipt").mockResolvedValue(undefined);
+    const handlers = createBackgroundJobHandlers({
+      notifications: routed,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    const payload = { userId: "user-1", ticketId: "ticket-1", tokenDigest: "digest" };
+
+    await handlers["push.receipt"](payload);
+
+    expect(checkReceipt).toHaveBeenCalledWith(payload);
   });
 });
 

@@ -9,6 +9,7 @@ import type {
   JobPublisher,
   JobQueueOrder,
   MediaGenerationProvider,
+  NotificationProvider,
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
@@ -75,7 +76,7 @@ import type { MemoryProviderResolver } from "../../memory/memory-provider-factor
 import { settleInboundMessage } from "../../messaging/intake/settle-inbound.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { TeamChat } from "../../messaging/team-chat/team-chat.js";
-import type { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { pushReceiptChecker } from "../../notifications/push-receipt-checker.js";
 import { pollPurchase } from "../../payments/purchase-poll.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
@@ -138,7 +139,7 @@ export function createBackgroundJobHandlers(deps: {
   cloudAgent?: CloudAgentConnection | null;
   userCloudAgents?: UserCloudAgents;
   paymentWallet?: PaymentWalletProvider | null;
-  notifications?: ExpoPushProvider;
+  notifications?: NotificationProvider;
   mediaGeneration?: MediaGenerationProvider;
   maxUploadSizeBytes?: number;
   /** Sends a lifecycle mail; absent where account mail is not configured, and the job is dropped. */
@@ -149,6 +150,7 @@ export function createBackgroundJobHandlers(deps: {
   /** Derives each task callback's signing secret; see `taskCallbackRootKey`. Absent sends none. */
   taskCallbackRootKey?: string;
 }): BackgroundJobHandlers {
+  const pushReceipts = pushReceiptChecker(deps.notifications);
   const delivery = deps.messagingDelivery;
   const cleanupDeps = { prisma: deps.prisma, secrets: deps.secretStore };
   const run = ({ runId }: { runId: string }) =>
@@ -529,7 +531,7 @@ export function createBackgroundJobHandlers(deps: {
     }),
     // A receipt belongs to a device's push token, not to a Space.
     "push.receipt": async (payload) => {
-      await runAsSystem("check a push receipt", () => deps.notifications?.checkReceipt(payload));
+      await runAsSystem("check a push receipt", () => pushReceipts?.checkReceipt(payload));
     },
     // The mail belongs to an account, not to a Space.
     "email.lifecycle": async (payload) => {

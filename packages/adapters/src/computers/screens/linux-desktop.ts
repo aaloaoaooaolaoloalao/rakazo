@@ -135,11 +135,14 @@ export class LinuxDesktop {
       throw new ComputerScreenUnavailableError();
     }
     if (result.code !== 0) {
-      if (result.stderr?.trim()) throw new Error(result.stderr);
+      const stderr = result.stderr?.trim();
       const output = result.stdout.trim().split("\n").at(-1)?.slice(0, 300);
-      throw new Error("computer desktop operation failed", {
-        cause: new Error(output ? `exit ${result.code}: ${output}` : `exit ${result.code}`),
-      });
+      const detail = stderr
+        ? `exit ${result.code}: ${stderr.split("\n")[0]?.slice(0, 300)}`
+        : output
+          ? `exit ${result.code}: ${output}`
+          : `exit ${result.code}`;
+      throw new Error("computer desktop operation failed", { cause: new Error(detail) });
     }
     return result.stdout;
   }

@@ -123,6 +123,19 @@ describe("LinuxDesktop.connectScreen", () => {
     expect(error.message).toBe("computer desktop operation failed");
     expect(error.cause.message).toBe("exit 137");
   });
+
+  it("includes stderr in a desktop command failure cause", async () => {
+    const desktop = new LinuxDesktop(
+      host({ code: 1, stdout: "ignored line\n", stderr: "desktop startup failed\n" }),
+    );
+
+    const error = await desktop
+      .connectScreen(computer, { view: "stream" }, context)
+      .catch((caught) => caught);
+
+    expect(error.message).toBe("computer desktop operation failed");
+    expect(error.cause.message).toBe("exit 1: desktop startup failed");
+  });
 });
 
 describe("LinuxDesktop.stopBrowsers", () => {
@@ -176,6 +189,9 @@ describe("screen startup", () => {
       .catch((failure: unknown) => failure);
 
     expect(error).not.toBeInstanceOf(ComputerScreenUnavailableError);
-    expect(error).toMatchObject({ message: "app exited\n" });
+    expect(error).toMatchObject({
+      message: "computer desktop operation failed",
+      cause: { message: "exit 77: app exited" },
+    });
   });
 });

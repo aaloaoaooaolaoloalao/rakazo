@@ -353,7 +353,7 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     }
     if (context && isSandboxMaintenanceOperation(context)) return error;
     this.drop(id, desktop);
-    await this.connect(id);
+    await this.connect(id, true);
     return new Error("computer was not running and has been resumed; try again");
   }
 
