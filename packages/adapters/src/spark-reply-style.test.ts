@@ -4,6 +4,7 @@ import {
   progressReplyGuidance,
   runReplyGuidance,
 } from "./runs/assembly/run-replies.prompt.js";
+import { SPARKAI_AGENT_IDENTITY } from "./product-agent-identity.js";
 import {
   SPARK_CONCISE_REPLY_GUIDANCE,
   sparkConciseReplyGuidanceForTrigger,
@@ -12,6 +13,7 @@ import {
 
 describe("spark reply style", () => {
   it("includes concise guidance in default bot fallback prompts", () => {
+    expect(sparkDefaultBotSystemPrompt(true)).toContain(SPARKAI_AGENT_IDENTITY);
     expect(sparkDefaultBotSystemPrompt(true)).toContain(SPARK_CONCISE_REPLY_GUIDANCE);
     expect(sparkDefaultBotSystemPrompt(false)).toContain("sandbox filesystem");
   });

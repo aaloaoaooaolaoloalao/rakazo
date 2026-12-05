@@ -1,4 +1,8 @@
 export const JA_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "ご参加ありがとうございます。",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI は永続的なクラウドコンピュータ上で AI エージェントを使えます。役割ごとに複数のエージェントを動かせ、承認なしでは何も送信されません。",
+  "— The SparkAI team": "— SparkAI チーム",
+
   "Hi {name},": "{name}さん",
   "Hi there,": "こんにちは",
   "Verify your SparkAI email": "SparkAIのメールアドレスを確認してください",
@@ -19,7 +23,7 @@ export const JA_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "SparkAIアカウントの削除を確認",
   "Enter this code in SparkAI to delete your account:":
     "アカウントを削除するには、SparkAIで次のコードを入力してください:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "このコードの有効期限は10分です。削除をリクエストした覚えがない場合は、このメールを無視してください。",
   "Your SparkAI confirmation code": "SparkAIの確認コード",
   "Enter this code in SparkAI to confirm it's you:":

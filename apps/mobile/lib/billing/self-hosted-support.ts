@@ -8,8 +8,15 @@ import { openExternalUrl } from "../platform/open-url";
 
 const ASKED_KEY = "rakazo.self-hosted-support-asked";
 // Redirects on the website, so the payment pages can change without an app release.
-const SUPPORTER_URL = "https://rakazo.com/supporter";
-const PRIORITY_SUPPORT_URL = "https://rakazo.com/priority-support";
+const SUPPORTER_PATH = "/supporter";
+const PRIORITY_SUPPORT_PATH = "/priority-support";
+
+function billingWebUrl(path: string): string {
+  const base = currentApiBase()
+    .replace(/\/api\/?$/, "")
+    .replace(/\/$/, "");
+  return `${base}${path}`;
+}
 
 let asked = false;
 
@@ -19,13 +26,16 @@ export function selfHosted(): boolean {
 
 export function showSelfHostedSupport(): void {
   Alert.alert(
-    t`Support Rakazo`,
-    t`Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help.`,
+    t`Support SparkAI`,
+    t`SparkAI is free to self-host. If you'd like to support it, open billing in the app for help.`,
     [
-      { text: t`Support for $25 / month`, onPress: () => void openExternalUrl(SUPPORTER_URL) },
+      {
+        text: t`Support for $25 / month`,
+        onPress: () => void openExternalUrl(billingWebUrl(SUPPORTER_PATH)),
+      },
       {
         text: t`Priority support for $100 / month`,
-        onPress: () => void openExternalUrl(PRIORITY_SUPPORT_URL),
+        onPress: () => void openExternalUrl(billingWebUrl(PRIORITY_SUPPORT_PATH)),
       },
       { text: t`Not now`, style: "cancel" },
     ],

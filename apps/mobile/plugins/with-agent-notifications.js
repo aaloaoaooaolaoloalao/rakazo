@@ -38,7 +38,7 @@ function addNotificationExtension(project, root, config) {
   fs.copyFileSync(SOURCE, path.join(directory, "NotificationService.swift"));
   fs.writeFileSync(
     path.join(directory, "Info.plist"),
-    INFO_PLIST.replace("__DISPLAY_NAME__", xmlText(config.name ?? "Rakazo")),
+    INFO_PLIST.replace("__DISPLAY_NAME__", xmlText(config.name ?? "SparkAI")),
   );
   fs.writeFileSync(path.join(directory, `${TARGET}.entitlements`), ENTITLEMENTS);
 

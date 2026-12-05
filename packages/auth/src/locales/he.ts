@@ -18,12 +18,16 @@ export const HE_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "אישור מחיקת החשבון שלך ב-SparkAI",
   "Enter this code in SparkAI to delete your account:":
     "יש להזין את הקוד הזה ב-SparkAI כדי למחוק את החשבון שלך:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
-    "הקוד יפוג בעוד עשר דקות. אם לא ביקשת למחוק את החשבון, אפשר להתעלם מהאימייל הזה.",
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
+    "הקוד תקף לעשר דקות בלבד. מחיקת החשבון מוחקת לצמיתות את הבוטים, ההודעות והמחשב בענן שלך. אם לא ביקשתם למחוק את החשבון — התעלמו מהאימייל הזה.",
   "Your SparkAI confirmation code": "קוד האישור שלך ל-SparkAI",
   "Enter this code in SparkAI to confirm it's you:":
     "יש להזין את הקוד הזה ב-SparkAI כדי לאשר שזה באמת את/ה:",
   "Welcome to SparkAI": "ברוכים הבאים ל-SparkAI",
+  "We're glad you're here.": "שמחים שהצטרפתם.",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.":
+    "ב-SparkAI יש לכם סוכני AI על מחשב ענן קבוע. אפשר להריץ כמה סוכנים לתפקידים שונים, ושום דבר לא נשלח בלי האישור שלכם.",
+  "— The SparkAI team": "— צוות SparkAI",
   "Welcome to SparkAI. The people who get the most out of it do three things:":
     "ברוכים הבאים ל-SparkAI. מי שמפיקים ממנו הכי הרבה עושים שלושה דברים:",
   "Get the apps": "להוריד את האפליקציות",

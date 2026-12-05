@@ -256,10 +256,11 @@ describe("email languages", () => {
     expect((await passwordResetEmail(user, "https://example.test/r", "es")).text).toContain(
       "Hola, Ana:",
     );
-    const english = await welcomeEmail(user, "https://example.test/u");
-    expect(english.subject).toBe("Test subject");
+    const english = await welcomeEmail(user, "https://example.test/u", "en", "https://example.test");
+    expect(english.subject).toBe("Welcome to SparkAI");
     expect(english.text).toContain("Hi Ana,");
-    expect(english.text).toContain("Test apps iPhone");
+    expect(english.text).toContain("persistent cloud computer");
+    expect(english.html).toContain('href="https://example.test"');
   });
 
   it("names a Space invitation's Space, never an organization, in every language", async () => {

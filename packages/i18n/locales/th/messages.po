@@ -1006,8 +1006,8 @@ msgid "A sandbox limits access to your computer for added security. Using {hostL
 msgstr "แซนด์บ็อกซ์จำกัดการเข้าถึงคอมพิวเตอร์ของคุณเพื่อความปลอดภัยที่มากขึ้น การใช้ {hostLabel} ช่วยให้บอททำงานกับไฟล์และเครื่องมือในเครื่องของคุณได้"
 
 #: apps/mobile/app/paywall.tsx
-msgid "A subscription is required to use Rakazo."
-msgstr "ต้องสมัครใช้งานเพื่อใช้ Rakazo"
+msgid "A subscription is required to use SparkAI."
+msgstr "ต้องสมัครใช้งานเพื่อใช้ SparkAI"
 
 #: apps/mobile/lib/bots/bot-template-copy.ts
 #: apps/web/src/components/bot-templates/bot-template-copy.ts
@@ -1537,8 +1537,8 @@ msgid "Allow once"
 msgstr "อนุญาตครั้งเดียว"
 
 #: apps/web/src/lib/calls/dictation.ts
-msgid "Allow Rakazo to use Speech Recognition and the microphone in System Settings."
-msgstr "อนุญาตให้ Rakazo ใช้การจดจำเสียงพูดและไมโครโฟนในการตั้งค่าระบบ"
+msgid "Allow SparkAI to use Speech Recognition and the microphone in System Settings."
+msgstr "อนุญาตให้ SparkAI ใช้การจดจำเสียงพูดและไมโครโฟนในการตั้งค่าระบบ"
 
 #: apps/mobile/lib/calls/call-session.ts
 #: apps/mobile/lib/composer/composer-dictation.ts
@@ -2871,8 +2871,8 @@ msgstr "เลือกโฟลเดอร์"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
 #: apps/web/src/components/billing/SubscriptionGate.tsx
-msgid "Choose how to use Rakazo"
-msgstr "เลือกวิธีใช้งาน Rakazo"
+msgid "Choose how to use SparkAI"
+msgstr "เลือกวิธีใช้งาน SparkAI"
 
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 msgid "Choose your {home} folder, or a backup of it."
@@ -3383,8 +3383,8 @@ msgstr "เชื่อมต่อ AI"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/run-error.ts
-msgid "Connect your own API key in Models or choose Rakazo credits in Billing."
-msgstr "เชื่อมต่อ API key ของคุณในหน้าโมเดล หรือเลือกเครดิต Rakazo ในหน้าการเรียกเก็บเงิน"
+msgid "Connect your own API key in Models or choose SparkAI credits in Billing."
+msgstr "เชื่อมต่อ API key ของคุณในหน้าโมเดล หรือเลือกเครดิต SparkAI ในหน้าการเรียกเก็บเงิน"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/plugin-catalog.ts
@@ -5988,8 +5988,8 @@ msgid "Ends {day}"
 msgstr "สิ้นสุด {day}"
 
 #: apps/web/src/pages/shell/composer/github-star-prompt.tsx
-msgid "Enjoying Rakazo?"
-msgstr "ชอบ Rakazo ไหม"
+msgid "Enjoying SparkAI?"
+msgstr "ชอบ SparkAI ไหม"
 
 #: packages/i18n/src/user-error.ts
 msgid "Enter a password"
@@ -6793,7 +6793,7 @@ msgstr "ทีมของคุณมีกี่คน"
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
 msgid "How did you hear about us?"
-msgstr "รู้จัก Rakazo ได้อย่างไร"
+msgstr "รู้จัก SparkAI ได้อย่างไร"
 
 #: apps/mobile/components/routines/routine-schedule-editor.tsx
 #: apps/web/src/pages/routines/RoutineSchedule.tsx
@@ -6815,8 +6815,8 @@ msgstr "วิธีอัปเกรด"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
-msgid "How will you use Rakazo?"
-msgstr "คุณจะใช้ Rakazo อย่างไร"
+msgid "How will you use SparkAI?"
+msgstr "คุณจะใช้ SparkAI อย่างไร"
 
 #: apps/mobile/components/models/compatible-endpoint-form.tsx
 msgid "http://127.0.0.1:8000/v1"
@@ -6952,8 +6952,8 @@ msgid "In use"
 msgstr "ใช้งานอยู่"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "เข้าสู่ระบบในเบราว์เซอร์ แล้ววางรหัสนี้เมื่อระบบขอ จากนั้นกลับมาที่ Rakazo"
+msgid "In your browser, sign in and paste this code when asked. Then return to SparkAI."
+msgstr "เข้าสู่ระบบในเบราว์เซอร์ แล้ววางรหัสนี้เมื่อระบบขอ จากนั้นกลับมาที่ SparkAI"
 
 #: apps/web/src/pages/settings/BillingSettingsPanel.tsx
 msgid "Inactive"
@@ -8849,8 +8849,8 @@ msgid "Not on an HTTPS site"
 msgstr "ไม่ใช่ไซต์ HTTPS"
 
 #: apps/web/src/pages/plugins/source-form.tsx
-msgid "Not reviewed by Rakazo. Only add it if you trust this address."
-msgstr "Rakazo ยังไม่ได้ตรวจสอบ เพิ่มเฉพาะเมื่อคุณเชื่อถือที่อยู่นี้"
+msgid "Not reviewed by SparkAI. Only add it if you trust this address."
+msgstr "SparkAI ยังไม่ได้ตรวจสอบ เพิ่มเฉพาะเมื่อคุณเชื่อถือที่อยู่นี้"
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -9150,8 +9150,8 @@ msgstr "เปิดรูปภาพที่ {0} จาก {1}"
 #: apps/web/src/pages/auth/JoinOrganization.tsx
 #: apps/web/src/pages/auth/Redeem.tsx
 #: apps/web/src/pages/SharedPage.tsx
-msgid "Open Rakazo"
-msgstr "เปิด Rakazo"
+msgid "Open SparkAI"
+msgstr "เปิด SparkAI"
 
 #: apps/web/src/components/models/SubscriptionSignInSteps.tsx
 msgid "Open settings"
@@ -9898,27 +9898,27 @@ msgstr "อ้างถึงส่วนที่เลือก"
 #: apps/web/src/pages/settings/AccountSettingsOverlay.tsx
 #: apps/web/src/pages/shell/bots/agent-import.tsx
 #: apps/web/src/pages/shell/bots/avatar-studio-popover.tsx
-msgid "Rakazo"
-msgstr "Rakazo"
+msgid "SparkAI"
+msgstr "SparkAI"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/mobile/components/models/model-role-settings.tsx
 #: apps/web/src/pages/model-settings/ModelRoleSettings.tsx
 #: apps/web/src/pages/onboarding/use-onboarding-model.ts
-msgid "Rakazo credits"
-msgstr "เครดิต Rakazo"
+msgid "SparkAI credits"
+msgstr "เครดิต SparkAI"
 
 #: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
-msgstr "Rakazo โฮสต์เองได้ฟรี หากคุณต้องการสนับสนุน ผู้สมัครสมาชิกสามารถส่งอีเมลไปที่ support@rakazo.com เพื่อขอความช่วยเหลือได้"
+msgid "SparkAI is free to self-host. If you'd like to support it, open billing in the app for help."
+msgstr "SparkAI โฮสต์เองได้ฟรี หากคุณต้องการสนับสนุน ผู้สมัครสมาชิกสามารถส่งอีเมลไปที่ the app เพื่อขอความช่วยเหลือได้"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-msgid "rakazo-shared and IDs starting with bot- are reserved for Rakazo."
-msgstr "rakazo-shared และ ID ที่ขึ้นต้นด้วย bot- สงวนไว้สำหรับ Rakazo"
+msgid "rakazo-shared and IDs starting with bot- are reserved for SparkAI."
+msgstr "rakazo-shared และ ID ที่ขึ้นต้นด้วย bot- สงวนไว้สำหรับ SparkAI"
 
 #: apps/mobile/app/(settings)/account.tsx
-msgid "Rate Rakazo"
-msgstr "ให้คะแนน Rakazo"
+msgid "Rate SparkAI"
+msgstr "ให้คะแนน SparkAI"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -9981,8 +9981,8 @@ msgid "Recall from banks"
 msgstr "เรียกคืนจากแบงก์"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
-msgid "Recall from this peer; save to Rakazo’s own peers."
-msgstr "เรียกคืนจากเพียร์นี้ บันทึกไปยังเพียร์ของ Rakazo เอง"
+msgid "Recall from this peer; save to SparkAI’s own peers."
+msgstr "เรียกคืนจากเพียร์นี้ บันทึกไปยังเพียร์ของ SparkAI เอง"
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "Recall only"
@@ -10742,8 +10742,8 @@ msgstr "กลับไปที่กล่องจดหมาย"
 
 #: apps/web/src/pages/integrations/ConnectionCallback.tsx
 #: apps/web/src/pages/integrations/McpOAuthCallback.tsx
-msgid "Return to Rakazo"
-msgstr "กลับไปที่ Rakazo"
+msgid "Return to SparkAI"
+msgstr "กลับไปที่ SparkAI"
 
 #. placeholder {0}: bot.name
 #: apps/web/src/pages/shell/bots/bot-export-picker.tsx
@@ -11736,8 +11736,8 @@ msgstr "เข้าสู่ระบบ {0} อีกครั้ง"
 
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/pages/auth/Auth.tsx
-msgid "Sign in to Rakazo"
-msgstr "เข้าสู่ระบบ Rakazo"
+msgid "Sign in to SparkAI"
+msgstr "เข้าสู่ระบบ SparkAI"
 
 #: apps/web/src/components/computers/ComputerDeviceSettings.tsx
 msgid "Sign in to the desktop app on a computer to let your bots use it."
@@ -11767,8 +11767,8 @@ msgid "Sign up"
 msgstr "สมัครใช้งาน"
 
 #: apps/mobile/app/sign-in.tsx
-msgid "Sign up for Rakazo"
-msgstr "สมัครใช้งาน Rakazo"
+msgid "Sign up for SparkAI"
+msgstr "สมัครใช้งาน SparkAI"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -12136,8 +12136,8 @@ msgid "Start the connection from your MCP client."
 msgstr "เริ่มการเชื่อมต่อจากไคลเอนต์ MCP ของคุณ"
 
 #: apps/mobile/app/paywall.tsx
-msgid "Start using Rakazo"
-msgstr "เริ่มใช้ Rakazo"
+msgid "Start using SparkAI"
+msgstr "เริ่มใช้ SparkAI"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12307,8 +12307,8 @@ msgstr "การสนับสนุน $25 / เดือน"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Support Rakazo"
-msgstr "สนับสนุน Rakazo"
+msgid "Support SparkAI"
+msgstr "สนับสนุน SparkAI"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
@@ -12446,12 +12446,12 @@ msgid "Test connection"
 msgstr "ทดสอบการเชื่อมต่อ"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
-msgstr "ขอบคุณที่เป็นผู้ใช้รุ่นแรก การรัน Rakazo บนคลาวด์มีค่าใช้จ่ายจริง ตอนนี้จึงเป็นบริการแบบชำระเงิน แต่ยังใช้ฟรีได้หากคุณ<0>โฮสต์เอง</0>"
+msgid "Thanks for being an early user. Running SparkAI in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
+msgstr "ขอบคุณที่เป็นผู้ใช้รุ่นแรก การรัน SparkAI บนคลาวด์มีค่าใช้จ่ายจริง ตอนนี้จึงเป็นบริการแบบชำระเงิน แต่ยังใช้ฟรีได้หากคุณ<0>โฮสต์เอง</0>"
 
 #: apps/mobile/app/paywall.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
-msgstr "ขอบคุณที่เป็นผู้ใช้รุ่นแรก การรัน Rakazo บนคลาวด์มีค่าใช้จ่ายจริง ตอนนี้จึงเป็นบริการแบบชำระเงิน แต่ยังใช้ฟรีได้หากคุณโฮสต์เอง"
+msgid "Thanks for being an early user. Running SparkAI in the cloud has real costs, so it's now paid. It's still free if you self-host."
+msgstr "ขอบคุณที่เป็นผู้ใช้รุ่นแรก การรัน SparkAI บนคลาวด์มีค่าใช้จ่ายจริง ตอนนี้จึงเป็นบริการแบบชำระเงิน แต่ยังใช้ฟรีได้หากคุณโฮสต์เอง"
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
@@ -12463,16 +12463,16 @@ msgid "That doesn’t look like a URL"
 msgstr "ดูเหมือนจะไม่ใช่ URL"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "That isn't a bot export from Rakazo."
-msgstr "นี่ไม่ใช่ไฟล์ส่งออกบอทจาก Rakazo"
+msgid "That isn't a bot export from SparkAI."
+msgstr "นี่ไม่ใช่ไฟล์ส่งออกบอทจาก SparkAI"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
 msgstr "นี่ไม่ใช่ไฟล์ส่งออกของ Grok Bot ให้วางคำตอบทั้งหมดของบอท"
 
 #: apps/mobile/lib/api/endpoint.ts
-msgid "That URL did not look like a Rakazo server"
-msgstr "URL นี้ดูเหมือนไม่ใช่เซิร์ฟเวอร์ Rakazo"
+msgid "That URL did not look like a SparkAI server"
+msgstr "URL นี้ดูเหมือนไม่ใช่เซิร์ฟเวอร์ SparkAI"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -12626,8 +12626,8 @@ msgstr "โทเค็นการเข้าสู่ระบบหมดอ
 
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
-msgid "The transcript will be removed from Rakazo."
-msgstr "ระบบจะนำบทถอดเสียงออกจาก Rakazo"
+msgid "The transcript will be removed from SparkAI."
+msgstr "ระบบจะนำบทถอดเสียงออกจาก SparkAI"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12803,8 +12803,8 @@ msgid "This email already has an account. Sign in the way you did before, then l
 msgstr "อีเมลนี้มีบัญชีอยู่แล้ว เข้าสู่ระบบด้วยวิธีเดิมที่เคยใช้ แล้วเชื่อมโยงวิธีเข้าสู่ระบบนี้ในการตั้งค่า"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "ไฟล์ส่งออกนี้ใหม่เกินกว่า Rakazo จะอ่านได้ ให้อัปเดต Rakazo แล้วลองอีกครั้ง"
+msgid "This export is newer than SparkAI can read. Update SparkAI and try again."
+msgstr "ไฟล์ส่งออกนี้ใหม่เกินกว่า SparkAI จะอ่านได้ ให้อัปเดต SparkAI แล้วลองอีกครั้ง"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is too large to import."
@@ -12968,8 +12968,8 @@ msgid "This server did not request browser authorization."
 msgstr "เซิร์ฟเวอร์นี้ไม่ได้ร้องขอการอนุญาตผ่านเบราว์เซอร์"
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
-msgid "This server has no events Rakazo can watch"
-msgstr "เซิร์ฟเวอร์นี้ไม่มีเหตุการณ์ที่ Rakazo ติดตามได้"
+msgid "This server has no events SparkAI can watch"
+msgstr "เซิร์ฟเวอร์นี้ไม่มีเหตุการณ์ที่ SparkAI ติดตามได้"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -12996,8 +12996,8 @@ msgstr "สเปซนี้มีห้องนิรภัยเฉพาะ
 
 #: apps/mobile/app/(settings)/model-connection.tsx
 #: apps/web/src/pages/model-settings/connection-controls.tsx
-msgid "This subscription sign-in is not available in Rakazo yet. Use a deployment credential or choose another provider."
-msgstr "การเข้าสู่ระบบด้วยการสมัครใช้งานนี้ยังไม่พร้อมใช้งานใน Rakazo ให้ใช้ข้อมูลรับรองสำหรับ deployment หรือเลือกผู้ให้บริการอื่น"
+msgid "This subscription sign-in is not available in SparkAI yet. Use a deployment credential or choose another provider."
+msgstr "การเข้าสู่ระบบด้วยการสมัครใช้งานนี้ยังไม่พร้อมใช้งานใน SparkAI ให้ใช้ข้อมูลรับรองสำหรับ deployment หรือเลือกผู้ให้บริการอื่น"
 
 #: apps/mobile/app/(settings)/bot-template.tsx
 msgid "This template is no longer available."
@@ -13490,8 +13490,8 @@ msgid "Update progress"
 msgstr "ความคืบหน้าการอัปเดต"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
-msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "อัปเดต Rakazo เพื่อเชื่อมต่อปฏิทินจากแอปเดสก์ท็อป"
+msgid "Update SparkAI to connect your calendar from the desktop app."
+msgstr "อัปเดต SparkAI เพื่อเชื่อมต่อปฏิทินจากแอปเดสก์ท็อป"
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts
@@ -13671,8 +13671,8 @@ msgstr "ใช้การป้อนข้อมูลแบบป้องก
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
-msgid "Use Rakazo credits"
-msgstr "ใช้เครดิต Rakazo"
+msgid "Use SparkAI credits"
+msgstr "ใช้เครดิต SparkAI"
 
 #: apps/mobile/components/settings/space-bots-model.tsx
 msgid "Use space default"
@@ -13960,8 +13960,8 @@ msgstr "ยินดีต้อนรับกลับ"
 #: apps/mobile/app/(settings)/_layout.tsx
 #: apps/mobile/app/sign-in.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
-msgid "Welcome to Rakazo"
-msgstr "ยินดีต้อนรับสู่ Rakazo"
+msgid "Welcome to SparkAI"
+msgstr "ยินดีต้อนรับสู่ SparkAI"
 
 #: apps/web/src/pages/shell/create-delete-dialogs.tsx
 msgid "What about its memories?"
@@ -13973,8 +13973,8 @@ msgstr "สเปซนี้ใช้อะไรได้บ้าง"
 
 #: apps/mobile/app/(settings)/signup-survey.tsx
 #: apps/web/src/components/account/SignupSurvey.tsx
-msgid "What do you most want Rakazo to help with?"
-msgstr "ต้องการให้ Rakazo ช่วยอะไรมากที่สุด"
+msgid "What do you most want SparkAI to help with?"
+msgstr "ต้องการให้ SparkAI ช่วยอะไรมากที่สุด"
 
 #: apps/web/src/pages/shell/chat/message-cards.tsx
 msgid "What do you want me on first?"

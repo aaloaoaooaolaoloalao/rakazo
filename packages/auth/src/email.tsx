@@ -160,7 +160,7 @@ export async function message(
                   letterSpacing: "-0.5px",
                 }}
               >
-                rakazo
+                SparkAI
               </Text>
             )}
             {content}
@@ -358,7 +358,7 @@ export function accountDeletionEmail(
       <Code>{code}</Code>
       <FinePrint>
         {say(
-          "This code expires in ten minutes. If you did not request deletion, ignore this email.",
+          "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.",
         )}
       </FinePrint>
     </>,

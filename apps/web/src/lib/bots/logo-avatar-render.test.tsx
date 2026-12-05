@@ -73,7 +73,7 @@ function sparkMood(activity: string) {
   if (activity === "idle" || activity === "error") return "idle";
   return "working";
 }
-it("projects production feed events into the live avatar and subscribes only live Rakazo consumers", async () => {
+it("projects production feed events into the live avatar and subscribes only live SparkAI consumers", async () => {
   const subscribe = vi.spyOn(webLogoAvatarActivity, "subscribe");
   await mount();
   expect(subscribe).toHaveBeenCalledTimes(5);

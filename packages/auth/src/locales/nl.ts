@@ -1,4 +1,8 @@
 export const NL_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "Fijn dat je er bent.",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI geeft je AI-agents op een blijvende cloudcomputer. Je kunt meerdere agents voor verschillende rollen draaien, en niets wordt verstuurd zonder jouw goedkeuring.",
+  "— The SparkAI team": "— Het SparkAI-team",
+
   "Hi {name},": "Hoi {name},",
   "Hi there,": "Hoi,",
   "Verify your SparkAI email": "Bevestig je e-mailadres voor SparkAI",
@@ -18,7 +22,7 @@ export const NL_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "Bevestig het verwijderen van je SparkAI-account",
   "Enter this code in SparkAI to delete your account:":
     "Voer deze code in SparkAI in om je account te verwijderen:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "Deze code verloopt over tien minuten. Heb je niet gevraagd om je account te verwijderen? Negeer dan deze e-mail.",
   "Your SparkAI confirmation code": "Je bevestigingscode voor SparkAI",
   "Enter this code in SparkAI to confirm it's you:":

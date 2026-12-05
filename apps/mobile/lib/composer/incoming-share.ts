@@ -39,7 +39,7 @@ function iosShareContainer(): Directory | null {
     const containers = Paths.appleSharedContainers;
     const preferred = containers[iosShareAppGroup()];
     if (preferred) return preferred;
-    // SparkAI's group is not Rakazo's. A build can entitle one and leave the other name in config.
+    // SparkAI's group is not SparkAI's. A build can entitle one and leave the other name in config.
     const fallback = Object.entries(containers).find(([group]) =>
       /sparkai|rakazo\.app$/.test(group),
     );

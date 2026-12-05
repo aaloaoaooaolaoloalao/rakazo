@@ -1,4 +1,8 @@
 export const KO_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "함께하게 되어 기쁩니다.",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI는 지속적인 클라우드 컴퓨터에서 AI 에이전트를 제공합니다. 역할마다 여러 에이전트를 실행할 수 있으며, 승인 없이는 아무 것도 전송되지 않습니다.",
+  "— The SparkAI team": "— SparkAI 팀",
+
   "Hi {name},": "{name}님, 안녕하세요.",
   "Hi there,": "안녕하세요.",
   "Verify your SparkAI email": "SparkAI 이메일을 인증하세요",
@@ -18,7 +22,7 @@ export const KO_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "SparkAI 계정 삭제 확인",
   "Enter this code in SparkAI to delete your account:":
     "계정을 삭제하려면 SparkAI에서 이 코드를 입력하세요:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "이 코드는 10분 후에 만료됩니다. 삭제를 요청하지 않았다면 이 이메일을 무시하세요.",
   "Your SparkAI confirmation code": "SparkAI 확인 코드",
   "Enter this code in SparkAI to confirm it's you:":

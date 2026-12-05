@@ -1,4 +1,8 @@
 export const TR_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "Burada olduğunuz için mutluyuz.",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI, kalıcı bir bulut bilgisayarda yapay zekâ ajanları sunar. Farklı roller için birden fazla ajan çalıştırabilirsiniz ve onayınız olmadan hiçbir şey gönderilmez.",
+  "— The SparkAI team": "— SparkAI ekibi",
+
   "Hi {name},": "Merhaba {name},",
   "Hi there,": "Merhaba,",
   "Verify your SparkAI email": "SparkAI e-posta adresinizi doğrulayın",
@@ -18,7 +22,7 @@ export const TR_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "SparkAI hesabınızın silinmesini onaylayın",
   "Enter this code in SparkAI to delete your account:":
     "Hesabınızı silmek için bu kodu SparkAI’ya girin:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "Bu kodun süresi on dakika içinde dolar. Silme isteğinde bulunmadıysanız bu e-postayı yok sayın.",
   "Your SparkAI confirmation code": "SparkAI onay kodunuz",
   "Enter this code in SparkAI to confirm it's you:":

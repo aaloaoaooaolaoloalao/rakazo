@@ -1,4 +1,8 @@
 export const ZH_CN_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "很高兴你加入我们。",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI 让你在持久的云计算机上使用 AI 代理。你可以为不同角色运行多个代理，未经你批准不会发送任何内容。",
+  "— The SparkAI team": "— SparkAI 团队",
+
   "Hi {name},": "{name}，你好：",
   "Hi there,": "你好：",
   "Verify your SparkAI email": "验证你的 SparkAI 邮箱",
@@ -17,7 +21,7 @@ export const ZH_CN_MESSAGES: Record<string, string> = {
     "此链接将在一小时后失效。如果你没有发起此请求，可以忽略此邮件。",
   "Confirm SparkAI account deletion": "确认删除 SparkAI 账户",
   "Enter this code in SparkAI to delete your account:": "在 SparkAI 中输入此验证码以删除你的账户：",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "此验证码将在十分钟后失效。如果你没有请求删除，请忽略此邮件。",
   "Your SparkAI confirmation code": "你的 SparkAI 确认码",
   "Enter this code in SparkAI to confirm it's you:": "在 SparkAI 中输入此验证码以确认是你本人：",

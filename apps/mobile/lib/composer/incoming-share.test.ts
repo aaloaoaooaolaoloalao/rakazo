@@ -293,7 +293,7 @@ describe("incoming share on iOS", () => {
     receiveIos(["new.png"]);
     expect(state.remove).not.toHaveBeenCalled();
   });
-  it("finds SparkAI's share container when config still names Rakazo's group", () => {
+  it("finds SparkAI's share container when config still names SparkAI's group", () => {
     state.os = "ios";
     state.container = { uri: "file:///spark-group/", files: [] };
     state.containerGroup = "group.com.alonshelly.sparkai";
