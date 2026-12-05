@@ -1050,6 +1050,19 @@ class FakeE2B {
       this.state = "killed";
       return true;
     },
+    isRunning: async () => {
+      this.authorize();
+      return this.state === "running";
+    },
+    connectRunning: async (_id: string, options: { timeoutMs: number }): Promise<E2BDesktop> => {
+      this.authorize();
+      this.settle();
+      if (this.state !== "running") throw new Error("E2B computer is paused; start it before using it");
+      this.calls.connect += 1;
+      if (this.connectError) throw this.connectError;
+      this.extend(options.timeoutMs);
+      return this.handle();
+    },
   } satisfies E2BSandboxSdk;
 
   handle(): E2BDesktop {
@@ -1194,6 +1207,27 @@ describe("E2B sandbox lifecycle", () => {
       await expect(use(provider, computer)).resolves.not.toThrow();
     },
   );
+
+  it("does not resume a paused sandbox to revoke control during maintenance", async () => {
+    const fake = new FakeE2B();
+    fake.state = "paused";
+    const provider = new E2BSandboxProvider("e2b_test", fake.sdk);
+    const computer = {
+      id: fake.id,
+      providerRef: fake.id,
+      kind: "e2b" as const,
+      botId: "bot-1",
+    };
+    await expect(
+      provider.setScreenControl(
+        computer,
+        false,
+        { ...context, operationId: "computer.control-expire" },
+        "lease-1",
+      ),
+    ).resolves.toBeUndefined();
+    expect(fake.calls.connect).toBe(0);
+  });
 
   it("reports a sandbox as gone only once resuming it fails", async () => {
     const { fake, provider, computer } = await started();

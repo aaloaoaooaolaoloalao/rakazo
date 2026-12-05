@@ -26,11 +26,15 @@ const payloadSchemas = {
   }),
   "routine.retry": z.object({ runId: z.string().min(1) }),
   "computer.update": z.object({ updateId: z.string().min(1) }),
-  "computer.sleep": z.object({ computerId: z.string().min(1) }),
+  "computer.sleep": z.object({
+    computerId: z.string().min(1),
+    deferCount: z.number().int().min(0).optional(),
+  }),
   "task.callback": z.object({ taskId: z.string().min(1) }),
   "computer.control-expire": z.object({
     computerId: z.string().min(1),
     leaseId: z.string().min(1),
+    deferCount: z.number().int().min(0).optional(),
   }),
   "skill.teaching-expire": z.object({ skillId: z.string().min(1) }),
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
@@ -303,10 +307,14 @@ export function routineRetryJob(runId: string, availableAt: Date): BackgroundJob
   };
 }
 
-export function computerSleepJob(computerId: string, availableAt: Date): BackgroundJob {
+export function computerSleepJob(
+  computerId: string,
+  availableAt: Date,
+  deferCount?: number,
+): BackgroundJob {
   return {
     name: "computer.sleep",
-    payload: { computerId },
+    payload: { computerId, ...(deferCount ? { deferCount } : {}) },
     availableAt,
     replaceKey: computerSleepJobKey(computerId),
   };
@@ -316,10 +324,11 @@ export function computerControlExpireJob(
   computerId: string,
   leaseId: string,
   availableAt: Date,
+  deferCount?: number,
 ): BackgroundJob {
   return {
     name: "computer.control-expire",
-    payload: { computerId, leaseId },
+    payload: { computerId, leaseId, ...(deferCount ? { deferCount } : {}) },
     availableAt,
     replaceKey: computerControlExpireJobKey(computerId, leaseId),
   };

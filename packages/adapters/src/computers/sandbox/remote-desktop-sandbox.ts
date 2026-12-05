@@ -47,6 +47,10 @@ import {
   isSandboxUnsafeStopError,
   sandboxNotFoundError,
 } from "./sandbox-errors.js";
+import {
+  isSandboxMaintenanceOperation,
+  SANDBOX_RUNNING_CONNECT_TIMEOUT_MS,
+} from "./sandbox-maintenance.js";
 
 const DISPLAY_START = 20;
 /** The page tools are optional, so a stalled download gives up as Boat's and Daytona's do. */
@@ -225,7 +229,7 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
       bindHost: "0.0.0.0",
     }),
     run: async (computer, command, context) => {
-      const result = await this.runSetupCommand(computer, command, context.signal);
+      const result = await this.runSetupCommand(computer, command, context.signal, undefined, context);
       return { code: result.exitCode, stdout: result.stdout, stderr: result.stderr };
     },
     runWithInput: (computer, command, input, timeoutMs, context) =>
@@ -297,12 +301,13 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
         // Paused, killed, mid-pause (409) or past the plan's lifetime: the handle is unusable
         // either way. Reconnecting resumes it, or proves it gone.
         this.drop(id, existing);
+        return this.connect(id, true, SANDBOX_RUNNING_CONNECT_TIMEOUT_MS);
       }
     }
     return this.connect(id, resume);
   }
 
-  private connect(id: string, resume = false): Promise<RemoteDesktop> {
+  private connect(id: string, resume = false, timeoutMs = sandboxIdleMs()): Promise<RemoteDesktop> {
     const cached = this.boxes.get(id);
     if (cached) return Promise.resolve(cached);
     const pending = this.connections.get(id);
@@ -311,7 +316,7 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     const connect = resume
       ? this.config.sdk.connect
       : (this.config.sdk.connectRunning ?? this.config.sdk.connect);
-    connection = connect(id, { apiKey: this.config.apiKey, timeoutMs: sandboxIdleMs() })
+    connection = connect(id, { apiKey: this.config.apiKey, timeoutMs })
       .catch((error: unknown) => {
         throw isBeingKilled(error) ? sandboxGoneError(this.config.label, id, error) : error;
       })
@@ -338,6 +343,7 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     computer: ComputerRef,
     desktop: RemoteDesktop,
     error: unknown,
+    context?: AdapterContext,
   ): Promise<unknown> {
     if (!isSandboxNotRunning(error)) return error;
     const id = sandboxId(computer);
@@ -345,6 +351,7 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     if (this.boxes.get(id) !== desktop && !this.boxes.has(id) && !this.connections.has(id)) {
       return new Error("computer stopped during the request");
     }
+    if (context && isSandboxMaintenanceOperation(context)) return error;
     this.drop(id, desktop);
     await this.connect(id);
     return new Error("computer was not running and has been resumed; try again");
@@ -353,13 +360,26 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
   private async use<T>(
     computer: ComputerRef,
     work: (desktop: RemoteDesktop) => Promise<T>,
+    context?: AdapterContext,
   ): Promise<T> {
     const desktop = await this.box(computer);
     try {
       return await work(desktop);
     } catch (error) {
-      throw await this.recover(computer, desktop, error);
+      throw await this.recover(computer, desktop, error, context);
     }
+  }
+
+  override async setScreenControl(
+    computer: ComputerRef,
+    interactive: boolean,
+    context: AdapterContext,
+    controlToken?: string,
+  ): Promise<void> {
+    if (!interactive && isSandboxMaintenanceOperation(context)) {
+      if (!(await this.isRunning(computer, context).catch(() => false))) return;
+    }
+    return this.desktops.setScreenControl(computer, interactive, context, controlToken);
   }
 
   async provision(
@@ -435,8 +455,14 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
 
   async prepare(computer: ComputerRef, context: AdapterContext): Promise<void> {
     if (computer.fresh)
-      await this.use(computer, (desktop) => desktop.files.makeDir(REMOTE_WORKSPACE));
-    const result = await this.runSetupCommand(computer, PREPARE_LINUX_DESKTOP, context.signal);
+      await this.use(computer, (desktop) => desktop.files.makeDir(REMOTE_WORKSPACE), context);
+    const result = await this.runSetupCommand(
+      computer,
+      PREPARE_LINUX_DESKTOP,
+      context.signal,
+      undefined,
+      context,
+    );
     if (result.exitCode !== 0)
       throw new Error(result.stderr || "could not prepare computer desktop tools");
     if (this.config.pageBrowser) await this.installPageBrowser(computer, context);
@@ -454,11 +480,14 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     const timer = setTimeout(() => deadline.abort(), PAGE_BROWSER_INSTALL_MS);
     const signal = AbortSignal.any([context.signal, deadline.signal]);
     try {
-      await this.use(computer, (desktop) =>
-        desktop.files.write(
-          [{ path: script, data: toArrayBuffer(Buffer.from(installPageBrowserCommand())) }],
-          { signal },
-        ),
+      await this.use(
+        computer,
+        (desktop) =>
+          desktop.files.write(
+            [{ path: script, data: toArrayBuffer(Buffer.from(installPageBrowserCommand())) }],
+            { signal },
+          ),
+        context,
       );
       stage = "install";
       signal.throwIfAborted();
@@ -514,10 +543,13 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     try {
       context.signal.throwIfAborted();
       try {
-        await this.use(computer, (desktop) =>
-          desktop.files.write([{ path: page.file, data: toArrayBuffer(Buffer.from(input)) }], {
-            signal: context.signal,
-          }),
+        await this.use(
+          computer,
+          (desktop) =>
+            desktop.files.write([{ path: page.file, data: toArrayBuffer(Buffer.from(input)) }], {
+              signal: context.signal,
+            }),
+          context,
         );
       } catch (error) {
         unsafeStop = isSandboxUnsafeStopError(error);
@@ -574,12 +606,17 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     context: AdapterContext,
   ): AsyncIterable<ProcessEvent> {
     const request = onBotScreen(requested, context, DISPLAY_START);
-    const result = await this.run(computer, sandboxCommandArgv(request).map(shellQuote).join(" "), {
-      cwd: workspaceCwd(REMOTE_WORKSPACE, request.cwd, ["/home/user"]),
-      envs: request.env,
-      signal: context.signal,
-      timeoutMs: boundedSandboxCommandTimeoutMs(request.timeoutMs),
-    });
+    const result = await this.run(
+      computer,
+      sandboxCommandArgv(request).map(shellQuote).join(" "),
+      {
+        cwd: workspaceCwd(REMOTE_WORKSPACE, request.cwd, ["/home/user"]),
+        envs: request.env,
+        signal: context.signal,
+        timeoutMs: boundedSandboxCommandTimeoutMs(request.timeoutMs),
+      },
+      context,
+    );
     if (result.stdout) yield { type: "stdout", data: result.stdout };
     if (result.stderr) yield { type: "stderr", data: result.stderr };
     yield { type: "exit", code: result.exitCode };
@@ -628,8 +665,11 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     context: AdapterContext,
   ): Promise<ComputerFileEntry[]> {
     const relative = workspaceRelativePath(REMOTE_WORKSPACE, directory);
-    const entries = await this.use(computer, (desktop) =>
-      desktop.files.list(workspacePath(REMOTE_WORKSPACE, relative), { signal: context.signal }),
+    const entries = await this.use(
+      computer,
+      (desktop) =>
+        desktop.files.list(workspacePath(REMOTE_WORKSPACE, relative), { signal: context.signal }),
+      context,
     );
     return entries.flatMap((entry) => {
       if (entry.type !== "file" && entry.type !== "dir") return [];
@@ -651,7 +691,9 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     options?: { maxBytes?: number },
   ) {
     const target = workspacePath(REMOTE_WORKSPACE, filePath);
-    return this.use(computer, async (desktop) => {
+    return this.use(
+      computer,
+      async (desktop) => {
       if (options?.maxBytes !== undefined) {
         const info = await desktop.files.getInfo(target, { signal: context.signal });
         if (info.size > options.maxBytes) {
@@ -664,11 +706,13 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
         throw new SandboxFileTooLargeError(options.maxBytes);
       }
       return content;
-    });
+      },
+      context,
+    );
   }
 
   async writeFile(computer: ComputerRef, file: PortableFile, context: AdapterContext) {
-    await this.use(computer, (desktop) => writeRemoteFiles(desktop, [file], context));
+    await this.use(computer, (desktop) => writeRemoteFiles(desktop, [file], context), context);
   }
 
   async *exportWorkspace(
@@ -734,7 +778,7 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
   ): Promise<void> {
     await this.desktops.stopBrowsers(computer, context);
     await writePortableFilesInBatches(files, 32, (batch) =>
-      this.use(computer, (desktop) => writeRemoteFiles(desktop, batch, context)),
+      this.use(computer, (desktop) => writeRemoteFiles(desktop, batch, context), context),
     );
     // Imported browser profiles remain dormant until their owning bot needs a desktop.
   }
@@ -808,12 +852,18 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     command: string,
     signal?: AbortSignal,
     timeoutMs = boundedSandboxCommandTimeoutMs(undefined),
+    context?: AdapterContext,
   ): Promise<CommandResult> {
     // The SDK's outer login shell can fail its logout hook under `set -e`, even after `exit 0`.
-    return this.run(computer, `bash -c ${shellQuote(command)}`, {
-      ...(signal ? { signal } : {}),
-      timeoutMs,
-    });
+    return this.run(
+      computer,
+      `bash -c ${shellQuote(command)}`,
+      {
+        ...(signal ? { signal } : {}),
+        timeoutMs,
+      },
+      context,
+    );
   }
 
   /**
@@ -824,8 +874,11 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
     computer: ComputerRef,
     command: string,
     options: CommandStartOpts & { background?: false; timeoutMs: number },
+    context?: AdapterContext,
   ): Promise<CommandResult> {
-    return this.use(computer, async (desktop) => {
+    return this.use(
+      computer,
+      async (desktop) => {
       try {
         return await whileAwake(desktop, desktop.commands.run(command, options));
       } catch (error) {
@@ -841,7 +894,9 @@ export class RemoteDesktopSandboxProvider extends LinuxDesktopSandbox implements
         if (result) return result;
         throw error;
       }
-    });
+      },
+      context,
+    );
   }
 }
 

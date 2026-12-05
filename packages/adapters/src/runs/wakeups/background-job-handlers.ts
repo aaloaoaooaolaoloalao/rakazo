@@ -14,6 +14,7 @@ import type {
   SecretStore,
 } from "@rakazo/adapter-kit";
 import {
+  computerSleepJob,
   memoryRetainTurnJob,
   memoryRetainTurnRecoveryJobKey,
   RetryJobLaterError,
@@ -47,9 +48,16 @@ import {
 import { performComputerUpdate } from "../../computers/computer-update.js";
 import { retryMachineCleanup } from "../../computers/machine-cleanup.js";
 import {
+  CONTROL_EXPIRE_MAX_DEFERS,
+  controlExpireBackoffMs,
+  forceReleaseComputerControlLease,
   expireComputerControl,
   scheduleComputerControlExpiry,
 } from "../../computers/screens/computer-control.js";
+import {
+  COMPUTER_SLEEP_MAX_DEFERS,
+  computerSleepBackoffMs,
+} from "../../computers/sandbox/sandbox-maintenance.js";
 import {
   deviceInvocationDue,
   expireDeviceInvocation,
@@ -100,7 +108,6 @@ function asOwner<Key, P extends Key>(
 }
 
 const OWNER = { spaceId: true, userId: true } as const;
-const CONTROL_EXPIRE_RETRY_MS = 30_000;
 const PAUSED_SPACE_RECHECK_MS = 10 * 60_000;
 const MEETING_EXITS = new Set(["leave", "expire", "cleanup"]);
 /**
@@ -390,9 +397,34 @@ export function createBackgroundJobHandlers(deps: {
       );
     }),
     "computer.sleep": spaceWork(computer, async (payload) => {
-      await sleepComputerIfIdle(deps, payload.computerId);
+      try {
+        await sleepComputerIfIdle(deps, payload.computerId, payload.deferCount ?? 0);
+      } catch (error) {
+        if (
+          !(error instanceof SandboxUnresponsiveError) &&
+          !(error instanceof SandboxUnavailableError) &&
+          !(error instanceof SandboxRateLimitError)
+        )
+          throw error;
+        const deferCount = (payload.deferCount ?? 0) + 1;
+        if (deferCount >= COMPUTER_SLEEP_MAX_DEFERS) {
+          getLogger().warn("computer.sleep_exhausted", {
+            "computer.id": payload.computerId,
+            error,
+          });
+          return;
+        }
+        getLogger().warn("computer.sleep_deferred", { "computer.id": payload.computerId, error });
+        await deps.jobs.enqueue(
+          computerSleepJob(
+            payload.computerId,
+            rateLimitEnds(error) ?? new Date(Date.now() + computerSleepBackoffMs(deferCount)),
+            deferCount,
+          ),
+        );
+      }
     }),
-    "computer.control-expire": asOwner(computer, async ({ computerId, leaseId }) => {
+    "computer.control-expire": asOwner(computer, async ({ computerId, leaseId, deferCount = 0 }) => {
       try {
         if (await expireComputerControl(deps, computerId, leaseId)) {
           scheduleComputerSleep(deps.jobs, computerId);
@@ -405,12 +437,22 @@ export function createBackgroundJobHandlers(deps: {
           !(error instanceof SandboxRateLimitError)
         )
           throw error;
+        const nextDefer = deferCount + 1;
+        if (nextDefer >= CONTROL_EXPIRE_MAX_DEFERS) {
+          getLogger().warn("computer.control_expire_exhausted", { "computer.id": computerId, error });
+          if (await forceReleaseComputerControlLease(deps, computerId, leaseId)) {
+            scheduleComputerSleep(deps.jobs, computerId);
+          }
+          return;
+        }
         getLogger().warn("computer.control_expire_deferred", { "computer.id": computerId, error });
         await scheduleComputerControlExpiry(
           deps.jobs,
           computerId,
           leaseId,
-          rateLimitEnds(error) ?? new Date(Date.now() + CONTROL_EXPIRE_RETRY_MS),
+          rateLimitEnds(error) ??
+            new Date(Date.now() + controlExpireBackoffMs(nextDefer - 1)),
+          nextDefer,
         );
       }
     }),

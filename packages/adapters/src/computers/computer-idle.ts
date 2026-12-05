@@ -30,6 +30,10 @@ import { postComputerNote, reportStuckComputer } from "./computer-notes.js";
 import { checkpointComputerWorkspace } from "./computer-workspace.js";
 import { sandboxAllowanceUsedUp } from "./sandbox/sandbox-allowance.js";
 import { isSandboxDamagedError, isSandboxGoneError } from "./sandbox/sandbox-errors.js";
+import {
+  COMPUTER_SLEEP_MAX_DEFERS,
+  computerSleepBackoffMs,
+} from "./sandbox/sandbox-maintenance.js";
 import { sandboxKindCapabilities, sandboxKindsWhere } from "./sandbox/sandbox-kind-capabilities.js";
 import {
   endTeachingWithLease,
@@ -370,6 +374,7 @@ export function scheduleComputerSleep(
   computerId: string,
   notAfter?: Date,
   notBefore?: Date,
+  deferCount?: number,
 ): void {
   if (!computerId || !computerIdleSleepEnabled()) return;
   const idleAt = Date.now() + sandboxIdleMs();
@@ -377,7 +382,7 @@ export function scheduleComputerSleep(
     notAfter ? Math.min(idleAt, notAfter.getTime()) : idleAt,
     notBefore?.getTime() ?? 0,
   );
-  jobs.enqueue(computerSleepJob(computerId, new Date(at))).catch((error) => {
+  jobs.enqueue(computerSleepJob(computerId, new Date(at), deferCount)).catch((error) => {
     // The idle sweeper queues a fresh check for every running computer.
     getLogger().warn("computer.sleep_schedule_failed", { "computer.id": computerId, error });
   });
@@ -435,6 +440,7 @@ export async function sleepComputerIfIdle(
     events: ThreadEvents;
   },
   computerId: string,
+  deferCount = 0,
 ): Promise<void> {
   if (!computerIdleSleepEnabled()) return;
   let computer = await loadComputer(deps.prisma, computerId);
@@ -446,8 +452,8 @@ export async function sleepComputerIfIdle(
     try {
       await expireComputerControl(deps, computer.id, computer.controlLeaseId);
     } catch (error) {
-      scheduleComputerSleep(deps.jobs, computer.id, undefined, rateLimitEnds(error));
-      if (deferSleep(error, computer)) return;
+      if ((await sleepDeferOrClear(deps, computer, computer.id, error, deferCount)) !== "failed")
+        return;
       throw error;
     }
     computer = await loadComputer(deps.prisma, computerId);
@@ -653,10 +659,9 @@ export async function sleepComputerIfIdle(
         where: ownClaim(),
         data: { ...(await disk), state: "running" },
       });
-      scheduleComputerSleep(deps.jobs, computerId, undefined, rateLimitEnds(error));
       if (kept.count === 1 && limitReached && cannotStop(error))
         await reportStuckComputer(deps, computer, error);
-      if (deferSleep(error, computer)) {
+      if ((await sleepDeferOrClear(deps, computer, computerId, error, deferCount)) !== "failed") {
         if (error instanceof WorkspaceTooLargeError)
           await announceUnsavedHome(deps, computer, error);
         return;
@@ -722,10 +727,9 @@ export async function sleepComputerIfIdle(
       where: ownClaim(),
       data: { ...(await disk), state: "running" },
     });
-    scheduleComputerSleep(deps.jobs, computerId, undefined, rateLimitEnds(error));
     if (kept.count === 1 && limitReached && cannotStop(error))
       await reportStuckComputer(deps, computer, error);
-    if (deferSleep(error, computer)) {
+    if ((await sleepDeferOrClear(deps, computer, computerId, error, deferCount)) !== "failed") {
       if (error instanceof WorkspaceTooLargeError) await announceUnsavedHome(deps, computer, error);
       return;
     }
@@ -947,9 +951,49 @@ function mayNeedSleep(computer: { state: string; updatedAt: Date }): boolean {
  * limits cannot be saved where the provider keeps no disk, so stopping it would lose its files.
  * The caller has already scheduled the next idle check, so the job succeeds instead of spending its retries on the same answer.
  */
-function deferSleep(error: unknown, computer: { id: string; kind: string }): boolean {
+async function sleepDeferOrClear(
+  deps: {
+    prisma: PrismaClient;
+    jobs: JobPublisher;
+    events: ThreadEvents;
+  },
+  computer: NonNullable<Awaited<ReturnType<typeof loadComputer>>>,
+  computerId: string,
+  error: unknown,
+  deferCount: number,
+): Promise<"deferred" | "cleared" | "failed"> {
+  const reason = sleepDeferReason(error);
+  if (!reason) return "failed";
+  if (!deferSleep(error, computer, deferCount)) {
+    await clearUnreachableComputer(deps, computer);
+    return "cleared";
+  }
+  scheduleComputerSleep(
+    deps.jobs,
+    computerId,
+    undefined,
+    rateLimitEnds(error) ?? new Date(Date.now() + computerSleepBackoffMs(deferCount + 1)),
+    deferCount + 1,
+  );
+  return "deferred";
+}
+
+function deferSleep(
+  error: unknown,
+  computer: { id: string; kind: string },
+  deferCount: number,
+): boolean {
   const reason = sleepDeferReason(error);
   if (!reason) return false;
+  if (deferCount + 1 >= COMPUTER_SLEEP_MAX_DEFERS) {
+    getLogger().warn("computer.sleep_exhausted", {
+      "computer.id": computer.id,
+      provider: computer.kind,
+      reason,
+      error,
+    });
+    return false;
+  }
   getLogger().warn("computer.sleep_deferred", {
     "computer.id": computer.id,
     provider: computer.kind,
@@ -957,6 +1001,36 @@ function deferSleep(error: unknown, computer: { id: string; kind: string }): boo
     error,
   });
   return true;
+}
+
+async function clearUnreachableComputer(
+  deps: {
+    prisma: PrismaClient;
+    events: ThreadEvents;
+  },
+  computer: NonNullable<Awaited<ReturnType<typeof loadComputer>>>,
+): Promise<void> {
+  const cleared = await deps.prisma.computer.updateMany({
+    where: {
+      id: computer.id,
+      providerRef: computer.providerRef,
+      state: { notIn: ["booting", "suspending"] },
+    },
+    data: {
+      state: "stopped",
+      providerRef: null,
+      runningSince: null,
+      controlHolder: "none",
+      controlLeaseId: null,
+      controlUserId: null,
+      controlLeaseExpiresAt: null,
+      controlBotId: null,
+    },
+  });
+  if (cleared.count === 1) {
+    await recordComputerRunEnd(deps.prisma, computer, "gone");
+    await endTeachingWithLease(deps, computer.spaceId, computer.controlLeaseId);
+  }
 }
 
 /** Why a save or stop that failed with `error` left the computer up, to be tried again later. */
