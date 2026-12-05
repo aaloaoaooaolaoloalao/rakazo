@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const upstream: ExpoConfig = {
-  name: "Rakazo",
+  name: "SparkAI",
   slug: "rakazo",
   owner: "inbox-zero",
   scheme: "rakazo",
@@ -32,7 +32,7 @@ const upstream: ExpoConfig = {
     ],
     [
       "expo-audio",
-      { microphonePermission: "Rakazo uses the microphone for voice calls with your bots." },
+      { microphonePermission: "SparkAI uses the microphone for voice calls with your bots." },
     ],
     ["expo-sharing", { ios: { enabled: true, appGroupId: "group.com.rakazo.app" } }],
     "./plugins/with-apple-watch",
@@ -43,7 +43,7 @@ const upstream: ExpoConfig = {
     buildNumber: "1",
     icon: "../../packages/ui-tokens/assets/Rakazo.icon",
     infoPlist: {
-      NSCameraUsageDescription: "Rakazo uses the camera so you can attach photos to a bot message.",
+      NSCameraUsageDescription: "SparkAI uses the camera so you can attach photos to a bot message.",
       UIBackgroundModes: ["voip"],
     },
   },
@@ -178,7 +178,7 @@ describe("SparkAI brand overlay", () => {
     vi.stubEnv("SPARK", undefined);
     vi.stubEnv("EXPO_PUBLIC_SPARK", undefined);
     const plain = {
-      name: "Rakazo",
+      name: "SparkAI",
       slug: "rakazo",
       scheme: "rakazo",
       ios: { bundleIdentifier: "com.rakazo.app" },

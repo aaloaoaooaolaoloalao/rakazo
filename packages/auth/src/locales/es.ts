@@ -1,4 +1,8 @@
 export const ES_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "Nos alegra que estés aquí.",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI te ofrece agentes de IA en un ordenador en la nube persistente. Puedes ejecutar varios agentes para distintos roles, y nada se envía sin tu aprobación.",
+  "— The SparkAI team": "— El equipo de SparkAI",
+
   "Hi {name},": "Hola, {name}:",
   "Hi there,": "Hola:",
   "Verify your SparkAI email": "Verifica tu correo para SparkAI",
@@ -18,7 +22,7 @@ export const ES_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "Confirma la eliminación de tu cuenta de SparkAI",
   "Enter this code in SparkAI to delete your account:":
     "Introduce este código en SparkAI para eliminar tu cuenta:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "Este código vence en diez minutos. Si no pediste eliminar tu cuenta, ignora este correo.",
   "Your SparkAI confirmation code": "Tu código de confirmación de SparkAI",
   "Enter this code in SparkAI to confirm it's you:":

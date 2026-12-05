@@ -208,7 +208,7 @@ const CREDENTIAL_PATHS = [
 export const SIGN_IN_CODE_EXPIRES_IN_SECONDS = 10 * 60;
 
 /**
- * The email OTP plugin also exposes email change. Rakazo still uses a link for the
+ * The email OTP plugin also exposes email change. SparkAI still uses a link for the
  * website's password reset. A deployment that verifies by code also accepts a
  * 6-digit reset code. Email change stays closed.
  */
@@ -731,7 +731,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         ? [
             passkey({
               rpID: relyingParty.rpID,
-              rpName: "Rakazo",
+              rpName: "SparkAI",
               origin: relyingParty.origins,
             }) as BetterAuthPlugin,
           ]
@@ -922,7 +922,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
               internalAdapter: {
                 ...ctx.context.internalAdapter,
                 // Better Auth drops an unverified account's logins and sessions when a
-                // code proves the mailbox; credentials Rakazo stores elsewhere go too.
+                // code proves the mailbox; credentials SparkAI stores elsewhere go too.
                 ...(ctx.path === CODE_SIGN_IN_PATH
                   ? {
                       updateUser: async (...args: Parameters<typeof updateUser>) => {

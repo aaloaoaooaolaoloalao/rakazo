@@ -474,7 +474,7 @@ export default function SignIn() {
                     : chooser
                       ? spark
                         ? t`Welcome to SparkAI`
-                        : t`Welcome to Rakazo`
+                        : t`Welcome to SparkAI`
                       : presented && mode === "in"
                         ? t`Welcome back`
                         : presented && mode === "up"
@@ -482,11 +482,11 @@ export default function SignIn() {
                           : mode === "in"
                             ? spark
                               ? t`Sign in to SparkAI`
-                              : t`Sign in to Rakazo`
+                              : t`Sign in to SparkAI`
                             : mode === "up"
                               ? spark
                                 ? t`Create your account`
-                                : t`Sign up for Rakazo`
+                                : t`Sign up for SparkAI`
                               : t`Reset your password`}
                 </Text>
                 {chooser ? (

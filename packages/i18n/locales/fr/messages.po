@@ -1012,8 +1012,8 @@ msgid "A sandbox limits access to your computer for added security. Using {hostL
 msgstr "Un bac à sable limite l'accès à votre ordinateur pour plus de sécurité. Utiliser {hostLabel} permet aux bots de travailler avec vos fichiers et outils locaux."
 
 #: apps/mobile/app/paywall.tsx
-msgid "A subscription is required to use Rakazo."
-msgstr "Un abonnement est nécessaire pour utiliser Rakazo."
+msgid "A subscription is required to use SparkAI."
+msgstr "Un abonnement est nécessaire pour utiliser SparkAI."
 
 #: apps/mobile/lib/bots/bot-template-copy.ts
 #: apps/web/src/components/bot-templates/bot-template-copy.ts
@@ -6958,8 +6958,8 @@ msgid "In use"
 msgstr "Utilisé"
 
 #: apps/mobile/app/(settings)/model-connection.tsx
-msgid "In your browser, sign in and paste this code when asked. Then return to Rakazo."
-msgstr "Dans votre navigateur, connectez-vous et collez ce code lorsqu'il vous est demandé. Revenez ensuite sur Rakazo."
+msgid "In your browser, sign in and paste this code when asked. Then return to SparkAI."
+msgstr "Dans votre navigateur, connectez-vous et collez ce code lorsqu'il vous est demandé. Revenez ensuite sur SparkAI."
 
 #: apps/web/src/pages/settings/BillingSettingsPanel.tsx
 msgid "Inactive"
@@ -8855,8 +8855,8 @@ msgid "Not on an HTTPS site"
 msgstr "Pas sur un site HTTPS"
 
 #: apps/web/src/pages/plugins/source-form.tsx
-msgid "Not reviewed by Rakazo. Only add it if you trust this address."
-msgstr "Non vérifié par Rakazo. Ajoutez-le uniquement si vous faites confiance à cette adresse."
+msgid "Not reviewed by SparkAI. Only add it if you trust this address."
+msgstr "Non vérifié par SparkAI. Ajoutez-le uniquement si vous faites confiance à cette adresse."
 
 #. js-lingui-explicit-id
 #: packages/i18n/src/vault.ts
@@ -9920,16 +9920,16 @@ msgid "SparkAI credits"
 msgstr "Crédits SparkAI"
 
 #: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Rakazo is free to self-host. If you'd like to support it, subscribers can email support@rakazo.com for help."
-msgstr "Rakazo est gratuit en auto-hébergement. Si vous souhaitez le soutenir, les abonnés peuvent écrire à support@rakazo.com pour obtenir de l’aide."
+msgid "SparkAI is free to self-host. If you'd like to support it, open billing in the app for help."
+msgstr "SparkAI est gratuit en auto-hébergement. Si vous souhaitez le soutenir, les abonnés peuvent écrire à the app pour obtenir de l’aide."
 
 #: apps/web/src/components/models/ProviderSettingsForm.tsx
 msgid "rakazo-shared and IDs starting with bot- are reserved for SparkAI."
 msgstr "rakazo-shared et les ID commençant par bot- sont réservés à SparkAI."
 
 #: apps/mobile/app/(settings)/account.tsx
-msgid "Rate Rakazo"
-msgstr "Noter Rakazo"
+msgid "Rate SparkAI"
+msgstr "Noter SparkAI"
 
 #: apps/mobile/components/thread/message-row.tsx
 #: apps/web/src/pages/shell/chat/message-hover-actions.tsx
@@ -11778,8 +11778,8 @@ msgid "Sign up"
 msgstr "S'inscrire"
 
 #: apps/mobile/app/sign-in.tsx
-msgid "Sign up for Rakazo"
-msgstr "S'inscrire à Rakazo"
+msgid "Sign up for SparkAI"
+msgstr "S'inscrire à SparkAI"
 
 #: apps/web/src/pages/settings/OrganizationVaultSettings.tsx
 msgid "Sign-in button label"
@@ -12147,8 +12147,8 @@ msgid "Start the connection from your MCP client."
 msgstr "Lancez la connexion depuis votre client MCP."
 
 #: apps/mobile/app/paywall.tsx
-msgid "Start using Rakazo"
-msgstr "Commencer à utiliser Rakazo"
+msgid "Start using SparkAI"
+msgstr "Commencer à utiliser SparkAI"
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12318,8 +12318,8 @@ msgstr "Support pour 25 $ / mois"
 
 #: apps/mobile/app/(settings)/account.tsx
 #: apps/mobile/lib/billing/self-hosted-support.ts
-msgid "Support Rakazo"
-msgstr "Soutenir Rakazo"
+msgid "Support SparkAI"
+msgstr "Soutenir SparkAI"
 
 #: apps/mobile/app/(settings)/model-settings.tsx
 #: apps/web/src/pages/model-settings/model-settings-panel.tsx
@@ -12457,12 +12457,12 @@ msgid "Test connection"
 msgstr "Tester la connexion"
 
 #: apps/web/src/components/billing/CreditChoice.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
-msgstr "Merci d'avoir fait partie des premiers utilisateurs. Faire tourner Rakazo dans le cloud a un coût réel, il est donc désormais payant. Il reste gratuit si vous l'<0>auto-hébergez</0>."
+msgid "Thanks for being an early user. Running SparkAI in the cloud has real costs, so it's now paid. It's still free if you <0>self-host</0>."
+msgstr "Merci d'avoir fait partie des premiers utilisateurs. Faire tourner SparkAI dans le cloud a un coût réel, il est donc désormais payant. Il reste gratuit si vous l'<0>auto-hébergez</0>."
 
 #: apps/mobile/app/paywall.tsx
-msgid "Thanks for being an early user. Running Rakazo in the cloud has real costs, so it's now paid. It's still free if you self-host."
-msgstr "Merci d'avoir fait partie des premiers utilisateurs. Faire tourner Rakazo dans le cloud a un coût réel, il est donc désormais payant. Il reste gratuit si vous l'auto-hébergez."
+msgid "Thanks for being an early user. Running SparkAI in the cloud has real costs, so it's now paid. It's still free if you self-host."
+msgstr "Merci d'avoir fait partie des premiers utilisateurs. Faire tourner SparkAI dans le cloud a un coût réel, il est donc désormais payant. Il reste gratuit si vous l'auto-hébergez."
 
 #: apps/mobile/components/bots/bot-email.tsx
 #: apps/web/src/components/BotEmailAddressField.tsx
@@ -12474,16 +12474,16 @@ msgid "That doesn’t look like a URL"
 msgstr "Ceci ne ressemble pas à une URL"
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "That isn't a bot export from Rakazo."
-msgstr "Ce n’est pas un export de bot Rakazo."
+msgid "That isn't a bot export from SparkAI."
+msgstr "Ce n’est pas un export de bot SparkAI."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "That isn't a Grok Bot export. Paste the Bot's whole reply."
 msgstr "Ce n’est pas un export Grok Bot. Collez la réponse complète du Bot."
 
 #: apps/mobile/lib/api/endpoint.ts
-msgid "That URL did not look like a Rakazo server"
-msgstr "Cette URL ne ressemble pas à un serveur Rakazo"
+msgid "That URL did not look like a SparkAI server"
+msgstr "Cette URL ne ressemble pas à un serveur SparkAI"
 
 #: apps/mobile/lib/api/endpoint.ts
 msgid "That URL is missing a host"
@@ -12637,8 +12637,8 @@ msgstr "Le jeton de connexion a expiré ou a été révoqué. Reconnectez ce fou
 
 #: apps/mobile/app/meeting-transcript.tsx
 #: apps/web/src/pages/shell/meetings/meeting-transcript.tsx
-msgid "The transcript will be removed from Rakazo."
-msgstr "La transcription sera supprimée de Rakazo."
+msgid "The transcript will be removed from SparkAI."
+msgstr "La transcription sera supprimée de SparkAI."
 
 #: apps/mobile/app/(settings)/billing.tsx
 #: apps/web/src/components/billing/ModelCredits.tsx
@@ -12814,8 +12814,8 @@ msgid "This email already has an account. Sign in the way you did before, then l
 msgstr "Cette adresse e-mail a déjà un compte. Connectez-vous comme la dernière fois, puis liez cette méthode de connexion dans les Paramètres."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
-msgid "This export is newer than Rakazo can read. Update Rakazo and try again."
-msgstr "Cet export est plus récent que ce que Rakazo peut lire. Mettez Rakazo à jour et réessayez."
+msgid "This export is newer than SparkAI can read. Update SparkAI and try again."
+msgstr "Cet export est plus récent que ce que SparkAI peut lire. Mettez SparkAI à jour et réessayez."
 
 #: apps/web/src/lib/bots/agent-import-errors.ts
 msgid "This export is too large to import."
@@ -12979,8 +12979,8 @@ msgid "This server did not request browser authorization."
 msgstr "Ce serveur n'a pas demandé l'autorisation du navigateur."
 
 #: apps/web/src/pages/routines/routine-editor/mcp-event-fields.tsx
-msgid "This server has no events Rakazo can watch"
-msgstr "Ce serveur n’a aucun événement que Rakazo peut surveiller"
+msgid "This server has no events SparkAI can watch"
+msgstr "Ce serveur n’a aucun événement que SparkAI peut surveiller"
 
 #: apps/web/src/pages/integrations/McpServersOverlay.tsx
 msgid "This server is already connected. Disconnect it first to authorize again."
@@ -13501,8 +13501,8 @@ msgid "Update progress"
 msgstr "Progression de la mise à jour"
 
 #: apps/web/src/lib/integrations/meeting-calendar-connect.ts
-msgid "Update Rakazo to connect your calendar from the desktop app."
-msgstr "Mettez à jour Rakazo pour connecter votre calendrier depuis l’application de bureau."
+msgid "Update SparkAI to connect your calendar from the desktop app."
+msgstr "Mettez à jour SparkAI pour connecter votre calendrier depuis l’application de bureau."
 
 #: apps/mobile/lib/api/client-update.ts
 #: apps/web/src/lib/platform/client-update.ts

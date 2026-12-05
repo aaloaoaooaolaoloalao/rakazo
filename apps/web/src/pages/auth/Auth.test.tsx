@@ -192,7 +192,7 @@ it("keeps Google, Apple, and the last-used badge off the sign-in form", async ()
   expect(button("Continue with Apple")).toBeUndefined();
   expect(button("Continue with email")).toBeUndefined();
   expect(host.textContent).toContain("SparkAI");
-  expect(host.textContent).not.toContain("Welcome to Rakazo");
+  expect(host.textContent).not.toContain("Welcome to SparkAI");
   expect(host.textContent).not.toContain("Last used");
   expect(host.querySelector('img[src="/apple-touch-icon.png"]')).not.toBeNull();
 });

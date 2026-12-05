@@ -5,7 +5,7 @@ import AVFAudio
 import Security
 
 /// Created at application launch, before the JavaScript bridge exists.
-public class RakazoCallsSubscriber: ExpoAppDelegateSubscriber {
+public class SparkAICallsSubscriber: ExpoAppDelegateSubscriber {
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     _ = IncomingCalls.shared
     if #available(iOS 18.0, *) { WorkActivities.shared.observe() }
@@ -15,7 +15,7 @@ public class RakazoCallsSubscriber: ExpoAppDelegateSubscriber {
 
 final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate, URLSessionTaskDelegate {
   static let shared = IncomingCalls()
-  static let changed = Notification.Name("RakazoIncomingCallChanged")
+  static let changed = Notification.Name("SparkAIIncomingCallChanged")
   private let provider: CXProvider
   private var registry: PKPushRegistry!
   private var calls: [UUID: [String: String]] = [:]
@@ -73,8 +73,8 @@ final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate,
     declined = declined.filter { $0.value > Date() }
     if (calls[id] != nil || declined[id] != nil) && !mandatory { completion(); return }
     let update = CXCallUpdate()
-    update.remoteHandle = CXHandle(type: .generic, value: call["botName"] ?? "Rakazo")
-    update.localizedCallerName = call["botName"] ?? "Rakazo"
+    update.remoteHandle = CXHandle(type: .generic, value: call["botName"] ?? "SparkAI")
+    update.localizedCallerName = call["botName"] ?? "SparkAI"
     update.hasVideo = false
     update.supportsHolding = false
     update.supportsGrouping = false
@@ -241,10 +241,10 @@ final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate,
   }
 }
 
-public class RakazoNotificationsModule: Module {
+public class SparkAINotificationsModule: Module {
   private var observer: NSObjectProtocol?
   public func definition() -> ModuleDefinition {
-    Name("RakazoNotifications")
+    Name("SparkAINotifications")
     Events("onIncomingCallChanged", "onWorkActivityToken", "onWorkActivityStartToken")
     OnCreate {
       if #available(iOS 18.0, *) {
@@ -268,7 +268,7 @@ public class RakazoNotificationsModule: Module {
     }
     Function("invalidateWatchChat") { (kind: String, spaceId: String?) in
       NotificationCenter.default.post(
-        name: Notification.Name("RakazoWatchChatChanged"), object: kind,
+        name: Notification.Name("SparkAIWatchChatChanged"), object: kind,
         userInfo: spaceId.map { ["spaceId": $0] })
     }
     AsyncFunction("configureIncomingSession") { (base: String, headers: [String: String]) in IncomingCalls.shared.configure(base, headers: headers) }.runOnQueue(.main)

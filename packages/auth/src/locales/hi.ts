@@ -1,4 +1,8 @@
 export const HI_MESSAGES: Record<string, string> = {
+  "We're glad you're here.": "आपका स्वागत है।",
+  "SparkAI gives you AI agents on a persistent cloud computer. You can run several agents for different roles, and nothing is sent without your approval.": "SparkAI आपको एक स्थायी क्लाउड कंप्यूटर पर AI एजेंट देता है। आप विभिन्न भूमिकाओं के लिए कई एजेंट चला सकते हैं, और आपकी मंज़ूरी के बिना कुछ भी नहीं भेजा जाता।",
+  "— The SparkAI team": "— SparkAI टीम",
+
   "Hi {name},": "नमस्ते {name},",
   "Hi there,": "नमस्ते,",
   "Verify your SparkAI email": "SparkAI के लिए अपना ईमेल वेरिफ़ाई करें",
@@ -18,7 +22,7 @@ export const HI_MESSAGES: Record<string, string> = {
   "Confirm SparkAI account deletion": "SparkAI खाता हटाने की पुष्टि करें",
   "Enter this code in SparkAI to delete your account:":
     "अपना खाता हटाने के लिए SparkAI में यह कोड डालें:",
-  "This code expires in ten minutes. If you did not request deletion, ignore this email.":
+  "This code expires in ten minutes. Deleting your account permanently removes your bots, messages, and cloud computer. If you did not request deletion, ignore this email.":
     "यह कोड दस मिनट में खत्म हो जाएगा। अगर आपने खाता हटाने का अनुरोध नहीं किया है, तो इस ईमेल को अनदेखा करें।",
   "Your SparkAI confirmation code": "आपका SparkAI पुष्टि कोड",
   "Enter this code in SparkAI to confirm it's you:":

@@ -21,13 +21,12 @@ describe("lifecycle email without a complete copy directory", () => {
     expect(emailCopyAvailable("model-connection")).toBe(true);
     expect(emailCopyAvailable("agent-import")).toBe(false);
 
-    const welcome = await welcomeEmail(user, unsubscribe);
+    const welcome = await welcomeEmail(user, unsubscribe, "en", "https://example.test");
     expect(welcome.subject).toBe("Welcome to SparkAI");
-    expect(welcome.text).toContain(
-      "Welcome to SparkAI. The people who get the most out of it do three things:",
-    );
-    expect(welcome.text).toContain("Get the apps");
-    expect(welcome.text).toContain("Elie");
+    expect(welcome.text).toContain("We're glad you're here.");
+    expect(welcome.text).toContain("persistent cloud computer");
+    expect(welcome.text).toContain("Open SparkAI");
+    expect(welcome.html).toContain('href="https://example.test"');
 
     const referral = await referralEmail(user, "https://example.test/invite", unsubscribe);
     expect(referral.subject).toBe("Invite a friend");
