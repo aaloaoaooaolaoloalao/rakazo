@@ -337,8 +337,8 @@ describe("instabox page tools", () => {
       true,
     );
     const other = new RemoteDesktopSandboxProvider({
-      id: "e2b",
-      label: "E2B",
+      id: "daytona",
+      label: "Daytona",
       apiKey: "test",
       sdk: {} as RemoteDesktopSdk,
       template: "desktop",

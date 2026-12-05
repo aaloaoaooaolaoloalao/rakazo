@@ -21,6 +21,7 @@ import { sandboxIdleMs, sleepDeferReason } from "../../../computers/computer-idl
 import { shouldSkipPortableWorkspaceFile } from "../../../computers/computer-workspace.js";
 import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import { assertSandboxReadLimit } from "../../../computers/sandbox/sandbox-test-support.js";
+import { ComputerBrowserProvider } from "../../../computers/screens/computer-browser.js";
 import { desktopCommandResponder } from "../../../computers/screens/linux-desktop.test-support.js";
 import type { E2BDesktop, E2BSandboxSdk } from "./e2b-sandbox.js";
 import { E2BSandboxProvider, e2bCreateOptions, keepingAwake } from "./e2b-sandbox.js";
@@ -37,6 +38,14 @@ const context = {
 describe("E2B computer backend", () => {
   it("bills while running", () => {
     expect(new E2BSandboxProvider("test-key").billsWhileRunning()).toBe(true);
+  });
+
+  it("offers the page tools", () => {
+    const provider = new E2BSandboxProvider("test-key");
+    expect(typeof provider.pageBrowser).toBe("function");
+    expect(new ComputerBrowserProvider({ sandbox: provider }).describe().capabilities.page).toBe(
+      true,
+    );
   });
 
   it("removes inherited variables after the command environment overlay", async () => {
@@ -529,7 +538,8 @@ describe("E2B computer backend", () => {
     await provider.prepare(computer, context);
     await provider.prepare(computer, context);
 
-    expect(command.mock.calls.every(([value]) => value.includes("apt-get"))).toBe(true);
+    expect(command.mock.calls.some(([value]) => value.includes("apt-get"))).toBe(true);
+    expect(command.mock.calls.some(([value]) => value.includes("rakazo-page-browser"))).toBe(true);
     expect(desktop.launch).not.toHaveBeenCalled();
   });
 

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import http2 from "node:http2";
 import type {
   AdapterContext,
+  BackgroundJobPayloads,
   NotificationMessage,
   NotificationProvider,
 } from "@rakazo/adapter-kit";
@@ -280,6 +281,11 @@ export class RoutedPushProvider implements NotificationProvider {
     } catch (error) {
       getLogger().warn("push failed", { error: error instanceof Error ? error.message : "push" });
     }
+  }
+
+  /** Expo tickets and receipts are per-device; APNs delivery does not use them. */
+  checkReceipt(receipt: BackgroundJobPayloads["push.receipt"]): Promise<void> {
+    return this.expo.checkReceipt(receipt);
   }
 }
 
