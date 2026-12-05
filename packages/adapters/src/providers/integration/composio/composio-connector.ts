@@ -1173,12 +1173,14 @@ export class ComposioConnector implements ComposioProvider {
     try {
       await this.revokeConnectedAccountAtProvider(accountId, requestOptions);
     } catch (error) {
-      if (isComposioNotFoundError(error)) return;
-      if (isComposioRevocationNotSupportedError(error)) {
-        getLogger().warn("account.delete.composio_revoke_unsupported", {
-          "connected_account.id": accountId,
-          ...(toolkitSlug ? { "toolkit.slug": toolkitSlug } : {}),
-        });
+      if (isComposioRevokeBenignError(error)) {
+        if (!isComposioNotFoundError(error)) {
+          getLogger().warn("account.delete.composio_revoke_skipped", {
+            "connected_account.id": accountId,
+            ...(toolkitSlug ? { "toolkit.slug": toolkitSlug } : {}),
+            error: sanitizeIntegrationError(error),
+          });
+        }
       } else {
         getLogger().warn("account.delete.composio_revoke_failed", {
           "connected_account.id": accountId,
@@ -1296,11 +1298,13 @@ async function composioApiRequest(
   }
 }
 
-function isComposioRevocationNotSupportedError(error: unknown): boolean {
+/** Revoke responses that mean upstream OAuth is already gone or cannot be revoked programmatically. */
+function isComposioRevokeBenignError(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
+  if (isComposioNotFoundError(error)) return true;
   const candidate = error as { status?: unknown; statusCode?: unknown; message?: unknown };
   const status = candidate.status ?? candidate.statusCode;
-  if (status === 400) return true;
+  if (status === 400 || status === 409) return true;
   const message = String(
     candidate.message ?? (error instanceof Error ? error.message : error),
   ).toLowerCase();

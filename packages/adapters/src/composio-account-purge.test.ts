@@ -60,6 +60,30 @@ describe("ComposioConnector.purgeUserConnectedAccounts", () => {
     expect(fake.accounts.map((account) => account.id)).toEqual([`ca_user-2_GMAIL_2`]);
   });
 
+  it("still deletes when revoke returns 404", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    vi.spyOn(fake.connectedAccounts, "revoke").mockImplementation(async () => {
+      throw Object.assign(new Error("not found"), { status: 404 });
+    });
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.deletedWithRevokeOnDelete).toEqual([gmail]);
+  });
+
+  it("still deletes when revoke returns 409", async () => {
+    const fake = new FakeClient();
+    const gmail = addAccount(fake, "user-1", "GMAIL");
+    vi.spyOn(fake.connectedAccounts, "revoke").mockRejectedValue(
+      Object.assign(new Error("conflict"), { status: 409 }),
+    );
+
+    await connector(fake).purgeComposioEntity("user-1");
+
+    expect(fake.deletedWithRevokeOnDelete).toEqual([gmail]);
+  });
+
   it("continues when revoke fails for one toolkit", async () => {
     const fake = new FakeClient();
     fake.revokeShouldFailForToolkit = "slack";

@@ -475,9 +475,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     pushTokens,
     workActivities,
     deviceSessions,
-    scheduleComposioAccountPurge: stack.composio
-      ? (userId) => scheduleComposioAccountPurge({ prisma, jobs }, userId).then(() => undefined)
-      : undefined,
   });
   const mcpAuth = await prepareMcpAuthorization(env, prisma);
   const auth = createAuth(prisma, {
@@ -520,6 +517,14 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     extraOrigins: [...mobileAuthOrigins(env.nodeEnv), ...env.extraAuthOrigins],
     androidAppCertFingerprints: env.passkeyAndroidCertFingerprints,
     ...accountLifecycle,
+    beforeDeleteUser: async (userId) => {
+      if (stack.composio) {
+        await scheduleComposioAccountPurge({ prisma, jobs }, userId).catch((error) =>
+          getLogger().error("account.delete.composio_purge_enqueue_failed", error),
+        );
+      }
+      await accountLifecycle.beforeDeleteUser(userId);
+    },
     ensureUserProvisioned: autoProvisionNewUsersEnabled(process.env)
       ? async (user, spaceId) => {
           try {

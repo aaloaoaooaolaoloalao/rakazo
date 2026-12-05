@@ -21,8 +21,6 @@ type AccountDeletionDeps = {
   billing: BillingService | undefined;
   pushTokens: PrismaPushTokenStore;
   workActivities: WorkActivities | undefined;
-  /** Enqueues durable Composio teardown; absent when Composio is not configured. */
-  scheduleComposioAccountPurge?: (userId: string) => Promise<void>;
 };
 
 /** The same teardown and seat reconciliation for self-service and operator deletion. */
@@ -35,9 +33,6 @@ export function accountDeletionHooks(
   const seatsAfterDeletion = new Map<string, string[]>();
   return {
     beforeDeleteUser: async (userId) => {
-      await deps.scheduleComposioAccountPurge?.(userId).catch((error) =>
-        getLogger().error("account.delete.composio_purge_enqueue_failed", error),
-      );
       // Calendar cleanup and billing run under the Space claims, before content teardown.
       await deleteAccountContent({ ...spaceDeletion, events: deps.events, billing }, userId);
       await removePiUserSessions(dataDir, userId);

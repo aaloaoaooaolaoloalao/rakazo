@@ -26,7 +26,7 @@ import {
   recordAuditEvent,
   recordSecurityEvent,
 } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort, getLogger } from "@rakazo/logging";
 import { accountDeletionHooks } from "../../auth/session-hooks.js";
 import { revokeUserDevices } from "../../auth/user-devices.js";
 import { createBillingService } from "../../billing/billing.js";
@@ -118,10 +118,6 @@ async function deleteAccount(
         provider && createBillingService({ prisma, provider, realtime, webOrigin: env.webOrigin }),
       pushTokens,
       workActivities,
-      scheduleComposioAccountPurge: isComposioEnabled(env.composioApiKey)
-        ? (targetUserId) =>
-            scheduleComposioAccountPurge({ prisma, jobs }, targetUserId).then(() => undefined)
-        : undefined,
       spaceDeletion: {
         prisma,
         sandbox,
@@ -142,6 +138,11 @@ async function deleteAccount(
       userId,
       metadata: { by: "operator" },
     });
+    if (isComposioEnabled(env.composioApiKey)) {
+      await scheduleComposioAccountPurge({ prisma, jobs }, userId).catch((error) =>
+        getLogger().error("account.delete.composio_purge_enqueue_failed", error),
+      );
+    }
     await hooks.beforeDeleteUser(userId);
     await bestEffort(
       "account deletion device revocation",
