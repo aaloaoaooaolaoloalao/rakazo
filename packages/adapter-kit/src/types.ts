@@ -1102,11 +1102,11 @@ export interface BackgroundJobPayloads {
   "routine.wakeup": { routineId: string; scheduledFor: string };
   /** Run a failed routine run once more; the payload names the failed run. */
   "routine.retry": { runId: string };
-  "computer.sleep": { computerId: string };
+  "computer.sleep": { computerId: string; deferCount?: number };
   /** Tell an API caller's callback address that its task settled; rechecks until it does. */
   "task.callback": { taskId: string };
   "computer.update": { updateId: string };
-  "computer.control-expire": { computerId: string; leaseId: string };
+  "computer.control-expire": { computerId: string; leaseId: string; deferCount?: number };
   "skill.teaching-expire": { skillId: string };
   /** Drop the run-only logins and codes of a run still waiting on someone after the expiry. */
   "run.forget-secrets": { runId: string };

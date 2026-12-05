@@ -6,6 +6,9 @@ import { recordComputerRunEnd } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { wakeRun } from "../../runs/wakeups/wake-run.js";
 import { isSandboxGoneError } from "../sandbox/sandbox-errors.js";
+import { CONTROL_EXPIRE_MAX_DEFERS, controlExpireBackoffMs } from "../sandbox/sandbox-maintenance.js";
+
+export { CONTROL_EXPIRE_MAX_DEFERS, controlExpireBackoffMs };
 import { toComputerRef } from "./computer-support.js";
 
 // Who holds a computer's user control is decided in one place, next to the computer rows.
@@ -27,8 +30,9 @@ export function scheduleComputerControlExpiry(
   computerId: string,
   leaseId: string,
   expiresAt: Date,
+  deferCount?: number,
 ): Promise<void> {
-  return jobs.enqueue(computerControlExpireJob(computerId, leaseId, expiresAt));
+  return jobs.enqueue(computerControlExpireJob(computerId, leaseId, expiresAt, deferCount));
 }
 
 export async function enqueueTakeoverContinuation(
@@ -138,6 +142,31 @@ export async function endTeachingWithLease(
 ): Promise<void> {
   if (!leaseId) return;
   await deps.events.draftRecordingsOfLease({ spaceId, leaseId });
+}
+
+/**
+ * Clears the database lease when provider revocation never succeeds. Screen input was already
+ * marked denied before the first revoke attempt.
+ */
+export async function forceReleaseComputerControlLease(
+  deps: Pick<ControlDeps, "prisma" | "jobs" | "events">,
+  computerId: string,
+  leaseId: string,
+): Promise<boolean> {
+  const computer = await deps.prisma.computer.findUnique({ where: { id: computerId } });
+  if (!computer || computer.controlLeaseId !== leaseId) return false;
+  const released = await deps.events.releaseUserControl({
+    spaceId: computer.spaceId,
+    computerId: computer.id,
+    botId: computer.controlBotId,
+    leaseId,
+    reason: "skipped",
+  });
+  if (!released) return false;
+  await deps.jobs
+    .cancel(computerControlExpireJobKey(computer.id, leaseId))
+    .catch((error) => getLogger().error("computer control expiry cancellation", error));
+  return true;
 }
 
 /** Ends a lease its page stopped renewing; a renewed one is checked again when it would lapse. */

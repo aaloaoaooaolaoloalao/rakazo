@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   clearInactiveUserComputerControl,
   expireComputerControl,
+  forceReleaseComputerControlLease,
   hasActiveComputerControl,
   revokeScreenControl,
 } from "./computer-control.js";
@@ -285,6 +286,20 @@ describe("computer control leases", () => {
       controlHolder: "user",
       controlLeaseId: null,
     });
+  });
+
+  it("force-clears a stranded lease without calling the provider", async () => {
+    const harness = controlHarness();
+    await expect(
+      forceReleaseComputerControlLease(harness.deps, "computer-id", "lease-1"),
+    ).resolves.toBe(true);
+    expect(harness.setScreenControl).not.toHaveBeenCalled();
+    expect(harness.events.releaseUserControl).toHaveBeenCalledWith(
+      expect.objectContaining({ leaseId: "lease-1", reason: "skipped" }),
+    );
+    expect(harness.deps.jobs.cancel).toHaveBeenCalledWith(
+      "computer.control-expire:computer-id:lease-1",
+    );
   });
 
   it("revokes then clears orphaned user control when expiry has no control bot id", async () => {

@@ -26,6 +26,13 @@ const noRetries = { retries: 0 };
 const e2bSdk: RemoteDesktopSdk = {
   create: async (template, options) => (await e2b()).create(template, { ...options, ...noRetries }),
   connect: async (id, options) => (await e2b()).connect(id, { ...options, ...noRetries }),
+  connectRunning: async (id, options) => {
+    const sdk = await e2b();
+    const info = await sdk.getInfo(id, { ...options, ...noRetries });
+    if (info.state !== "running")
+      throw new Error("E2B computer is paused; start it before using it");
+    return sdk.connect(id, { ...options, ...noRetries });
+  },
   isRunning: async (id, options) =>
     (await (await e2b()).getInfo(id, { ...options, ...noRetries })).state === "running",
   pause: async (id, options) => (await e2b()).pause(id, { ...options, ...noRetries }),
