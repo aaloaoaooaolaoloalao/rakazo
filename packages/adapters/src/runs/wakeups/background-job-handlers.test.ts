@@ -337,6 +337,55 @@ describe("createBackgroundJobHandlers", () => {
     expect(continueRun).toHaveBeenCalledExactlyOnceWith("run-1", "worker-1");
   });
 
+  it("force-clears a control lease after repeated provider outages", async () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
+    vi.mocked(expireComputerControl).mockRejectedValue(
+      new SandboxUnresponsiveError("Boat could not be reached"),
+    );
+    const enqueue = vi.fn(async () => undefined);
+    const handlers = createBackgroundJobHandlers({
+      executor: {} as unknown as ReturnType<typeof createRunExecutor>,
+      prisma: {
+        computer: {
+          findUnique: vi.fn(async () => ({
+            id: "computer-1",
+            spaceId: "space-1",
+            controlLeaseId: "lease-1",
+            controlBotId: null,
+          })),
+        },
+        taughtSkill: { findFirst: vi.fn(async () => null) },
+      } as unknown as PrismaClient,
+      sandbox: {} as unknown as SandboxProvider,
+      home: {} as unknown as AgentHomeStore,
+      artifacts: {} as unknown as ArtifactStore,
+      jobs: { enqueue, cancel: vi.fn(async () => undefined) } as unknown as JobPublisher &
+        JobQueueOrder,
+      events: {
+        releaseUserControl: vi.fn(async () => true),
+      } as unknown as ThreadEvents,
+      workerId: "worker-1",
+      runtime: {} as unknown as AgentRuntime,
+      secretStore: {} as unknown as EncryptedSecretStore,
+      memoryProviders: { resolve: vi.fn(async () => null) },
+    });
+
+    await handlers["computer.control-expire"]({
+      computerId: "computer-1",
+      leaseId: "lease-1",
+      deferCount: 4,
+    });
+
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "computer.sleep", payload: { computerId: "computer-1" } }),
+    );
+    expect(enqueue).not.toHaveBeenCalledWith(
+      expect.objectContaining({ name: "computer.control-expire" }),
+    );
+    expect(sink.events.map((event) => event.message)).toContain("computer.control_expire_exhausted");
+  });
+
   it("tries a control release again later when the computer provider is unreachable", async () => {
     const sink = createTestSink();
     installLogger(createLogger({ service: "rakazo-worker", sinks: [sink] }));
@@ -366,7 +415,7 @@ describe("createBackgroundJobHandlers", () => {
     expect(enqueue).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "computer.control-expire",
-        payload: { computerId: "computer-1", leaseId: "lease-1" },
+        payload: { computerId: "computer-1", leaseId: "lease-1", deferCount: 1 },
       }),
     );
     expect(sink.events.map((event) => [event.level, event.message])).toEqual([

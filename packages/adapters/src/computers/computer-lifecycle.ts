@@ -1179,6 +1179,40 @@ async function validateAcquiredComputerLease(
   throw new ComputerBusyError();
 }
 
+/** Drop a lease a finished or abandoned run still holds so the next run does not wait it out. */
+async function expireStaleExecutionLease(
+  prisma: PrismaClient,
+  input: { computerId: string; botId: string; runId: string },
+): Promise<boolean> {
+  const now = new Date();
+  const blocking = await prisma.computerExecutionLease.findFirst({
+    where: {
+      computerId: input.computerId,
+      botId: input.botId,
+      runId: { not: input.runId },
+      expiresAt: { gt: now },
+    },
+    select: { computerId: true, botId: true, runId: true, fence: true },
+  });
+  if (!blocking) return false;
+  const run = await prisma.run.findUnique({
+    where: { id: blocking.runId },
+    select: { status: true, leaseExpiresAt: true },
+  });
+  if (!run) {
+    await expireComputerExecutionLeases(prisma, blocking);
+    return true;
+  }
+  const terminal = !ACTIVE_RUN_STATUSES.includes(run.status as (typeof ACTIVE_RUN_STATUSES)[number]);
+  const abandonedWorker =
+    (run.status === "leased" || run.status === "running") &&
+    run.leaseExpiresAt != null &&
+    run.leaseExpiresAt <= now;
+  if (!terminal && !abandonedWorker) return false;
+  await expireComputerExecutionLeases(prisma, blocking);
+  return true;
+}
+
 /** Without a database-backed signal, the longest a waiting run goes between looks. */
 const UNSIGNALLED_COMPUTER_WAIT_MAX_MS = 5_000;
 /** The signal wakes a waiting run; this slow look is the backup, such as for an expired lease. */
@@ -1246,6 +1280,9 @@ async function waitForComputerLease(
         return lease ?? (await acquireDedicatedScreenLeaseFence(prisma, input));
       } catch (error) {
         if (!(error instanceof ComputerBusyError) && !isRetryableError(error)) throw error;
+        if (error instanceof ComputerBusyError) {
+          await expireStaleExecutionLease(prisma, input);
+        }
         return undefined;
       }
     },
