@@ -1,5 +1,5 @@
 Pod::Spec.new do |s|
-  s.name = 'SparkAINotifications'
+  s.name = 'RakazoNotifications'
   s.version = '0.1.0'
   s.summary = 'Native incoming call notifications'
   s.author = ''

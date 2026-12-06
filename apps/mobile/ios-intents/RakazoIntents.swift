@@ -119,7 +119,7 @@ struct StartVoiceChatIntent: AppIntent {
     UserDefaults.standard.set(
       ["botId": botId, "at": String(Date().timeIntervalSince1970)],
       forKey: "rakazo.pending_voice_chat")
-    NotificationCenter.default.post(name: Notification.Name("SparkAIPendingVoiceChat"), object: nil)
+    NotificationCenter.default.post(name: Notification.Name("RakazoPendingVoiceChat"), object: nil)
     await openChat(botId: botId, spaceId: target.spaceId)
     return .result()
   }

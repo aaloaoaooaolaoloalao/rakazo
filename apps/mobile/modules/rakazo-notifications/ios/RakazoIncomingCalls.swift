@@ -5,7 +5,7 @@ import AVFAudio
 import Security
 
 /// Created at application launch, before the JavaScript bridge exists.
-public class SparkAICallsSubscriber: ExpoAppDelegateSubscriber {
+public class RakazoCallsSubscriber: ExpoAppDelegateSubscriber {
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     _ = IncomingCalls.shared
     if #available(iOS 18.0, *) { WorkActivities.shared.observe() }
@@ -15,7 +15,7 @@ public class SparkAICallsSubscriber: ExpoAppDelegateSubscriber {
 
 final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate, URLSessionTaskDelegate {
   static let shared = IncomingCalls()
-  static let changed = Notification.Name("SparkAIIncomingCallChanged")
+  static let changed = Notification.Name("RakazoIncomingCallChanged")
   private let provider: CXProvider
   private var registry: PKPushRegistry!
   private var calls: [UUID: [String: String]] = [:]
@@ -241,10 +241,10 @@ final class IncomingCalls: NSObject, PKPushRegistryDelegate, CXProviderDelegate,
   }
 }
 
-public class SparkAINotificationsModule: Module {
+public class RakazoNotificationsModule: Module {
   private var observer: NSObjectProtocol?
   public func definition() -> ModuleDefinition {
-    Name("SparkAINotifications")
+    Name("RakazoNotifications")
     Events("onIncomingCallChanged", "onWorkActivityToken", "onWorkActivityStartToken")
     OnCreate {
       if #available(iOS 18.0, *) {
@@ -268,7 +268,7 @@ public class SparkAINotificationsModule: Module {
     }
     Function("invalidateWatchChat") { (kind: String, spaceId: String?) in
       NotificationCenter.default.post(
-        name: Notification.Name("SparkAIWatchChatChanged"), object: kind,
+        name: Notification.Name("RakazoWatchChatChanged"), object: kind,
         userInfo: spaceId.map { ["spaceId": $0] })
     }
     AsyncFunction("configureIncomingSession") { (base: String, headers: [String: String]) in IncomingCalls.shared.configure(base, headers: headers) }.runOnQueue(.main)
