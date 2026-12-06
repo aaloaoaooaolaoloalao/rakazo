@@ -78,6 +78,11 @@ import {
   CHATGPT_OAUTH_PROVIDER,
   isRetiredModelCredentialError,
 } from "../../runtime/pi/models/pi-oauth.js";
+import {
+  sparkDeploymentDefaultsForUser,
+  sparkOperatorModelKey,
+  sparkOperatorFundsProvider,
+} from "../../spark-openai-allowlist.js";
 import { applyMistralImageLimit } from "../../spark-model-overrides.js";
 import { withTokenBudget } from "../../token-budget-observer.js";
 import type { FleetPrepareDeps } from "../../tools/fleet-tools.js";
@@ -133,12 +138,12 @@ export async function fleetPrepareDeps(
           hostedProvider: (await modelCreditBillingEnabled(deps))
             ? resolveDeploymentModel().provider
             : undefined,
-          defaults: {
+          defaults: sparkDeploymentDefaultsForUser(scope.userId, {
             settings,
             deployment: deps.deploymentModelConfigured ? resolveDeploymentModel() : null,
             unspentCreditGrant:
               Boolean(hostedProvider) && (await memberHoldsUnspentCreditGrant(deps.prisma, scope)),
-          },
+          }),
         });
         return { provider: selected.provider ?? null, model: selected.id ?? null };
       },
@@ -146,7 +151,9 @@ export async function fleetPrepareDeps(
   };
 }
 
-function operatorModelKey(deps: ExecutorDeps, provider: string) {
+function operatorModelKey(deps: ExecutorDeps, provider: string, userId: string) {
+  const sparkKey = sparkOperatorModelKey(userId, provider);
+  if (sparkKey) return sparkKey;
   return provider === resolveDeploymentModel().provider ? deps.deploymentModelKey : undefined;
 }
 
@@ -446,7 +453,7 @@ async function resolveModelKeyMaterial(
           throw new UnavailableModelForAuthError(UNKNOWN_PROVIDER_MODEL);
         }
         cloudflareProviderEnv({ provider });
-        return { apiKey: operatorModelKey(deps, provider), redact: [] };
+        return { apiKey: operatorModelKey(deps, provider, userId), redact: [] };
       }
       const plaintext = await deps.secretStore.load(row.ciphertext, row.id);
       registerSecrets?.(secretValuesToRedact(parseModelSecret(plaintext)));
@@ -557,7 +564,7 @@ async function resolveModelKeyMaterial(
     apiKey:
       admin && !(await modelCreditBillingEnabled(deps))
         ? await loadAdminDeploymentModelKey(deps.secretStore, admin.cipher)
-        : operatorModelKey(deps, provider),
+        : operatorModelKey(deps, provider, userId),
     redact: [],
   };
 }
@@ -688,7 +695,12 @@ export async function resolveConnectedModelKey(
     { credentialId },
   );
   if (credentialId && !credential) throw new Error(PINNED_PROVIDER_NOT_CONNECTED);
-  if (!credential && provider !== hostedProvider && !approvedModelCreditOffering(provider, modelId))
+  if (
+    !credential &&
+    provider !== hostedProvider &&
+    !approvedModelCreditOffering(provider, modelId) &&
+    !sparkOperatorFundsProvider(scope.userId, provider)
+  )
     throw new Error(PINNED_PROVIDER_NOT_CONNECTED);
   const resolved = await resolveModelKey(
     deps,
@@ -771,13 +783,13 @@ export async function resolveRunModel(
     hostedProvider: (await modelCreditBillingEnabled(deps))
       ? resolveDeploymentModel().provider
       : undefined,
-    defaults: {
+    defaults: sparkDeploymentDefaultsForUser(scope.userId, {
       settings,
       deployment: deps.deploymentModelConfigured ? resolveDeploymentModel() : null,
       unspentCreditGrant:
         (await modelCreditBillingEnabled(deps)) &&
         (await memberHoldsUnspentCreditGrant(deps.prisma, scope)),
-    },
+    }),
   });
   const { credential, thinkingLevel } = selected;
   let { provider, id } = selected;

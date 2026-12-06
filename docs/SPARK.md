@@ -37,6 +37,9 @@ Set in `docker-compose.override.yml` on the server (not all are in `docker-compo
 | --------------------------------------- | -------------------------------------------------------------------------- |
 | `DEFAULT_MODEL_PROVIDER`                | e.g. `mistral`                                                             |
 | `DEFAULT_MODEL_ID`                      | e.g. `mistral-medium-latest`                                               |
+| `SPARK_OPENAI_USER_IDS`                 | Comma-separated user ids that default to OpenAI when `OPENAI_API_KEY` is set |
+| `SPARK_OPENAI_MODEL_ID`                 | OpenAI model for those users (default `gpt-6-luna`)                          |
+| `OPENAI_API_KEY`                        | Server-only on api/worker; funds allowlisted users' OpenAI default           |
 | `AUTO_PROVISION_NEW_USERS`              | `true` — provision on signup                                               |
 | `AUTO_PROVISION_DEFAULT_BOT_NAME`       | Default bot display name (Hebrew)                                          |
 | `AUTO_PROVISION_MAX_COMPUTERS_PER_USER` | Cap for auto-provision (min with sandbox cap)                              |

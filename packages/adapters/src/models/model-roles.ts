@@ -33,6 +33,8 @@ export type DeploymentModelDefaults = {
   settings?: SavedDeploymentModel | null;
   /** The environment's model, when the deployment can run it. */
   deployment?: { provider: string; model: string } | null;
+  /** Spark-only per-user main model for allowlisted users with OPENAI_API_KEY. */
+  sparkUserMain?: { provider: string; modelId: string } | null;
   env?: NodeJS.ProcessEnv;
   includedApproval?: boolean;
   /** The member's own-key organization still has its one-time credit grant to spend. */
@@ -61,11 +63,19 @@ export function deploymentModelRole(
   if (cheapest)
     return { primary: { provider: cheapest.provider, modelId: cheapest.modelId }, backups: [] };
   const admin = adminDeploymentModel(defaults.settings, defaults.env);
+  const spark =
+    role === "main" && defaults.sparkUserMain
+      ? { provider: defaults.sparkUserMain.provider, modelId: defaults.sparkUserMain.modelId }
+      : null;
   const provider =
-    admin?.provider ?? defaults.settings?.defaultModelProvider ?? defaults.deployment?.provider;
+    admin?.provider ??
+    defaults.settings?.defaultModelProvider ??
+    spark?.provider ??
+    defaults.deployment?.provider;
   const modelId =
     admin?.modelId ??
     usableModelId(defaults.settings?.defaultModelId) ??
+    spark?.modelId ??
     usableModelId(defaults.deployment?.model);
   const offerings = modelCreditOfferings(defaults.env);
   if (

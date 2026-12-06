@@ -278,6 +278,10 @@ describe("api and worker environment allowlists", () => {
       expect(worker).not.toContain(key);
     }
     expect(api).toContain("OPENAI_API_KEY");
+    for (const key of ["SPARK_OPENAI_USER_IDS", "SPARK_OPENAI_MODEL_ID"]) {
+      expect(api).toContain(key);
+      expect(worker).toContain(key);
+    }
     expect(worker).toContain("AWS_BEARER_TOKEN_BEDROCK");
     expect(worker).toContain("GRAPHILE_WORKER_CONCURRENCY");
     expect(api).not.toContain("GRAPHILE_WORKER_CONCURRENCY");
