@@ -11,6 +11,12 @@ function message(blocks: ThreadMessage["blocks"]): ThreadMessage {
 }
 
 describe("copyableMessageText", () => {
+  it("includes meta system notes", () => {
+    expect(copyableMessageText(message([{ kind: "meta", text: "Paused for billing." }]))).toBe(
+      "Paused for billing.",
+    );
+  });
+
   it("joins text, progress, and ask blocks without chrome", () => {
     expect(
       copyableMessageText(

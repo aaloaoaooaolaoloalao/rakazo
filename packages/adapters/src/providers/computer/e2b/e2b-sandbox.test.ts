@@ -279,6 +279,28 @@ describe("E2B computer backend", () => {
     expect(sdk.connect).not.toHaveBeenCalled();
   });
 
+  it("reports a paused sandbox as stopped but not a missing one", async () => {
+    const info = (state: string) => ({ state }) as Awaited<ReturnType<typeof Sandbox.getInfo>>;
+    const getInfo = vi
+      .spyOn(Sandbox, "getInfo")
+      .mockResolvedValueOnce(info("paused"))
+      .mockRejectedValueOnce(new SandboxNotFoundError("gone"));
+    const provider = new E2BSandboxProvider("test-key");
+    const computer = {
+      id: "existing",
+      providerRef: "existing",
+      kind: "e2b" as const,
+      botId: "bot",
+    };
+    try {
+      await expect(provider.isStopped?.(computer, context)).resolves.toBe(true);
+      await expect(provider.isStopped?.(computer, context)).resolves.toBe(false);
+      expect(getInfo).toHaveBeenCalledTimes(2);
+    } finally {
+      getInfo.mockRestore();
+    }
+  });
+
   it("reads a sandbox's status from the E2B SDK", async () => {
     const info = (state: string) => ({ state }) as Awaited<ReturnType<typeof Sandbox.getInfo>>;
     const getInfo = vi

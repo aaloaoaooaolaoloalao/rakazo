@@ -810,10 +810,16 @@ async function suspendStoppedComputer(
   ref: ComputerRef,
   ctx: AdapterContext,
 ): Promise<boolean> {
-  const savedAt = computer.homeRevisionAt;
-  if (!deps.sandbox.isStopped || !savedAt) return false;
+  if (!deps.sandbox.isStopped) return false;
   if (!(await deps.sandbox.isStopped(ref, ctx).catch(() => false))) return false;
-  if (await changedSinceSave(deps.prisma, computer, savedAt)) return false;
+  const savedAt = computer.homeRevisionAt;
+  if (savedAt) {
+    if (await changedSinceSave(deps.prisma, computer, savedAt)) return false;
+  } else {
+    if (!(await providerKeepsHome(deps.sandbox, ref).catch(() => false))) return false;
+    const since = computer.runningSince;
+    if (since && (await changedSinceSave(deps.prisma, computer, since))) return false;
+  }
   const suspended = await deps.prisma.computer.updateMany({
     where: {
       id: computer.id,

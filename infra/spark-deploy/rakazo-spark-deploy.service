@@ -1,0 +1,14 @@
+[Unit]
+Description=Rakazo Spark pull-based deploy
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/usr/local/lib/rakazo/spark-deploy.defaults.env
+EnvironmentFile=-/etc/rakazo/spark-deploy.env
+ExecStart=/usr/local/lib/rakazo/spark-deploy.sh
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -24,7 +24,12 @@ export function selectableMessageText(message: { blocks: readonly MessageBlock[]
     .map((block) => {
       if (block.kind === "channel_message") return channelMessageLine(block);
       if (block.kind === "feedback_receipt") return feedbackReceiptText(block);
-      if (block.kind === "text" || block.kind === "progress" || block.kind === "ask")
+      if (
+        block.kind === "text" ||
+        block.kind === "progress" ||
+        block.kind === "ask" ||
+        block.kind === "meta"
+      )
         return block.text;
       return "";
     })
