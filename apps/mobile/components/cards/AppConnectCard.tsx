@@ -1,16 +1,27 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { MessageBlock } from "@rakazo/contracts";
-import { appConnectedInput, appConnectRequest, appConnectState, waitForSignIn } from "@rakazo/core";
+import {
+  appConnectedInput,
+  appConnectRequest,
+  appConnectState,
+  catalogItemKey,
+  waitForConnection,
+} from "@rakazo/core";
+import { fetchFresh } from "@rakazo/core/query";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import type { ViewProps } from "react-native";
-import { AppState, Linking, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { rpc } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { appConnectPresentation } from "../../lib/cards/app-connect";
+import { followSignInPage } from "../../lib/integrations/connect-in-app";
+import { closeConnectionPage, openConnectionPage } from "../../lib/integrations/in-app-browser";
 import { native, useMobileTokens } from "../../lib/native/native";
-import { refreshRpcQueries, rpcQuery } from "../../lib/query/query";
+import { queryClient, refreshRpcQueries, rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { ConnectorIcon } from "../integrations/connector-icon";
@@ -34,16 +45,26 @@ export function AppConnectCard({
   const { t } = useLingui();
   const readOnly = useThreadReadOnly();
   const tokens = useMobileTokens();
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [localStatus, setLocalStatus] = useState<"pending" | "connected" | "dismissed">(
     block.status,
   );
   const [error, setError] = useState<string | null>(null);
   const connectionAttempt = useRef<AbortController | null>(null);
-  const connections = useScreenQuery(rpcQuery("connections/list"), {
-    enabled: Boolean(block.organizationConnectionId),
-  }).data;
-  const { canAuthorize, status } = appConnectState(block, connections, localStatus);
+  const connections = useScreenQuery(rpcQuery("connections/list")).data;
+  // Connected from the app's sheet, the card reads the account from the updated list.
+  const connectedHere = connections?.some(
+    (row) =>
+      row.status === "connected" &&
+      row.provider === block.provider &&
+      (!block.connectorId || row.connectorId === block.connectorId),
+  );
+  const { canAuthorize, status } = appConnectState(
+    block,
+    connections,
+    !block.organizationConnectionId && connectedHere ? "connected" : localStatus,
+  );
   const view = appConnectPresentation({ ...block, status }, busy);
 
   useEffect(() => () => connectionAttempt.current?.abort(), []);
@@ -59,21 +80,23 @@ export function AppConnectCard({
       const request = appConnectRequest(block);
       const started = await rpc(request.procedure, request.input, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      if (started.authorizationUrl) await Linking.openURL(started.authorizationUrl);
-      const result = await waitForSignIn(
-        started.connectionId,
-        (input) => rpc("connections/complete", input, { signal: controller.signal }),
-        {
-          signal: controller.signal,
-          onSlow: () => setBusy(false),
-          whenBack: (read) => {
-            const subscription = AppState.addEventListener("change", (state) => {
-              if (state === "active") read();
-            });
-            return () => subscription.remove();
-          },
-        },
-      );
+      const complete = (input: { connectionId: string }) =>
+        rpc("connections/complete", input, { signal: controller.signal });
+      // Only an organization's connection is reconnected here, in the in-app browser.
+      const result = started.authorizationUrl
+        ? await followSignInPage(
+            { connectionId: started.connectionId, authorizationUrl: started.authorizationUrl },
+            {
+              complete,
+              openBrowser: openConnectionPage,
+              closeBrowser: closeConnectionPage,
+              signal: controller.signal,
+            },
+          )
+        : await waitForConnection(started.connectionId, complete, {
+            signal: controller.signal,
+            attempts: 60,
+          });
       if (result.status === "connected") {
         // The sidebar shows connected apps; it reads them again now rather than on its next visit,
         // keeping what it shows until the new answer arrives.
@@ -92,6 +115,17 @@ export function AppConnectCard({
         setBusy(false);
       }
     }
+  }
+
+  // A personal app is connected from its own sheet, which lists its accounts and what it does.
+  async function openSheet() {
+    const app = block.connectorId
+      ? catalogItemKey({ connectorId: block.connectorId, slug: block.provider })
+      : await fetchFresh(queryClient, rpcQuery("connections/catalog")).then((catalog) => {
+          const item = catalog.find((entry) => entry.slug === block.provider);
+          return item ? catalogItemKey(item) : null;
+        });
+    if (app) router.push({ pathname: "/connection", params: { app } });
   }
 
   return (
@@ -129,7 +163,11 @@ export function AppConnectCard({
             fill={false}
             busy={busy}
             style={{ alignSelf: "center" }}
-            onPress={() => void authorize()}
+            onPress={() =>
+              block.organizationConnectionId
+                ? void authorize()
+                : void bestEffort("open the app's connection sheet", openSheet())
+            }
           />
         ) : view.connected ? (
           <Text

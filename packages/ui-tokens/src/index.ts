@@ -550,11 +550,11 @@ export const PRODUCT_UI = {
   /** Hide billing, the paywall, and upgrade actions. Mobile reads this; web does not. */
   hideBilling: true,
   /** Hide the payment wallet. Mobile reads this; web does not. */
-  hideWallet: true,
+  hideWallet: false,
   /** Hide spending limits. Mobile reads this; web does not. */
-  hideSpendingLimits: true,
+  hideSpendingLimits: false,
   /** Hide Labs and the Board shortcut. Mobile reads this; web does not. */
-  hideLabs: true,
+  hideLabs: false,
   /** Hide the Apple Watch companion. Mobile reads this; web does not. */
   hideAppleWatch: true,
   /** Hide widget settings. Mobile reads this; web does not. */
@@ -562,7 +562,7 @@ export const PRODUCT_UI = {
   /** Hide the post-signup survey. Mobile reads this; web does not. */
   hideSignupSurvey: true,
   /** Hide meetings. Mobile reads this; web does not. */
-  hideMeetings: true,
+  hideMeetings: false,
   /** Hide organization and Space management. Mobile reads this; web does not. */
   hideOrganizations: true,
   /** Hide the Activity view; the home header offers Integrations in its place. Mobile reads this; web does not. */

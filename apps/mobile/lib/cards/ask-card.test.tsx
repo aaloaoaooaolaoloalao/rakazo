@@ -43,6 +43,7 @@ vi.mock("react-native", async () => {
       ? Object.assign({}, ...style.map(flatten))
       : ((style as CSSProperties) ?? {});
   return {
+    I18nManager: { isRTL: false },
     ActivityIndicator: () => null,
     Platform: { OS: "ios" },
     Pressable: ({

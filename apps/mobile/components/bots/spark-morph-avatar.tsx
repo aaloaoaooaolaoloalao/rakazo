@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { mobileBotAvatarPresentation } from "../../lib/bots/bot-avatar";
-import type { SparkInk, SparkShape } from "../../lib/bots/spark-dot-geometry";
+import type { SparkGaze, SparkInk, SparkShape } from "../../lib/bots/spark-dot-geometry";
 import {
   layoutSparkSlots,
   SPARK_GAZE_CENTER,
@@ -39,15 +39,19 @@ export const SparkMorphAvatar = memo(function SparkMorphAvatar({
   shape,
   color,
   size,
+  watching,
 }: {
   shape: SparkShape;
   color: string;
   size: number;
+  /** Where to look instead of the glance routine, such as at what someone is typing. */
+  watching?: SparkGaze;
 }) {
   const reduce = useReducedMotion() === true;
   const ink: SparkInk = useResolvedAppearance();
   const [assembled, setAssembled] = useState(reduce);
-  const [gaze, setGaze] = useState(SPARK_GAZE_CENTER);
+  const [glance, setGlance] = useState(SPARK_GAZE_CENTER);
+  const gaze = watching ?? glance;
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (reduce) setAssembled(true);
@@ -64,10 +68,10 @@ export const SparkMorphAvatar = memo(function SparkMorphAvatar({
   const routine = SPARK_GAZE_ROUTINE[step % SPARK_GAZE_ROUTINE.length]!;
   useTimeout(
     () => {
-      setGaze(routine.gaze);
+      setGlance(routine.gaze);
       setStep((current) => current + 1);
     },
-    reduce || !assembled ? null : routine.holdMs,
+    reduce || !assembled || watching ? null : routine.holdMs,
     step,
   );
 

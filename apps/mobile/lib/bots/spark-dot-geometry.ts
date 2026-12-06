@@ -369,8 +369,11 @@ function hash(value: string): number {
   return n;
 }
 
-/** Where the create hero is looking: whole-cell eye steps, as in the SwiftUI app. */
-export type SparkGaze = { dx: number; dy: number; blinking: boolean };
+/**
+ * Where the create hero is looking: whole-cell eye steps, as in the SwiftUI app. `cover` puts
+ * paws over both eyes, or over one only so the other peeks.
+ */
+export type SparkGaze = { dx: number; dy: number; blinking: boolean; cover?: "both" | "peek" };
 export const SPARK_GAZE_CENTER: SparkGaze = { dx: 0, dy: 0, blinking: false };
 
 /** The SwiftUI hero's glance and blink loop: each gaze and how long it holds, in ms. */
@@ -418,9 +421,14 @@ export function layoutSparkSlots(
   });
   if (count === 0 || targets.length === 0) return [];
   const pose: Pose = { yaw: -0.7 + gaze.dx * 0.6, glance: 0, blinking: false, ripple: null };
-  const eyeCols = new Set(eyeColList(cells).map((col) => col + gaze.dx));
+  const eyeColumns = eyeColList(cells).map((col) => col + gaze.dx);
+  const eyeCols = new Set(eyeColumns);
   const rows = eyeRowList(cells);
   const eyeRows = new Set((gaze.blinking ? rows.slice(-1) : rows).map((row) => row + gaze.dy));
+  const covered = gaze.cover === "peek" ? eyeColumns.slice(0, 1) : gaze.cover ? eyeColumns : [];
+  const pawRows = new Set(rows.map((row) => row + gaze.dy));
+  const onPaw = (dot: Cell) =>
+    pawRows.has(dot.row) && covered.some((col) => Math.abs(dot.col - col) <= 1);
   const slots: SparkSlot[] = [];
   let previous = -1;
   for (let id = 0; id < count; id += 1) {
@@ -428,7 +436,8 @@ export function layoutSparkSlots(
     const dot = targets[index]!;
     const primary = index !== previous;
     previous = index;
-    const eye = eyeCols.has(dot.col) && eyeRows.has(dot.row);
+    const paw = onPaw(dot);
+    const eye = !paw && eyeCols.has(dot.col) && eyeRows.has(dot.row);
     const look = shade(dot, size, step, cells, pose);
     const distance = Math.hypot(dot.x - half, dot.y - half) / half;
     slots.push({
@@ -436,8 +445,10 @@ export function layoutSparkSlots(
       key: String(id),
       x: dot.x,
       y: dot.y,
-      d: primary && !eye ? look.radius * 2 : 0,
-      color: dotColor(color, look.ink, look.tint, INK_RGB[ink]),
+      d: !primary || eye ? 0 : paw ? step * 0.9 : look.radius * 2,
+      color: paw
+        ? dotColor(color, 0, 1, INK_RGB[ink])
+        : dotColor(color, look.ink, look.tint, INK_RGB[ink]),
       delay: Math.min(distance, 1) * SLOT_MAX_STAGGER,
     });
   }

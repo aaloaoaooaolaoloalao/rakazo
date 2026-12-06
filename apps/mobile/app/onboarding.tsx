@@ -2,18 +2,19 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotAvatarSet } from "@rakazo/contracts";
-import { resolveBotAvatarSet } from "@rakazo/contracts";
+import { MEMORY_INDEX_PATH, resolveBotAvatarSet } from "@rakazo/contracts";
 import {
   botLookState,
   botLookWithShape,
   newBotLook,
   newBotLookInput,
   newBotPreviewIdentity,
-  newClientId,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { botColors } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useNavigation, useRouter } from "expo-router";
+import { CommonActions } from "expo-router/react-navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -89,6 +90,7 @@ function Onboarding() {
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const navigation = useNavigation();
   const [hydrated, setHydrated] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const me = useScreenQuery(accountRpcQuery("me"), { enabled: signedIn });
@@ -183,12 +185,22 @@ function Onboarding() {
           chat.current = href;
         },
       });
-      if (outcome === "created" && input.id) {
-        await send("threads/send", {
-          botId: input.id,
-          clientNonce: newClientId(),
-          text: opening,
-        });
+      const botId = input.id;
+      if (outcome === "created" && botId) {
+        // What onboarding learned goes to the agent's memory, not into the chat as a message.
+        await bestEffort(
+          "onboarding memory",
+          (async () => {
+            const docs = await send("memory/list", { botId });
+            const index = docs.find((doc) => doc.path === MEMORY_INDEX_PATH);
+            if (!index) return;
+            await send("memory/update", {
+              documentId: index.id,
+              content: `${index.content.trimEnd()}\n\n${opening}\n`,
+              expectedRevision: index.revision,
+            });
+          })(),
+        );
       }
       return outcome;
     },
@@ -278,7 +290,24 @@ function Onboarding() {
     if (allow) await registerPushToken();
     await clearOnboardingDraft();
     if (me.data?.userId) await markOnboardingSeen(me.data.userId);
-    router.replace(chat.current ?? "/");
+    const href = chat.current;
+    if (!href || typeof href === "string") {
+      router.replace(href ?? "/");
+      return;
+    }
+    // The new agent's chat opens over the chat list, so Back leads home.
+    const stack = navigation.getState();
+    if (!stack) {
+      router.replace(href);
+      return;
+    }
+    navigation.dispatch(
+      CommonActions.reset({
+        ...stack,
+        index: 1,
+        routes: [{ name: "index" }, { name: href.pathname.slice(1), params: href.params }],
+      }),
+    );
   }
 
   if (!hydrated) {

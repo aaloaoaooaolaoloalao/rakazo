@@ -11,6 +11,7 @@ import { rpc } from "../api/api";
 import type * as Endpoint from "../api/endpoint";
 import { settledSessionToken } from "../api/session";
 import type { NativeActionButtonProps } from "../native/native-controls";
+import type * as Product from "../spark/product";
 import { confirmUnsentSendLoss } from "../thread/send/unsent-send-warning";
 import {
   EmailVerificationRequired,
@@ -25,6 +26,7 @@ import { passkeysAvailable, signInWithPasskey } from "./passkey";
 import { continueWithSso } from "./sso";
 
 const route = vi.hoisted(() => ({ mode: "in", waiting: false, redirect: vi.fn() }));
+const product = vi.hoisted(() => ({ spark: false, onboardingName: "" }));
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 const server = vi.hoisted(() => ({ base: "https://example.invalid", refocus: () => {} }));
 
@@ -45,6 +47,7 @@ vi.mock("react-native", () => {
     NativeModules: {},
     Platform: { OS: "ios" },
     Keyboard: { dismiss: vi.fn() },
+    I18nManager: { isRTL: false },
     AccessibilityInfo: { announceForAccessibility: vi.fn() },
     KeyboardAvoidingView: Container,
     TouchableWithoutFeedback: Container,
@@ -110,6 +113,15 @@ vi.mock("react-native", () => {
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
+vi.mock("../spark/product", async (importOriginal) => ({
+  ...(await importOriginal<typeof Product>()),
+  sparkProductEnabled: () => product.spark,
+}));
+vi.mock("../onboarding/onboarding-draft", () => ({
+  loadOnboardingDraft: async () =>
+    product.onboardingName ? { answers: { name: product.onboardingName } } : null,
+}));
+vi.mock("../../components/bots/spark-morph-avatar", () => ({ SparkMorphAvatar: () => null }));
 vi.mock("../../components/native/native-symbol", () => ({
   NativeSymbol: () => null,
 }));
@@ -208,6 +220,8 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  product.spark = false;
+  product.onboardingName = "";
   route.mode = "in";
   route.waiting = false;
   server.base = "https://example.invalid";
@@ -682,6 +696,44 @@ it("asks for the emailed code after sign-up and signs in with it", async () => {
   await type(input("Code")!, "123456");
   expect(verifyEmailCode).toHaveBeenCalledWith("new@example.test", "123456");
   expect(router.replace).toHaveBeenCalledWith("/");
+});
+
+it("asks a SparkAI sign-up for a real password instead of emailing a code", async () => {
+  product.spark = true;
+  route.mode = "up";
+  vi.mocked(passwordResetCapabilities).mockResolvedValue({ ...capabilities, emailCode: true });
+  await render();
+  await type(input("Email")!, "new@example.test");
+  await press("Sign up");
+  await type(input("Password")!, "short");
+  await press("Sign up");
+  expect(host.textContent).toContain("Use at least 8 characters for your password");
+  expect(sendSignInCode).not.toHaveBeenCalled();
+  expect(signUp).not.toHaveBeenCalled();
+});
+
+it("fills the SparkAI sign-up name from onboarding", async () => {
+  product.spark = true;
+  product.onboardingName = " Dana ";
+  route.mode = "up";
+  await render();
+  expect(input("Name")!.value).toBe("Dana");
+});
+
+it("verifies a SparkAI sign-up code only when Continue is pressed", async () => {
+  product.spark = true;
+  route.mode = "up";
+  vi.mocked(signUp).mockResolvedValue({ verificationRequired: true });
+  vi.mocked(verifyEmailCode).mockResolvedValue({ verificationRequired: false });
+  vi.mocked(rpc).mockResolvedValue({ needsSetup: false } as never);
+  await render();
+  await type(input("Email")!, "new@example.test");
+  await type(input("Password")!, "example-password");
+  await press("Sign up");
+  await type(input("Code")!, "123456");
+  expect(verifyEmailCode).not.toHaveBeenCalled();
+  await press("Continue");
+  expect(verifyEmailCode).toHaveBeenCalledWith("new@example.test", "123456");
 });
 
 it("asks an unverified account for a code before opening the app", async () => {

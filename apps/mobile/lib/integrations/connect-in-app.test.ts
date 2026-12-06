@@ -1,7 +1,7 @@
 import type { Connection } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { connectInApp } from "./connect-in-app";
+import { connectInApp, followSignInPage } from "./connect-in-app";
 
 const item = {
   connectorId: "test",
@@ -69,4 +69,18 @@ it("keeps an account that finished just as the page was closed", async () => {
   await vi.advanceTimersByTimeAsync(10_000);
   await expect(result).resolves.toEqual({ status: "connected", row: row("connected") });
   expect(deps.revoke).not.toHaveBeenCalled();
+});
+
+it("cancels an organization reconnect closed first without removing the connection", async () => {
+  const { deps, page } = setup([]);
+  const { revoke, ...rest } = deps;
+  const result = followSignInPage(
+    { connectionId: "connection-a", authorizationUrl: "https://sign-in.test" },
+    rest,
+  );
+  await vi.advanceTimersByTimeAsync(0);
+  page.resolve({ type: "cancel" });
+  await vi.advanceTimersByTimeAsync(10_000);
+  await expect(result).resolves.toEqual({ status: "cancelled" });
+  expect(revoke).not.toHaveBeenCalled();
 });

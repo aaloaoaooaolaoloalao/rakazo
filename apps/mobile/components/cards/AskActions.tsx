@@ -4,11 +4,12 @@ import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
 import { resolveAskChoice } from "@rakazo/core";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
 import { typeScale } from "@rakazo/ui-tokens";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { ViewProps } from "react-native";
 import {
   ActivityIndicator,
   Alert,
+  I18nManager,
   Pressable,
   StyleSheet,
   Text,
@@ -30,15 +31,17 @@ const styles = StyleSheet.create({
     minWidth: 44,
     minHeight: 44,
   },
+  // A question's options are one grouped list, like a settings section, divided by hairlines.
+  options: { borderRadius: 14, overflow: "hidden", flexDirection: "column", flexWrap: "nowrap" },
   option: {
     alignItems: "center",
-    borderRadius: 12,
     flexDirection: "row",
     gap: 10,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
+  divider: { height: StyleSheet.hairlineWidth, marginStart: 14 },
   optionLabel: { ...typeScale.body, flex: 1 },
 });
 
@@ -81,6 +84,8 @@ export function AskActions({
         )
       : actions;
 
+  // A question's options read as a list of answers, not a stack of call-to-action pills.
+  const question = !approval && instructions === undefined;
   const inlineActions = always
     ? displayActions.filter((action) => action.id !== "always")
     : displayActions;
@@ -110,15 +115,13 @@ export function AskActions({
         />
       ) : null}
       <View
-        style={{
-          flexDirection: approval ? "row" : "column",
-          // Option rows stack full width; a wrapping column sizes its line to the
-          // widest row's own width, which collapses stretched rows.
-          flexWrap: approval ? "wrap" : "nowrap",
-          gap: approval ? 6 : 8,
-        }}
+        style={
+          question
+            ? [styles.options, { backgroundColor: native.page }]
+            : { flexDirection: "row", flexWrap: "wrap", gap: 6 }
+        }
       >
-        {inlineActions.map((action) => {
+        {inlineActions.map((action, index) => {
           const emphasized = action.id === "allow" || action.id === "always";
           if (instructions !== undefined)
             return (
@@ -165,52 +168,62 @@ export function AskActions({
                 onPress={() => void submit(action.id)}
               />
             );
-          // A question's options read as a list of answers, not a stack of call-to-action pills.
           const chosen =
             selectedAnswer !== undefined &&
             resolveAskChoice(selectedAnswer, actions)?.id === action.id;
           const inactive = disabled || submitting;
           return (
-            <Pressable
-              key={action.id}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{
-                disabled: inactive,
-                // Options carry a selection state only once the question has an answer.
-                ...(selectedAnswer === undefined ? {} : { selected: chosen }),
-              }}
-              accessibilityActions={accessibilityActions}
-              onAccessibilityAction={onAccessibilityAction}
-              disabled={inactive}
-              onPress={() => void submit(action.id)}
-              style={({ pressed }) => [
-                styles.option,
-                {
-                  backgroundColor: pressed || chosen ? native.fillPressed : native.page,
-                  opacity: inactive && !chosen && pendingAction !== action.id ? 0.6 : 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.optionLabel,
-                  { color: disabled && !chosen ? tokens.mutedForeground : tokens.foreground },
+            <Fragment key={action.id}>
+              {index > 0 ? (
+                <View style={[styles.divider, { backgroundColor: native.separator }]} />
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{
+                  disabled: inactive,
+                  // Options carry a selection state only once the question has an answer.
+                  ...(selectedAnswer === undefined ? {} : { selected: chosen }),
+                }}
+                accessibilityActions={accessibilityActions}
+                onAccessibilityAction={onAccessibilityAction}
+                disabled={inactive}
+                onPress={() => void submit(action.id)}
+                style={({ pressed }) => [
+                  styles.option,
+                  {
+                    backgroundColor: pressed || chosen ? native.fillPressed : undefined,
+                    opacity: inactive && !chosen && pendingAction !== action.id ? 0.6 : 1,
+                  },
                 ]}
               >
-                {label}
-              </Text>
-              {pendingAction === action.id ? (
-                <ActivityIndicator size="small" color={tokens.mutedForeground} />
-              ) : chosen ? (
-                <NativeSymbol
-                  ios="checkmark"
-                  android="checkmark"
-                  size={15}
-                  color={tokens.mutedForeground}
-                />
-              ) : null}
-            </Pressable>
+                <Text
+                  style={[
+                    styles.optionLabel,
+                    { color: disabled && !chosen ? tokens.mutedForeground : tokens.foreground },
+                  ]}
+                >
+                  {label}
+                </Text>
+                {pendingAction === action.id ? (
+                  <ActivityIndicator size="small" color={tokens.mutedForeground} />
+                ) : chosen ? (
+                  <NativeSymbol
+                    ios="checkmark"
+                    android="checkmark"
+                    size={15}
+                    color={tokens.foreground}
+                  />
+                ) : disabled ? null : (
+                  <NativeSymbol
+                    ios={I18nManager.isRTL ? "chevron.left" : "chevron.right"}
+                    android={I18nManager.isRTL ? "chevron-back" : "chevron-forward"}
+                    size={12}
+                    color={native.tertiaryLabel}
+                  />
+                )}
+              </Pressable>
+            </Fragment>
           );
         })}
         {always ? (

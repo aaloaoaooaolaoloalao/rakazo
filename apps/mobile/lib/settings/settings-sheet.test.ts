@@ -120,17 +120,11 @@ describe("settings links", () => {
     vi.stubEnv("EXPO_PUBLIC_SPARK", "1");
     const hidden = [
       "/billing",
-      "/wallet",
-      "/spending-limit",
       "/paywall",
-      "/labs",
       "/signup-survey",
       "/models",
       "/model-settings",
       "/voice",
-      "/meetings",
-      "/meeting-calendar",
-      "/meeting-transcript",
       "/organization",
       "/organization-members",
       "/spaces",
@@ -138,7 +132,6 @@ describe("settings links", () => {
       "/new-organization",
       "/new-space",
       "/space-members",
-      "/board",
       "/bot-model",
       "/chat-model",
     ];

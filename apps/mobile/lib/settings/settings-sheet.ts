@@ -20,7 +20,7 @@ const settingsScreens = new Set([
   "billing",
   "account",
   "ai-data-sharing",
-  "app-icon",
+  "about",
   "approval-rule-add",
   "approvals",
   "archived-bots",

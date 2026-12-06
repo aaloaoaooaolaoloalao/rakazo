@@ -104,9 +104,9 @@ export function SparkConnectionDetail({
       <View style={styles.hero}>
         <ConnectorIcon logo={item.logo} name={item.name} size={HERO_LOGO_SIZE} />
         <Text style={styles.name}>{item.name}</Text>
-        <Text
-          style={styles.summary}
-        >{t`Lets your bots use ${ph({ name: item.name })} for you.`}</Text>
+        <Text style={styles.summary}>
+          {item.description?.trim() || t`Lets your bots use ${ph({ name: item.name })} for you.`}
+        </Text>
         <View style={styles.status}>
           {connected ? (
             <NativeSymbol

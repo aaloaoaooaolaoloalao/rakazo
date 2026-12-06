@@ -267,6 +267,10 @@ vi.mock("../i18n/i18n", () => {
   return { t, useI18n: () => ({ t }), useUiLocale: () => "en", useDateLocale: () => "en-US" };
 });
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/bots/spark-morph-avatar", () => ({ SparkHeroAvatar: () => null }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 vi.mock("./bot-avatar-edit", () => ({
   avatarColor: (value: string) => value,
   avatarShape: () => null,
