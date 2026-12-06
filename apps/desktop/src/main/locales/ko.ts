@@ -109,7 +109,7 @@ export const KO_MESSAGES: Record<string, string> = {
   "{done} of {total}": "{total} 중 {done}",
   "Connecting…": "연결 중…",
   "Checking…": "확인 중…",
-  "SparkAI answered at {url}.": "Rakazo가 {url}에서 응답했습니다.",
+  "SparkAI answered at {url}.": "SparkAI가 {url}에서 응답했습니다.",
   "Enter a server address first.": "먼저 서버 주소를 입력하세요.",
   "Could not save that address.": "해당 주소를 저장할 수 없습니다.",
   "Could not save that address. Try again.": "해당 주소를 저장할 수 없습니다. 다시 시도하세요.",

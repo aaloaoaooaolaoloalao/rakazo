@@ -1,5 +1,5 @@
 import { PRICE_OFFERS } from "./pricing";
-import { DISCORD_URL, GITHUB_URL, SITE_NAME, SITE_URL, X_URL } from "./site";
+import { DISCORD_URL, GITHUB_URL, SITE_NAME, SITE_URL, SUPPORT_EMAIL, X_URL } from "./site";
 
 export type FaqItem = {
   question: string;
@@ -192,11 +192,11 @@ export function homeStructuredData(input: HomeStructuredDataInput) {
       name: SITE_NAME,
       url: `${SITE_URL}/`,
       logo: `${SITE_URL}/brand/rakazo-mark.png`,
-      email: "hello@rakazo.com",
+      email: SUPPORT_EMAIL,
       contactPoint: {
         "@type": "ContactPoint",
         contactType: "customer support",
-        email: "hello@rakazo.com",
+        email: SUPPORT_EMAIL,
         url: `${SITE_URL}/support/`,
         availableLanguage: input.availableLanguages,
       },

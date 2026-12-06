@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { productDiagnosticsHeading, productDiagnosticsSupportLine } from "@rakazo/core";
 import type { AppEnv } from "../env.js";
 
 /*
@@ -91,7 +92,7 @@ export type DiagnosticsInput = {
 export function renderDiagnostics(input: DiagnosticsInput): string {
   const { env } = input;
   const lines = [
-    "## Rakazo diagnostics",
+    productDiagnosticsHeading(),
     "",
     `- Revision: ${token(env.gitSha, /^[0-9a-f]{7,40}$/) ?? "unknown"}`,
     `- Node: ${token(input.nodeVersion, /^v\d+\.\d+\.\d+$/) ?? "unknown"}`,
@@ -161,6 +162,7 @@ export function renderDiagnostics(input: DiagnosticsInput): string {
           `| ${opaque(run.id)} | ${opaque(run.botId)} | ${word(run.status)} | ${word(run.trigger)} | ${run.createdAt.toISOString()} |`,
       ),
     );
+  lines.push("", productDiagnosticsSupportLine());
   return `${lines.join("\n")}\n`;
 }
 

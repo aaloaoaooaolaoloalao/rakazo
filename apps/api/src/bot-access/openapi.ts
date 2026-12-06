@@ -1,4 +1,5 @@
 import { CreateTaskInputSchema, PublicTaskSchema, TaskMessageInputSchema } from "@rakazo/contracts";
+import { productBotApiDocsUrl } from "@rakazo/core";
 import * as z from "zod";
 import { ChatCompletionRequestSchema } from "./openai-compat.js";
 
@@ -77,7 +78,7 @@ export const PUBLIC_API_OPENAPI = {
     description:
       "Hand work to your bots from scripts and other agents. An API key acts as you: it can use the bots you can use. Each key may make 60 requests a minute.",
   },
-  externalDocs: { url: "https://rakazo.com/docs/bot-api/" },
+  externalDocs: { url: productBotApiDocsUrl() },
   servers: [{ url: "/api/v1" }],
   security: [{ bearerAuth: [] }],
   paths: {

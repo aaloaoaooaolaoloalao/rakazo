@@ -10,7 +10,7 @@ import {
   paymentOverdue,
   SELF_HOST_URL,
 } from "@rakazo/contracts";
-import { canDeleteOrganization } from "@rakazo/core";
+import { canDeleteOrganization, productTermsUrl } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import { formatBillingAmount } from "@rakazo/i18n/billing";
 import { botColors, botEyeColor, typeScale } from "@rakazo/ui-tokens";
@@ -69,7 +69,7 @@ import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 type Amount = (typeof MODEL_CREDIT_AMOUNTS)[number];
 type SymbolName = ComponentProps<typeof NativeSymbol>["android"];
 
-const TERMS_URL = "https://rakazo.com/terms/";
+const TERMS_URL = productTermsUrl();
 
 // Bots carry the app's only colour, so the paywall's colour is a small crew of them.
 const CREW = [
