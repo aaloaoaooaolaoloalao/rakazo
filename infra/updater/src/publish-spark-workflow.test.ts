@@ -11,7 +11,7 @@ const workflowText = readFileSync(
 const ciText = readFileSync(path.join(workflowsDir, "ci.yml"), "utf8");
 
 const workflow = parse(workflowText) as {
-  on: { push?: { branches?: string[] } };
+  on: { push?: { branches?: string[] }; workflow_dispatch?: { inputs?: Record<string, unknown> } };
   permissions: Record<string, string>;
   jobs: {
     "build-app": {
@@ -22,8 +22,10 @@ const workflow = parse(workflowText) as {
 };
 
 describe("publish-spark-server-image workflow", () => {
-  it("runs only on spark/main and grants packages write", () => {
+  it("runs on spark/main push, manual dispatch, and grants packages write", () => {
     expect(workflow.on.push?.branches).toEqual(["spark/main"]);
+    expect(workflow.on.workflow_dispatch?.inputs?.ref).toBeDefined();
+    expect(workflowText).toContain("workflow_dispatch");
     expect(workflow.permissions.packages).toBe("write");
     expect(workflow.jobs["build-app"].permissions?.packages).toBe("write");
     expect(workflowText).toContain("secrets.GITHUB_TOKEN");

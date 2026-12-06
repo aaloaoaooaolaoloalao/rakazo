@@ -21,12 +21,20 @@ if [[ -r "${SPARK_DEPLOY_CONFIG:-/etc/rakazo/spark-deploy.env}" ]]; then
   # shellcheck source=/dev/null
   source "${SPARK_DEPLOY_CONFIG:-/etc/rakazo/spark-deploy.env}"
 fi
-if [[ -r "${HOME}/.config/rakazo/spark-deploy.env" ]]; then
-  # shellcheck source=/dev/null
-  source "${HOME}/.config/rakazo/spark-deploy.env"
-fi
+require_env() {
+  local name="$1" value="${!1:-}"
+  if [[ -z "${value}" ]]; then
+    echo "Set ${name} in ${SPARK_DEPLOY_CONFIG:-/etc/rakazo/spark-deploy.env}" >&2
+    exit 1
+  fi
+}
 
-COMPOSE_DIR="${SPARK_COMPOSE_DIR:-${HOME}/rakazo}"
+require_env SPARK_COMPOSE_DIR
+require_env SPARK_GHCR_TOKEN_FILE
+
+COMPOSE_DIR="${SPARK_COMPOSE_DIR}"
+GHCR_TOKEN_FILE="${SPARK_GHCR_TOKEN_FILE}"
+CHECK_SERVICES="${SCRIPT_DIR}/check-services.py"
 IMAGE_REPO="${SPARK_IMAGE_REPO:-ghcr.io/${SPARK_GITHUB_REPO:-aaloaoaooaolaoloalao/rakazo}/app}"
 GIT_REMOTE="${SPARK_GIT_REMOTE:-https://github.com/aaloaoaooaolaoloalao/rakazo.git}"
 GIT_BRANCH="${SPARK_GIT_BRANCH:-spark/main}"
@@ -34,13 +42,53 @@ PUBLIC_HEALTH_URL="${SPARK_PUBLIC_HEALTH_URL:-https://34-165-87-142.sslip.io}"
 API_HEALTH_URL="${SPARK_API_HEALTH_URL:-http://127.0.0.1:3100/health}"
 LOG_FILE="${SPARK_DEPLOY_LOG:-${COMPOSE_DIR}/logs/spark-deploy.log}"
 STATE_FILE="${SPARK_STATE_FILE:-${COMPOSE_DIR}/.spark-deployed-sha}"
-GHCR_TOKEN_FILE="${SPARK_GHCR_TOKEN_FILE:-${HOME}/.config/rakazo/ghcr-read.token}"
 BACKUP_DIR="${SPARK_BACKUP_DIR:-${COMPOSE_DIR}/backups}"
 LOCK_FILE="${SPARK_LOCK_FILE:-${COMPOSE_DIR}/.spark-deploy.lock}"
 GIT_CACHE="${SPARK_GIT_CACHE:-${COMPOSE_DIR}/.spark-deploy-git}"
 COMPOSE_BASE=(docker-compose.images.yml)
 COMPOSE_OVERRIDE=(docker-compose.override.yml)
 COMPOSE=(sudo docker compose --env-file .env -f "${COMPOSE_BASE[@]}" -f "${COMPOSE_OVERRIDE[@]}")
+COMPOSE_OWNER_UID=""
+COMPOSE_OWNER_GID=""
+
+resolve_compose_owner() {
+  COMPOSE_OWNER_UID="$(stat -c '%u' "${COMPOSE_DIR}")"
+  COMPOSE_OWNER_GID="$(stat -c '%g' "${COMPOSE_DIR}")"
+}
+
+chown_for_compose_user() {
+  local path
+  for path in "$@"; do
+    [[ -e "${path}" ]] || continue
+    if ((DRY_RUN)); then
+      plan "chown ${COMPOSE_OWNER_UID}:${COMPOSE_OWNER_GID} ${path}"
+      continue
+    fi
+    chown "${COMPOSE_OWNER_UID}:${COMPOSE_OWNER_GID}" "${path}"
+  done
+}
+
+verify_helpers() {
+  local missing=0 cmd
+  for cmd in git curl python3 flock; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+      echo "Missing required command: ${cmd}" >&2
+      missing=1
+    fi
+  done
+  if [[ ! -r "${CHECK_SERVICES}" ]]; then
+    echo "Missing health helper ${CHECK_SERVICES} (install check-services.py next to spark-deploy.sh)" >&2
+    missing=1
+  fi
+  if [[ ! -s "${GHCR_TOKEN_FILE}" ]]; then
+    echo "GHCR token file is missing or empty: ${GHCR_TOKEN_FILE}" >&2
+    missing=1
+  fi
+  if ((missing != 0)); then
+    exit 1
+  fi
+  plan "helpers present: check-services.py, git, curl, python3, flock, ghcr token"
+}
 
 log() {
   local line
@@ -67,9 +115,6 @@ run_cmd() {
 }
 
 ghcr_login() {
-  if [[ ! -s "${GHCR_TOKEN_FILE}" ]]; then
-    return 0
-  fi
   local user token
   token="$(tr -d '[:space:]' <"${GHCR_TOKEN_FILE}")"
   user="${SPARK_GHCR_USER:-$(basename "${GHCR_TOKEN_FILE}" .token)}"
@@ -237,6 +282,7 @@ backup_stack() {
   plan "cp ${COMPOSE_OVERRIDE[0]} -> ${BACKUP_DIR}/${stamp}.override.yml"
   if ! ((DRY_RUN)); then
     cp "${COMPOSE_DIR}/${COMPOSE_OVERRIDE[0]}" "${BACKUP_DIR}/${stamp}.override.yml"
+    chown_for_compose_user "${BACKUP_DIR}/${stamp}.dump" "${BACKUP_DIR}/${stamp}.override.yml"
   fi
   printf '%s\n' "${stamp}"
 }
@@ -250,7 +296,7 @@ write_rollback_script() {
   fi
   cat >"${script}" <<EOF
 #!/usr/bin/env bash
-# Restores the compose override saved immediately before this deploy.
+# Restores the compose override saved immediately before this deploy. Run with sudo.
 set -euo pipefail
 cd "${COMPOSE_DIR}"
 cp "${override_backup}" docker-compose.override.yml
@@ -263,6 +309,7 @@ sudo docker compose --env-file .env -f docker-compose.images.yml -f docker-compo
 echo "Rolled back using ${override_backup}"
 EOF
   chmod 700 "${script}"
+  chown_for_compose_user "${script}"
 }
 
 pull_image() {
@@ -312,7 +359,7 @@ health_ok() {
   fi
   curl --fail --silent --show-error --max-time 20 "${API_HEALTH_URL}" >/dev/null
   curl --fail --silent --show-error --max-time 20 "${PUBLIC_HEALTH_URL}" >/dev/null
-  python3 "${SCRIPT_DIR}/../compose/check-services.py" rakazo
+  python3 "${CHECK_SERVICES}" rakazo
 }
 
 rollback_deploy() {
@@ -352,6 +399,8 @@ prune_images() {
 
 main() {
   [[ -d "${COMPOSE_DIR}" ]] || { echo "COMPOSE_DIR ${COMPOSE_DIR} missing" >&2; exit 1; }
+  resolve_compose_owner
+  verify_helpers
   cd "${COMPOSE_DIR}"
   [[ -r .env && -r ${COMPOSE_OVERRIDE[0]} ]] || {
     echo "Missing .env or ${COMPOSE_OVERRIDE[0]} in ${COMPOSE_DIR}" >&2
@@ -427,6 +476,7 @@ main() {
     if health_ok; then
       printf '%s\n' "${head}" >"${STATE_FILE}"
       chmod 600 "${STATE_FILE}"
+      chown_for_compose_user "${STATE_FILE}"
       prune_images
       log "Deployed ${head} (${target_tag}) successfully."
       exit 0
