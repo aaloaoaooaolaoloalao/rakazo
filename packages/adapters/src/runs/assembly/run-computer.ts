@@ -7,6 +7,7 @@ import {
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
   isComputerAllowanceUsed,
+  isComputerDailyLimitError,
 } from "@rakazo/contracts";
 import { ComputerRecoveryRequiredError } from "../../computers/computer-lifecycle.js";
 import { isSandboxDamagedError } from "../../computers/sandbox/sandbox-errors.js";
@@ -29,7 +30,9 @@ export function computerRunError(error: unknown): string {
   if (error instanceof ComputerRecoveryRequiredError) return COMPUTER_RECOVERY_REQUIRED_ERROR;
   if (computerNeedsRecovery(error)) return COMPUTER_DAMAGED_ERROR;
   const message = error instanceof Error ? error.message : "";
-  return COMPUTER_RUN_ERRORS.has(message) || isComputerAllowanceUsed(message)
+  return COMPUTER_RUN_ERRORS.has(message) ||
+    isComputerAllowanceUsed(message) ||
+    isComputerDailyLimitError(message)
     ? message
     : COMPUTER_START_FAILED_ERROR;
 }

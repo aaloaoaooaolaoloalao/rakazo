@@ -3,6 +3,7 @@ import {
   computerControlExpireJobKey,
   isSandboxProviderOutage,
   SandboxAllowanceUsedError,
+  SandboxDailyLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
   WorkspaceTooLargeError,
@@ -611,7 +612,9 @@ export async function performComputerUpdate(deps: Deps, updateId: string) {
           ? error
           : undefined;
       const expected =
-        error instanceof SandboxAllowanceUsedError || isSandboxProviderOutage(error)
+        error instanceof SandboxAllowanceUsedError ||
+        error instanceof SandboxDailyLimitError ||
+        isSandboxProviderOutage(error)
           ? error
           : keptUnsaved;
       // Background operations retry, but this requested maintenance ends as failed below.

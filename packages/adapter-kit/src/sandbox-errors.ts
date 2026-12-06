@@ -4,6 +4,7 @@ import {
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
   COMPUTER_RATE_LIMIT_ERROR,
   COMPUTER_START_FAILED_ERROR,
+  computerDailyLimitMessage,
 } from "@rakazo/contracts";
 
 /** The sandbox provider refused the request because an account rate limit or quota was hit. */
@@ -37,6 +38,21 @@ export class SandboxAllowanceUsedError extends Error {
   constructor() {
     super(COMPUTER_ALLOWANCE_USED_ERROR);
     this.name = "SandboxAllowanceUsedError";
+  }
+}
+
+/** The user's daily cloud-computer time is spent; another start waits until the next reset. */
+export class SandboxDailyLimitError extends Error {
+  readonly code = "SANDBOX_DAILY_LIMIT";
+  readonly minutesUntilReset: number;
+  constructor(
+    minutesUntilReset: number,
+    options?: { locale?: string | null; message?: string },
+  ) {
+    const minutes = Math.max(1, Math.ceil(minutesUntilReset));
+    super(options?.message ?? computerDailyLimitMessage(minutes, options?.locale));
+    this.name = "SandboxDailyLimitError";
+    this.minutesUntilReset = minutes;
   }
 }
 

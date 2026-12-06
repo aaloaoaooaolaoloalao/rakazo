@@ -2,6 +2,7 @@ import { ORPCError, ValidationError } from "@orpc/server";
 import {
   ConnectorAuthUnavailableError,
   SandboxAllowanceUsedError,
+  SandboxDailyLimitError,
   SandboxDamagedError,
   SandboxDiskTooLargeError,
   SandboxRateLimitError,
@@ -135,6 +136,10 @@ export function handleRpcError(
   // The organization spent this period's computer allowance; its message says so.
   if (error instanceof SandboxAllowanceUsedError) {
     getLogger().warn(`rpc ${path.join("/")} computer allowance used up`);
+    throw new ORPCError("FORBIDDEN", { message: error.message, cause: error });
+  }
+  if (error instanceof SandboxDailyLimitError) {
+    getLogger().warn(`rpc ${path.join("/")} computer daily limit reached`);
     throw new ORPCError("FORBIDDEN", { message: error.message, cause: error });
   }
   // An unconfirmed stop leaves the computer isolated until the owner recovers it.
