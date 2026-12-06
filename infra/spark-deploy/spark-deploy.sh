@@ -129,25 +129,84 @@ ghcr_login() {
   printf '%s' "${token}" | sudo docker login ghcr.io --username "${user}" --password-stdin >/dev/null
 }
 
-read_deployed_migrations() {
-  local override="${COMPOSE_DIR}/${COMPOSE_OVERRIDE[0]}"
-  [[ -r "${override}" ]] || return 0
-  python3 - "${override}" <<'PY'
+APPLIED_MIGRATIONS_SQL=$'SELECT string_agg(migration_name, \',\' ORDER BY migration_name) FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL'
+
+migration_inventory_count() {
+  local list="$1"
+  [[ -n "${list}" ]] || { echo 0; return; }
+  awk -F, '{print NF}' <<<"${list}"
+}
+
+query_applied_migrations_from_db() {
+  local result user db
+  user="$(read_setting POSTGRES_USER)"
+  [[ -n "${user}" ]] || user=rakazo
+  db="$(read_setting POSTGRES_DB)"
+  [[ -n "${db}" ]] || db=rakazo
+  plan "query applied migrations from postgres (database ${db})"
+  if ((DRY_RUN)); then
+    plan "docker compose exec -T postgres psql -U <user> -d ${db} -At (_prisma_migrations inventory)"
+  fi
+  if ! result="$(
+    cd "${COMPOSE_DIR}"
+    sudo docker compose --env-file .env -f "${COMPOSE_BASE[@]}" -f "${COMPOSE_OVERRIDE[@]}" \
+      exec -T postgres psql -U "${user}" -d "${db}" -At -c "${APPLIED_MIGRATIONS_SQL}" 2>/dev/null |
+      tr -d '[:space:]'
+  )"; then
+    echo "Could not query _prisma_migrations; refusing to migrate." >&2
+    return 1
+  fi
+  printf '%s' "${result}"
+}
+
+read_migrations_override() {
+  local override="${COMPOSE_DIR}/${COMPOSE_OVERRIDE[0]}" explicit=""
+  if [[ -r "${override}" ]]; then
+    explicit="$(python3 - "${override}" <<'PY'
 import re
 import sys
 
 path = sys.argv[1]
 text = open(path, encoding="utf-8").read()
-# migrate service environment in override
 block = re.search(r"(?ms)^\s*migrate:\s*\n(.*?)(?=^\S|\Z)", text)
 if not block:
     sys.exit(0)
 for line in block.group(1).splitlines():
-    m = re.match(r"\s*RAKAZO_DEPLOYED_MIGRATIONS:\s*(.+)\s*$", line)
+    stripped = line.strip()
+    if stripped.startswith("#"):
+        continue
+    m = re.match(r"RAKAZO_DEPLOYED_MIGRATIONS:\s*(.+)\s*$", stripped)
     if m:
         print(m.group(1).strip().strip('"').strip("'"))
         break
 PY
+)"
+  fi
+  if [[ -n "${explicit}" ]]; then
+    printf '%s' "${explicit}"
+    return 0
+  fi
+  explicit="$(read_setting RAKAZO_DEPLOYED_MIGRATIONS)"
+  [[ -n "${explicit}" ]] && printf '%s' "${explicit}"
+}
+
+resolve_deployed_migrations() {
+  local from_db override count
+  if ! from_db="$(query_applied_migrations_from_db)"; then
+    return 1
+  fi
+  override="$(read_migrations_override || true)"
+  if [[ -n "${override}" ]]; then
+    plan "using explicit RAKAZO_DEPLOYED_MIGRATIONS override"
+    from_db="${override}"
+  fi
+  if [[ -z "${from_db}" ]]; then
+    echo "Applied migration inventory is empty; refusing to migrate or swap images." >&2
+    return 1
+  fi
+  count="$(migration_inventory_count "${from_db}")"
+  plan "RAKAZO_DEPLOYED_MIGRATIONS inventory: ${count} migrations"
+  printf '%s' "${from_db}"
 }
 
 read_setting() {
@@ -289,10 +348,11 @@ backup_stack() {
 }
 
 write_rollback_script() {
-  local override_backup="$1" previous_image="$2" sha_short="$3"
+  local override_backup="$1" previous_image="$2" sha_short="$3" migrations="$4"
   local script="${COMPOSE_DIR}/rollback-${sha_short::7}.sh"
   plan "write ${script} restoring ${override_backup} (previous image ${previous_image})"
   if ((DRY_RUN)); then
+    plan "rollback script migrate -e RAKAZO_DEPLOYED_MIGRATIONS=($(migration_inventory_count "${migrations}") migrations)"
     return 0
   fi
   cat >"${script}" <<EOF
@@ -301,9 +361,7 @@ write_rollback_script() {
 set -euo pipefail
 cd "${COMPOSE_DIR}"
 cp "${override_backup}" docker-compose.override.yml
-MIGRATIONS="\$(grep -E '^[[:space:]]*RAKAZO_DEPLOYED_MIGRATIONS:' docker-compose.override.yml | head -n1 | sed -E 's/^[[:space:]]*RAKAZO_DEPLOYED_MIGRATIONS:[[:space:]]*//; s/^["'\'']//; s/["'\'']\$//')"
-args=(sudo docker compose --env-file .env -f docker-compose.images.yml -f docker-compose.override.yml run --rm -T)
-[[ -n "\$MIGRATIONS" ]] && args+=(-e "RAKAZO_DEPLOYED_MIGRATIONS=\$MIGRATIONS")
+args=(sudo docker compose --env-file .env -f docker-compose.images.yml -f docker-compose.override.yml run --rm -T -e "RAKAZO_DEPLOYED_MIGRATIONS=${migrations}")
 args+=(migrate)
 "\${args[@]}"
 sudo docker compose --env-file .env -f docker-compose.images.yml -f docker-compose.override.yml up -d --pull never api worker web
@@ -324,10 +382,11 @@ pull_image() {
 
 run_migrate() {
   local migrations="$1"
-  local args=(run --rm -T)
-  if [[ -n "${migrations}" ]]; then
-    args+=(-e "RAKAZO_DEPLOYED_MIGRATIONS=${migrations}")
-  fi
+  [[ -n "${migrations}" ]] || {
+    echo "Refusing to run migrate without RAKAZO_DEPLOYED_MIGRATIONS." >&2
+    return 1
+  }
+  local args=(run --rm -T -e "RAKAZO_DEPLOYED_MIGRATIONS=${migrations}")
   args+=(migrate)
   plan "${COMPOSE[*]} ${args[*]}"
   if ((DRY_RUN)); then
@@ -364,14 +423,14 @@ health_ok() {
 }
 
 rollback_deploy() {
-  local override_backup="$1" previous_image="$2"
+  local override_backup="$1" previous_image="$2" migrations="$3"
   log "Deploy failed; rolling back to ${previous_image}"
   if ((DRY_RUN)); then
     plan "restore ${override_backup}"
     exit 1
   fi
   cp "${override_backup}" "${COMPOSE_DIR}/${COMPOSE_OVERRIDE[0]}"
-  run_migrate "$(read_deployed_migrations || true)"
+  run_migrate "${migrations}"
   roll_forward
   if health_ok; then
     log "Rollback to ${previous_image} succeeded"
@@ -443,13 +502,15 @@ main() {
   if grep -qE "image:[[:space:]]*${IMAGE_REPO}:" "${COMPOSE_OVERRIDE[0]}"; then
     previous_tag="$(grep -E "image:[[:space:]]*${IMAGE_REPO}:" "${COMPOSE_OVERRIDE[0]}" | head -n 1 | awk '{ print $2 }')"
   fi
-  migrations="$(read_deployed_migrations || true)"
+  if ! migrations="$(resolve_deployed_migrations)"; then
+    exit 1
+  fi
 
   plan "deploy ${GIT_BRANCH} ${head} -> ${IMAGE_REPO}:${target_tag}"
   ghcr_login
   backup_stamp="$(backup_stack "${head}")"
   override_backup="${BACKUP_DIR}/${backup_stamp}.override.yml"
-  write_rollback_script "${override_backup}" "${previous_tag:-unknown}" "${head}"
+  write_rollback_script "${override_backup}" "${previous_tag:-unknown}" "${head}" "${migrations}"
 
   if ! pull_image "${target_tag}"; then
     log "Image ${IMAGE_REPO}:${target_tag} not available yet; waiting for CI."
@@ -468,10 +529,10 @@ main() {
 
   update_override_images "${target_tag}"
   if ! run_migrate "${migrations}"; then
-    rollback_deploy "${override_backup}" "${previous_tag}"
+    rollback_deploy "${override_backup}" "${previous_tag}" "${migrations}"
   fi
   if ! roll_forward; then
-    rollback_deploy "${override_backup}" "${previous_tag}"
+    rollback_deploy "${override_backup}" "${previous_tag}" "${migrations}"
   fi
   for _attempt in {1..30}; do
     if health_ok; then
@@ -484,7 +545,7 @@ main() {
     fi
     sleep 2
   done
-  rollback_deploy "${override_backup}" "${previous_tag}"
+  rollback_deploy "${override_backup}" "${previous_tag}" "${migrations}"
 }
 
 main "$@"
