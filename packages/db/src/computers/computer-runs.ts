@@ -19,6 +19,7 @@ export type ComputerRunEnd =
   | "stopped"
   | "idle"
   | "active_limit"
+  | "daily_limit"
   | "allowance"
   | "replaced"
   | "gone"

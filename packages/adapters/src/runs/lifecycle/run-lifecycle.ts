@@ -1,4 +1,6 @@
 import {
+  SandboxAllowanceUsedError,
+  SandboxDailyLimitError,
   SandboxDamagedError,
   SandboxDiskTooLargeError,
   SandboxRateLimitError,
@@ -531,7 +533,11 @@ export async function retryRunSetup(
     setupError instanceof VaultKeyUnavailableError;
   // Computer recovery needs user action, and a task without authorization must end.
   const cannotContinue =
-    recoveryRequired || diskTooLarge || setupError instanceof RunOriginUnauthorizedError;
+    recoveryRequired ||
+    diskTooLarge ||
+    setupError instanceof RunOriginUnauthorizedError ||
+    setupError instanceof SandboxAllowanceUsedError ||
+    setupError instanceof SandboxDailyLimitError;
   // Named here, not left to the log context, so the line is found by run wherever it is written.
   const runFields = {
     "run.id": runId,

@@ -2,6 +2,7 @@ import {
   ModelAccountError,
   ModelOutputError,
   SandboxAllowanceUsedError,
+  SandboxDailyLimitError,
   SandboxProviderAccountError,
   SandboxRateLimitError,
   TransientModelError,
@@ -121,6 +122,7 @@ export async function failRun(
       (cause) =>
         cause instanceof SandboxRateLimitError ||
         cause instanceof SandboxAllowanceUsedError ||
+        cause instanceof SandboxDailyLimitError ||
         cause instanceof SandboxProviderAccountError,
     );
     if (!refusal && !computerNeedsRecovery(computerError))
@@ -182,7 +184,8 @@ export async function failRun(
     error instanceof ModelAccountError ||
     error instanceof ModelOutputError ||
     error instanceof SandboxRateLimitError ||
-    error instanceof SandboxAllowanceUsedError
+    error instanceof SandboxAllowanceUsedError ||
+    error instanceof SandboxDailyLimitError
   ) {
     // Provider outages that outlasted retries, provider accounts, plans and model
     // choices the user fixes, unusable model output, the computer provider's own rate limit,
@@ -235,6 +238,7 @@ export async function failRun(
     run.routineId &&
     (refusal ||
       error instanceof SandboxAllowanceUsedError ||
+      error instanceof SandboxDailyLimitError ||
       error instanceof SandboxProviderAccountError)
   ) {
     await backOffRoutineAfterAccountError(
@@ -258,7 +262,8 @@ export async function failRun(
       (error instanceof TransientModelError ||
         error instanceof ModelAccountError ||
         error instanceof ModelOutputError)) ||
-      error instanceof SandboxAllowanceUsedError)
+      error instanceof SandboxAllowanceUsedError ||
+      error instanceof SandboxDailyLimitError)
   ) {
     await pauseRoutineAfterRepeatedFailures(deps, {
       routineId: run.routineId,

@@ -13,6 +13,7 @@ import type {
 import {
   machineCleanupJobKey,
   SandboxAllowanceUsedError,
+  SandboxDailyLimitError,
   SandboxDamagedError,
   SandboxSizeUnavailableError,
   SandboxUnresponsiveError,
@@ -2346,6 +2347,28 @@ describe("Team Computer wake", () => {
     const calls = vi.mocked(harness.prisma.computer.updateMany).mock.calls;
     return calls.map(([args]) => args).find((args) => args.data.state === "running")?.data;
   }
+
+  it("does not start a billed computer once the owner's daily cap is spent", async () => {
+    const dailyLimit = await import("./sandbox/computer-daily-limit.js");
+    const daily = vi.spyOn(dailyLimit, "computerDailyLimitUsedUp").mockResolvedValue({
+      enabled: true,
+      usedMs: 8 * 60 * 60_000,
+      limitMs: 120 * 60_000,
+      exceeded: true,
+      blocked: true,
+      minutesUntilReset: 42,
+      message: "Your computer isn't available right now, please try again in 42 minutes",
+    });
+    try {
+      const harness = wakeHarness("stopped");
+      Object.assign(harness.sandbox, { billsWhileRunning: () => true });
+      await expect(boot(harness)).rejects.toBeInstanceOf(SandboxDailyLimitError);
+      expect(harness.prisma.computer.updateMany).not.toHaveBeenCalled();
+      expect(harness.sandbox.provision).not.toHaveBeenCalled();
+    } finally {
+      daily.mockRestore();
+    }
+  });
 
   it("does not start a billed computer once its organization spent the month's allowance", async () => {
     const harness = wakeHarness("stopped");

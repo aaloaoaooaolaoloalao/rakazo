@@ -30,6 +30,41 @@ export function isComputerAllowanceUsed(message: string | null | undefined): boo
   return message?.startsWith(COMPUTER_ALLOWANCE_USED_ERROR) ?? false;
 }
 
+const COMPUTER_DAILY_LIMIT_EN =
+  "Your computer isn't available right now, please try again in {minutes} minutes";
+const COMPUTER_DAILY_LIMIT_HE =
+  "המחשב שלך לא זמין כעת, אנא נסה שוב בעוד {minutes} דקות";
+
+/** User-facing text when a per-user daily cloud-computer cap blocks or stops a computer. */
+export function computerDailyLimitMessage(
+  minutesUntilReset: number,
+  locale?: string | null,
+): string {
+  const minutes = String(Math.max(1, Math.ceil(minutesUntilReset)));
+  const template = locale?.toLowerCase().startsWith("he")
+    ? COMPUTER_DAILY_LIMIT_HE
+    : COMPUTER_DAILY_LIMIT_EN;
+  return template.replace("{minutes}", minutes);
+}
+
+const COMPUTER_DAILY_LIMIT_PATTERN =
+  /(?:try again in|נסה שוב בעוד) (?<minutes>\d+) (?:minutes|דקות)/;
+
+/** Whether a persisted run error is the daily computer cap message. */
+export function isComputerDailyLimitError(message: string | null | undefined): boolean {
+  return COMPUTER_DAILY_LIMIT_PATTERN.test(message?.trim() ?? "");
+}
+
+/** Whole minutes the message named until reset, when it is a daily-cap error. */
+export function computerDailyLimitMinutesFromMessage(
+  message: string | null | undefined,
+): number | undefined {
+  const match = message?.trim().match(COMPUTER_DAILY_LIMIT_PATTERN);
+  if (!match?.groups?.minutes) return undefined;
+  const minutes = Number(match.groups.minutes);
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : undefined;
+}
+
 export const RUN_TRIGGERS = [
   "user",
   "routine",

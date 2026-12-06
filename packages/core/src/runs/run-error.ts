@@ -7,6 +7,7 @@ import {
   COMPUTER_START_FAILED_ERROR,
   COMPUTER_UNRESPONSIVE_ERROR,
   isComputerAllowanceUsed,
+  isComputerDailyLimitError,
   providerQuotaResetAt,
 } from "@rakazo/contracts";
 import { stuckWorkStatusMessages } from "./stuck-work.js";
@@ -367,6 +368,7 @@ export function normalizeRunError(
     };
   }
   if (isComputerAllowanceUsed(trimmed)) return { summary: details, details, recovery: "plan" };
+  if (isComputerDailyLimitError(trimmed)) return { summary: details, details };
   // Preserve only known recovery advice: provider diagnostics can also be plain text.
   if (APP_RUN_ERRORS.has(trimmed)) {
     return MODEL_OUTPUT_RUN_ERRORS.has(trimmed)

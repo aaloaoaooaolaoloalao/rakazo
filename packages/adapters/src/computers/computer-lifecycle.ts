@@ -11,6 +11,7 @@ import {
   computerControlExpireJobKey,
   machineCleanupJobKey,
   SandboxAllowanceUsedError,
+  SandboxDailyLimitError,
   SandboxRateLimitError,
   SandboxSizeUnavailableError,
   SandboxUnavailableError,
@@ -50,6 +51,7 @@ import {
   removeDeletedBotWorkspaces,
   restoreComputerWorkspace,
 } from "./computer-workspace.js";
+import { computerDailyLimitUsedUp } from "./sandbox/computer-daily-limit.js";
 import { sandboxAllowanceUsedUp } from "./sandbox/sandbox-allowance.js";
 import {
   isSandboxDamagedError,
@@ -349,6 +351,14 @@ export async function provisionComputer(
   // A computer that bills starts only while its organization has allowance left this period.
   const startKind = (await deps.sandbox.provisionKind?.(existing.homeKey)) ?? existing.kind;
   const ownConnection = (await deps.sandbox.ownConnection?.(existing.homeKey)) ?? false;
+  const dailyLimit = await computerDailyLimitUsedUp(deps, {
+    userId: existing.userId,
+    kind: startKind,
+    ownConnection,
+  });
+  if (dailyLimit.blocked && dailyLimit.enabled) {
+    throw new SandboxDailyLimitError(dailyLimit.minutesUntilReset, { message: dailyLimit.message });
+  }
   if (
     await sandboxAllowanceUsedUp(deps, {
       spaceId: existing.spaceId,
@@ -583,6 +593,16 @@ export async function provisionComputer(
     let ref = await provision();
     provisioned = ref;
     // The account may have disconnected its own connection since the allowance check above.
+    const refreshedDaily = await computerDailyLimitUsedUp(deps, {
+      userId: existing.userId,
+      kind: ref.kind,
+      ownConnection: ref.ownConnection === true,
+    });
+    if (refreshedDaily.blocked && refreshedDaily.enabled) {
+      throw new SandboxDailyLimitError(refreshedDaily.minutesUntilReset, {
+        message: refreshedDaily.message,
+      });
+    }
     if (
       ownConnection &&
       ref.ownConnection !== true &&
