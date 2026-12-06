@@ -319,9 +319,6 @@ vi.mock("../platform/store-update", () => ({
   openStoreListing: storeUpdate.open,
   useStoreUpdateAvailable: () => storeUpdate.available,
 }));
-vi.mock("../appearance/app-icon", () => ({
-  appIconRead: { queryKey: ["device", "app-icon"], queryFn: async () => ({ supported: false }) },
-}));
 vi.mock("../appearance/appearance", () => ({
   getCachedAppearancePreference: () => "system",
   mobileTokens: () => ({}),
@@ -912,6 +909,12 @@ it.each([false, true])(
         "Messaging",
         "Labs",
         "Spaces",
+        "Terms of use",
+        "Privacy policy",
+        "Support and account deletion",
+        "SparkAI on the web",
+        "Website",
+        "About",
       ];
       expect(titles).toEqual(["tester@example.test", "Usage", ...links]);
       const artifacts = view.button("Artifacts")!;

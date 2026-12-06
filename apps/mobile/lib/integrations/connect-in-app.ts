@@ -51,6 +51,29 @@ export async function connectInApp(
     });
   }
 
+  return followSignInPage(
+    { connectionId: started.connectionId, authorizationUrl: started.authorizationUrl },
+    deps,
+  );
+}
+
+/**
+ * Waits on a sign-in page already started, open in the in-app browser. The page closes by itself
+ * once the account is connected. Closed first, the connection is read a last few times; one still
+ * unfinished is cancelled, and removed when `revoke` is given.
+ */
+export async function followSignInPage(
+  started: { connectionId: string; authorizationUrl: string },
+  deps: {
+    complete: (input: { connectionId: string }) => Promise<Connection>;
+    revoke?: (connectionId: string) => Promise<unknown>;
+    openBrowser: (url: string) => Promise<unknown>;
+    closeBrowser: () => void;
+    signal: AbortSignal;
+    isCurrent?: () => boolean;
+  },
+): Promise<InAppConnectResult> {
+  const stopped = () => deps.signal.aborted || deps.isCurrent?.() === false;
   const reading = new AbortController();
   const stopReading = () => reading.abort();
   deps.signal.addEventListener("abort", stopReading, { once: true });
@@ -75,7 +98,7 @@ export async function connectInApp(
       attempts: CLOSED_READS,
     });
     if (last.status !== "pending") return last;
-    await deps.revoke(started.connectionId);
+    await deps.revoke?.(started.connectionId);
     return { status: "cancelled" };
   } finally {
     deps.signal.removeEventListener("abort", stopReading);

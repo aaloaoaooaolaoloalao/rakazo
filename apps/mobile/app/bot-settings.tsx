@@ -23,11 +23,13 @@ import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { BotContextCards } from "../components/bots/bot-context-cards";
 import { BotLookPicker } from "../components/bots/bot-look-picker";
 import { LoginBotGroup } from "../components/bots/login-bot-group";
 import { ProfileEditDialog } from "../components/bots/profile-edit-dialog";
+import { SparkHeroAvatar } from "../components/bots/spark-morph-avatar";
 import { useComputerHomeVersionRows } from "../components/computers/computer-home-versions";
 import { useComputerMaintenanceRows } from "../components/computers/computer-maintenance-actions";
 import { glassHeaderOptions } from "../components/native/glass-title";
@@ -53,7 +55,7 @@ import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens } from "../lib/native/native";
 import { formRead, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
-import { showModelSettings, showVoiceSettings } from "../lib/spark/product";
+import { showModelSettings, showVoiceSettings, sparkProductEnabled } from "../lib/spark/product";
 import { notifyConversationCleared } from "../lib/thread/conversation-cleared";
 import { deviceVoices, setVoiceForBot, voiceForBot, voiceLabel } from "../lib/voice/bot-voices";
 import { loadDeviceVoiceEnabled } from "../lib/voice/device-voice";
@@ -90,6 +92,7 @@ function BotSettings() {
   const [computerMode, setComputerMode] = useState<ComputerMode>("team");
   const [avatarSet, setAvatarSet] = useState<BotAvatarSet>("organic");
   const [avatarOpen, setAvatarOpen] = useState(false);
+  const insets = useSafeAreaInsets();
   const [advancedOpen, setAdvancedOpen] = useState(focus === "model" || pickedModel !== undefined);
   const [modelKey, setModelKey] = useState("");
   const [thinkingLevel, setThinkingLevel] = useState("");
@@ -784,44 +787,62 @@ function BotSettings() {
           presentationStyle="pageSheet"
           onRequestClose={() => setAvatarOpen(false)}
         >
-          <ScrollView
-            contentContainerStyle={{ padding: 24, gap: 16 }}
-            style={{ backgroundColor: tokens.background }}
-          >
-            <NativeActionButton label={t`Done`} onPress={() => setAvatarOpen(false)} />
-            {bot && botLookState(color).photo ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setColor(botLookState(bot.color).color)}
-                style={{ marginTop: 12 }}
-              >
-                <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
-                  {t`Remove photo`}
-                </Text>
-              </Pressable>
-            ) : null}
-            <MenuPicker
-              label={t`Icon set`}
-              choices={[
-                { key: "organic", label: t`Original` },
-                { key: "rakazo", label: t`SparkAI` },
-              ]}
-              value={avatarSet}
-              onChange={(next) => {
-                setAvatarSet(resolveBotAvatarSet(next));
-                setColor((current) => botLookState(current).color);
+          <View style={{ flex: 1, backgroundColor: tokens.background }}>
+            <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} style={{ flex: 1 }}>
+              {bot ? (
+                <View style={{ alignItems: "center", paddingVertical: 8 }}>
+                  {sparkProductEnabled() ? (
+                    <SparkHeroAvatar color={color} identity={bot.id} size={112} />
+                  ) : (
+                    <BotAvatar color={color} identity={bot.id} avatarSet={avatarSet} size={112} />
+                  )}
+                </View>
+              ) : null}
+              {bot && botLookState(color).photo ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setColor(botLookState(bot.color).color)}
+                  style={{ marginTop: 12 }}
+                >
+                  <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
+                    {t`Remove photo`}
+                  </Text>
+                </Pressable>
+              ) : null}
+              {sparkProductEnabled() ? null : (
+                <MenuPicker
+                  label={t`Icon set`}
+                  choices={[
+                    { key: "organic", label: t`Original` },
+                    { key: "rakazo", label: t`SparkAI` },
+                  ]}
+                  value={avatarSet}
+                  onChange={(next) => {
+                    setAvatarSet(resolveBotAvatarSet(next));
+                    setColor((current) => botLookState(current).color);
+                  }}
+                  plain
+                />
+              )}
+              {bot ? (
+                <BotLookPicker
+                  value={color}
+                  identity={bot.id}
+                  avatarSet={avatarSet}
+                  onChange={(next) => setColor(next)}
+                />
+              ) : null}
+            </ScrollView>
+            <View
+              style={{
+                paddingHorizontal: 24,
+                paddingTop: 12,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
               }}
-              plain
-            />
-            {bot ? (
-              <BotLookPicker
-                value={color}
-                identity={bot.id}
-                avatarSet={avatarSet}
-                onChange={(next) => setColor(next)}
-              />
-            ) : null}
-          </ScrollView>
+            >
+              <NativeActionButton fill label={t`Done`} onPress={() => setAvatarOpen(false)} />
+            </View>
+          </View>
         </Modal>
       ) : null}
     </>

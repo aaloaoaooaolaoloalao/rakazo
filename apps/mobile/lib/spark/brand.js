@@ -234,7 +234,9 @@ function renamePlugins(plugins, name, appGroup) {
   if (!plugins) return plugins;
   return plugins.flatMap((plugin) => {
     const id = Array.isArray(plugin) ? plugin[0] : plugin;
-    if (id === "./plugins/with-apple-watch") return [];
+    // Spark ships neither the watch app nor Rakazo's alternate app icons.
+    if (id === "./plugins/with-apple-watch" || id === "./plugins/with-alternate-app-icons")
+      return [];
     if (!Array.isArray(plugin)) return [plugin];
     const [, options] = plugin;
     if (!options || typeof options !== "object") return [plugin];

@@ -16,7 +16,7 @@ import {
 } from "@rakazo/core";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
@@ -26,6 +26,7 @@ import { selectedSpaceId, subscribeSpaceSelection } from "../../lib/api/api";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { openConnectionPage } from "../../lib/integrations/in-app-browser";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
@@ -221,7 +222,7 @@ export default function MessagingSettings() {
   function installSlack() {
     act(async (send) => {
       const { url } = await send("messaging/installations/start", {});
-      await Linking.openURL(url);
+      await openConnectionPage(url);
     });
   }
 

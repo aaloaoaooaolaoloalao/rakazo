@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
+  I18nManager: { isRTL: false },
   Alert: { alert: vi.fn() },
   Pressable: ({
     children,

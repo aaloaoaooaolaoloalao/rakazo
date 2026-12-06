@@ -6,15 +6,18 @@ import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
   MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
   PASSWORD_RULES,
   suggestEmailCorrection,
 } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
+import { botColors } from "@rakazo/ui-tokens";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useState } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  I18nManager,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -27,6 +30,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
+import { SparkMorphAvatar } from "../components/bots/spark-morph-avatar";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeProviderButton } from "../components/native/native-provider-button";
 import { NativeSymbol } from "../components/native/native-symbol";
@@ -54,6 +58,8 @@ import { signInWithApple } from "../lib/auth/apple-sign-in";
 import type { AuthMode } from "../lib/auth/auth-routing";
 import { initialAuthMode } from "../lib/auth/auth-routing";
 import { passkeysAvailable, signInWithPasskey } from "../lib/auth/passkey";
+import type { SignInField } from "../lib/auth/sign-in-gaze";
+import { signInGaze } from "../lib/auth/sign-in-gaze";
 import { continueWithSso } from "../lib/auth/sso";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { hasIncomingShare } from "../lib/composer/incoming-share";
@@ -83,6 +89,7 @@ export default function SignIn() {
   const emailSuggestion = mode === "up" ? suggestEmailCorrection(email) : null;
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [focused, setFocused] = useState<SignInField | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [ready, setReady] = useState(false);
@@ -114,6 +121,19 @@ export default function SignIn() {
   useEffect(() => {
     setEmailStep(false);
   }, [apiBase]);
+
+  // The name given during onboarding fills the sign-up form, so nobody types it twice.
+  useEffect(() => {
+    if (!spark) return;
+    let active = true;
+    void loadOnboardingDraft().then((draft) => {
+      const saved = draft?.answers.name.trim();
+      if (active && saved) setName((current) => current || saved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [spark]);
 
   useFocusEffect(
     useCallback(() => {
@@ -190,7 +210,11 @@ export default function SignIn() {
   if (hasSession) return <Redirect href={hasIncomingShare() ? "/share" : "/"} />;
 
   const providers = reset ? signInProviders(reset) : [];
-  const codeFlow = Boolean(reset?.passwordAuth && reset.emailCode && mode !== "forgot");
+  // A SparkAI account always gets a password: sign-up never falls back to an emailed code.
+  const passwordNeeded = spark && mode === "up";
+  const codeFlow = Boolean(
+    reset?.passwordAuth && reset.emailCode && mode !== "forgot" && !passwordNeeded,
+  );
   // A blank password asks for an emailed code, so code-only accounts need no toggle.
   const usingCode = codeFlow && (codeSent || !password);
   const codeStep = codeSent && (codeFlow || verifyAccount || (resetWithCode && !resetOtp));
@@ -209,6 +233,11 @@ export default function SignIn() {
     });
     if (issue) {
       setError(credentialIssueText(issue));
+      return;
+    }
+    if (passwordNeeded && !verifyAccount && password.length < MIN_PASSWORD_LENGTH) {
+      const min = MIN_PASSWORD_LENGTH;
+      setError(t`Use at least ${min} characters for your password`);
       return;
     }
     if (emailSuggestion && warnedEmail !== email) {
@@ -308,6 +337,10 @@ export default function SignIn() {
     }
   }
 
+  function continueWithCode() {
+    return resetWithCode ? confirmResetCode(code) : submit();
+  }
+
   function beginEmailVerification() {
     setCode("");
     setError(null);
@@ -387,6 +420,10 @@ export default function SignIn() {
       />
     </NativeProviderButton>
   ) : null;
+  const typed = { name, email, password }[focused ?? "name"].length;
+  const watching = signInGaze(focused, typed, passwordVisible, I18nManager.isRTL);
+  const leaveField = (field: SignInField) =>
+    setFocused((current) => (current === field ? null : current));
   // Inside the card, fields take the page color: the muted fill matches the card.
   const fieldBackground = presented ? tokens.background : tokens.muted;
 
@@ -459,6 +496,16 @@ export default function SignIn() {
                       {t`Back`}
                     </Text>
                   </Pressable>
+                ) : null}
+                {spark ? (
+                  <View style={{ alignItems: "center", marginBottom: 12 }}>
+                    <SparkMorphAvatar
+                      shape="blob"
+                      color={botColors[4]}
+                      size={88}
+                      watching={watching}
+                    />
+                  </View>
                 ) : null}
                 <Text
                   accessibilityRole="header"
@@ -620,12 +667,13 @@ export default function SignIn() {
                             const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
                             setCode(digits);
                             // iOS offers the code from Mail; a complete code signs in at once.
-                            if (digits.length === CODE_LENGTH) {
+                            // SparkAI waits for Continue, so a mistyped code is never sent.
+                            if (digits.length === CODE_LENGTH && !spark) {
                               if (resetWithCode) void confirmResetCode(digits);
                               else void submit(digits);
                             }
                           }}
-                          onSubmitEditing={() => void submit()}
+                          onSubmitEditing={() => void continueWithCode()}
                           style={{
                             marginTop: 28,
                             backgroundColor: fieldBackground,
@@ -640,7 +688,7 @@ export default function SignIn() {
                         <NativeActionButton
                           disabled={pending || code.length < CODE_LENGTH}
                           label={pending ? t`Working…` : t`Continue`}
-                          onPress={() => void submit()}
+                          onPress={() => void continueWithCode()}
                           style={{ marginTop: 16 }}
                         />
                         {verifyAccount || resetWithCode ? (
@@ -703,6 +751,8 @@ export default function SignIn() {
                             placeholderTextColor={tokens.mutedForeground}
                             value={name}
                             onChangeText={setName}
+                            onFocus={() => setFocused("name")}
+                            onBlur={() => leaveField("name")}
                             style={{
                               marginTop: presented ? 20 : 28,
                               backgroundColor: fieldBackground,
@@ -723,7 +773,11 @@ export default function SignIn() {
                             setEmail(value);
                             setEmailBlurred(false);
                           }}
-                          onBlur={() => setEmailBlurred(true)}
+                          onFocus={() => setFocused("email")}
+                          onBlur={() => {
+                            setEmailBlurred(true);
+                            leaveField("email");
+                          }}
                           style={{
                             marginTop: mode === "up" ? 12 : presented ? 20 : 28,
                             backgroundColor: fieldBackground,
@@ -767,6 +821,8 @@ export default function SignIn() {
                               secureTextEntry={!passwordVisible}
                               value={password}
                               onChangeText={setPassword}
+                              onFocus={() => setFocused("password")}
+                              onBlur={() => leaveField("password")}
                               onSubmitEditing={() => void submit()}
                               style={{
                                 flex: 1,

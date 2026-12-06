@@ -84,7 +84,6 @@ function ConnectionScreen({ appKey, spaceId }: { appKey: string; spaceId: string
       if (selectedSpaceId() === spaceId && router.canGoBack()) router.back();
     },
     captureFocus,
-    inAppSignIn: true,
   });
 
   useFocusEffect(

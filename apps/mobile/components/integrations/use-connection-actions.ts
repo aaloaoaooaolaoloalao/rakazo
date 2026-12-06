@@ -1,22 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Connection, ConnectionCatalogItem } from "@rakazo/contracts";
 import type { CatalogConnectionTarget } from "@rakazo/core";
-import {
-  catalogConnectionBegin,
-  catalogItemAccounts,
-  catalogItemKey,
-  connectCatalogItem,
-} from "@rakazo/core";
+import { catalogConnectionBegin, catalogItemAccounts, catalogItemKey } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { DataTag, QueryKey } from "@tanstack/react-query";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useRef } from "react";
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
 import { rpc } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { captureSessionScope } from "../../lib/api/verified-scope";
 import { loadLastBotId } from "../../lib/inbox/last-bot";
 import { connectInApp } from "../../lib/integrations/connect-in-app";
+import { closeConnectionPage, openConnectionPage } from "../../lib/integrations/in-app-browser";
 import { signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import { queryClient, useSave } from "../../lib/query/query";
 
@@ -31,21 +27,6 @@ type Read<T> = { queryKey: DataTag<QueryKey, T, Error> };
 
 /** A connection stopped before it finished; nothing to report and nothing to read again. */
 class ConnectStopped extends Error {}
-
-type WebBrowser = typeof import("expo-web-browser");
-let webBrowser: WebBrowser | null = null;
-
-/** Opens a sign-in page in the in-app browser; resolves when the page closes. */
-async function openSignInPage(url: string) {
-  // Deferred, as other sign-ins are, so an older binary without the module fails with a message.
-  webBrowser ??= await import("expo-web-browser");
-  // No page sends people back to this address: the page closes when they close it or it is done.
-  return webBrowser.openAuthSessionAsync(url, "rakazo://integrations");
-}
-
-function closeSignInPage() {
-  webBrowser?.dismissAuthSession();
-}
 
 /**
  * The Integrations screen's account and server actions. Each one belongs to the Space it was
@@ -62,7 +43,6 @@ export function useConnectionActions({
   setLastBotId,
   closeDetail,
   captureFocus,
-  inAppSignIn = false,
 }: {
   catalogRead: Read<ConnectionCatalogItem[]>;
   connectionsRead: Read<Connection[]>;
@@ -76,8 +56,6 @@ export function useConnectionActions({
   closeDetail: (item?: ConnectionCatalogItem) => void;
   /** Whether the screen keeps the focus it has now, as the screen counts its visits. */
   captureFocus: () => () => boolean;
-  /** Signs in on a page in the in-app browser that closes itself, instead of in the browser app. */
-  inAppSignIn?: boolean;
 }) {
   const { t } = useLingui();
   const connectionAttempt = useRef<AbortController | null>(null);
@@ -160,23 +138,16 @@ export function useConnectionActions({
           beginForOrganization: (input) => send("connections/beginForOrganization", input),
           reconnectOrganization: (input) => send("connections/reconnectOrganization", input),
         });
-        const result = inAppSignIn
-          ? await connectInApp(item, listed, {
-              begin,
-              complete: (input) => send("connections/complete", input),
-              revoke: (connectionId) => send("connections/revoke", { connectionId }),
-              openBrowser: openSignInPage,
-              closeBrowser: closeSignInPage,
-              signal: controller.signal,
-              isCurrent: captureSessionScope(),
-            })
-          : await connectCatalogItem(item, listed, {
-              begin,
-              complete: (input) => send("connections/complete", input),
-              openUrl: (url) => Linking.openURL(url),
-              signal: controller.signal,
-              isCurrent: captureSessionScope(),
-            });
+        // Sign-in pages open in the in-app browser, which closes itself, so the app is never left.
+        const result = await connectInApp(item, listed, {
+          begin,
+          complete: (input) => send("connections/complete", input),
+          revoke: (connectionId) => send("connections/revoke", { connectionId }),
+          openBrowser: openConnectionPage,
+          closeBrowser: closeConnectionPage,
+          signal: controller.signal,
+          isCurrent: captureSessionScope(),
+        });
         // Stopped (left, another app tapped, another Space): a failure that shows nothing and
         // reads nothing again, so a queued app starts at once.
         if (result.status === "aborted") throw new ConnectStopped();

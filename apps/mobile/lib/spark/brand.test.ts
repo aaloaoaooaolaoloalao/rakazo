@@ -43,7 +43,8 @@ const upstream: ExpoConfig = {
     buildNumber: "1",
     icon: "../../packages/ui-tokens/assets/Rakazo.icon",
     infoPlist: {
-      NSCameraUsageDescription: "SparkAI uses the camera so you can attach photos to a bot message.",
+      NSCameraUsageDescription:
+        "SparkAI uses the camera so you can attach photos to a bot message.",
       UIBackgroundModes: ["voip"],
     },
   },

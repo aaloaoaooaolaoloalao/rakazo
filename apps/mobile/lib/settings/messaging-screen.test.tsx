@@ -7,10 +7,10 @@ import type { ReactNode } from "react";
 import { act, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
-import { Linking } from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MessagingSettings from "../../app/(settings)/messaging";
 import { rpc } from "../api/api";
+import { openConnectionPage } from "../integrations/in-app-browser";
 import { queryClient } from "../query/query";
 
 const foreground = vi.hoisted(() => ({ active: true }));
@@ -25,6 +25,7 @@ vi.mock("../api/api", () => ({
     headers: { "x-rakazo-space-id": "space-1" },
   }),
 }));
+vi.mock("../integrations/in-app-browser", () => ({ openConnectionPage: vi.fn() }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => foreground.active }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
@@ -153,7 +154,6 @@ vi.mock("react-native", () => {
     ScrollView: View,
     Text: View,
     StyleSheet: { create: (styles: unknown) => styles },
-    Linking: { openURL: vi.fn() },
   };
 });
 
@@ -380,7 +380,7 @@ it("connects Slack to the default bot with workspace authorization", async () =>
     expect.anything(),
     expect.anything(),
   );
-  expect(Linking.openURL).toHaveBeenCalledWith("https://slack.example.test/authorize");
+  expect(openConnectionPage).toHaveBeenCalledWith("https://slack.example.test/authorize");
 });
 
 it("links DMs to the bot that answers in the workspace", async () => {

@@ -17,3 +17,9 @@ export async function openExternalUrl(url: string): Promise<void> {
     import("expo-web-browser").then((browser) => browser.openBrowserAsync(url)),
   );
 }
+
+/** Opens a web page in the in-app browser, so reading it never leaves the app. */
+export async function openInAppPage(url: string): Promise<void> {
+  const browser = await import("expo-web-browser");
+  await browser.openBrowserAsync(url);
+}

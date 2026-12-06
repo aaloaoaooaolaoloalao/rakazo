@@ -58,14 +58,14 @@ describe("Spark product surface", () => {
     expect(showVoiceSettings()).toBe(false);
     expect(showPasskeys()).toBe(false);
     expect(showBilling()).toBe(false);
-    expect(showWallet()).toBe(false);
-    expect(showSpendingLimits()).toBe(false);
-    expect(showLabs()).toBe(false);
     expect(showAppleWatch()).toBe(false);
     expect(showWidgets()).toBe(false);
     expect(showSignupSurvey()).toBe(false);
-    expect(showMeetings()).toBe(false);
     expect(showOrganizations()).toBe(false);
     expect(showActivity()).toBe(false);
+    expect(showWallet()).toBe(true);
+    expect(showSpendingLimits()).toBe(true);
+    expect(showLabs()).toBe(true);
+    expect(showMeetings()).toBe(true);
   });
 });
