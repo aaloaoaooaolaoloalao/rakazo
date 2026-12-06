@@ -148,6 +148,15 @@ export function novitaSdk(
       translateRateLimit(async () => (await api()).sandbox.setTimeout(id, options.timeoutMs)),
     isRunning: async (id) =>
       translateRateLimit(async () => (await (await api()).sandbox.getInfo(id)).state === "running"),
+    isStopped: async (id) =>
+      translateRateLimit(async () => {
+        try {
+          return (await (await api()).sandbox.getInfo(id)).state !== "running";
+        } catch (error) {
+          if (isSandboxGoneError(error)) return false;
+          throw error;
+        }
+      }),
     pause: async (id) => translateRateLimit(async () => pauseNovitaComputer(await api(), id)),
     kill: async (id) => destroyNovitaComputer(await api(), id, safetyPause),
   };

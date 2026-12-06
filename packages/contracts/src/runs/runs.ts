@@ -35,6 +35,16 @@ const COMPUTER_DAILY_LIMIT_EN =
 const COMPUTER_DAILY_LIMIT_HE =
   "המחשב שלך לא זמין כעת, אנא נסה שוב בעוד {minutes} דקות";
 
+const COMPUTER_STUCK_EN =
+  "The computer could not be saved and stopped, so it is still running. Recover it to start again from its last save.";
+const COMPUTER_STUCK_HE =
+  "לא ניתן לשמור ולעצור את המחשב, ולכן הוא עדיין פועל. בצע שחזור כדי להתחיל שוב מהשמירה האחרונה.";
+
+/** User-facing text when a computer past its limit still cannot be saved and stopped. */
+export function computerStuckMessage(locale?: string | null): string {
+  return locale?.toLowerCase().startsWith("he") ? COMPUTER_STUCK_HE : COMPUTER_STUCK_EN;
+}
+
 /** User-facing text when a per-user daily cloud-computer cap blocks or stops a computer. */
 export function computerDailyLimitMessage(
   minutesUntilReset: number,
