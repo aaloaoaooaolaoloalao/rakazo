@@ -110,7 +110,7 @@ export const JA_MESSAGES: Record<string, string> = {
   "{done} of {total}": "{done} / {total}",
   "Connecting…": "接続しています…",
   "Checking…": "確認しています…",
-  "SparkAI answered at {url}.": "Rakazoが{url}で応答しました。",
+  "SparkAI answered at {url}.": "SparkAIが{url}で応答しました。",
   "Enter a server address first.": "先にサーバのアドレスを入力してください。",
   "Could not save that address.": "そのアドレスを保存できませんでした。",
   "Could not save that address. Try again.":

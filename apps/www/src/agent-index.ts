@@ -4,7 +4,7 @@ import { AGENT_INTEGRATION_MARKDOWN, agentIntegrationCatalogEntries } from "./ag
 import { DOCS_PAGES, docsPath } from "./docs";
 import type { AgentResourceGroup } from "./marketing-site";
 import { marketing } from "./marketing-site";
-import { SITE_URL } from "./site";
+import { SITE_URL, SUPPORT_EMAIL, SUPPORT_URL } from "./site";
 
 const AGENT_INSTRUCTIONS_INTRO = `# SparkAI
 
@@ -12,11 +12,11 @@ const AGENT_INSTRUCTIONS_INTRO = `# SparkAI
 
 ## Canonical resources
 
-- [AI Catalog](https://rakazo.com/.well-known/ai-catalog.json): machine-readable index of the public agent resources.
-- [Website](https://rakazo.com/): product overview, supported models, and common questions.
-- [Website Markdown](https://rakazo.com/index.md): the English product overview as Markdown.
-- [Docs](https://rakazo.com/docs/): getting started, using Rakazo, and self-hosting. Each page has a Markdown version.
-- [Source](https://github.com/elie222/rakazo)
+- [AI Catalog](${SITE_URL}/.well-known/ai-catalog.json): machine-readable index of the public agent resources.
+- [Website](${SITE_URL}/): product overview, supported models, and common questions.
+- [Website Markdown](${SITE_URL}/index.md): the English product overview as Markdown.
+- [Docs](${SITE_URL}/docs/): getting started, using SparkAI, and self-hosting. Each page has a Markdown version.
+- [Support](${SUPPORT_URL}) (${SUPPORT_EMAIL})
 `;
 
 function markdownPath(path: string): string {

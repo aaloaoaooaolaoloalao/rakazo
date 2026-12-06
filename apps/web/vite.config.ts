@@ -54,7 +54,12 @@ export default defineConfig(({ command, mode }) => {
         },
       },
     },
-    define: { "import.meta.env.RAKAZO_BUILD": JSON.stringify(buildId) },
+    define: {
+      "import.meta.env.RAKAZO_BUILD": JSON.stringify(buildId),
+      "import.meta.env.VITE_SPARK": JSON.stringify(process.env.VITE_SPARK ?? rootEnv.SPARK ?? ""),
+      "process.env.VITE_SPARK": JSON.stringify(process.env.VITE_SPARK ?? rootEnv.SPARK ?? ""),
+      "process.env.SPARK": JSON.stringify(process.env.SPARK ?? rootEnv.SPARK ?? ""),
+    },
     plugins: [
       // Rolldown pastes tldts's suffix trie into every charCodeAt call.
       dedupeTldtsTrie(),

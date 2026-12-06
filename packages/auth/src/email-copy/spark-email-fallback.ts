@@ -14,19 +14,19 @@ const SPARK_EMAIL_FALLBACK: Partial<Record<EmailCopyId, Record<string, string>>>
     communityTitle: "Join the community",
     community:
       "See what others are building, get help fast, and tell us what to build next on {discord}.",
-    starTitle: "Star us on GitHub",
-    star: "SparkAI is open source. {star} helps more people find it.",
-    starLink: "A star on GitHub",
+    starTitle: "Get help",
+    star: "Questions or feedback? Email alonshellywork@gmail.com or visit {star}.",
+    starLink: "SparkAI support",
     closing: "Questions? Just reply. I read every one.",
-    signature: "Elie",
+    signature: "The SparkAI team",
   },
   referral: {
     subject: "Invite a friend",
     body: "Invite a friend to SparkAI: they get {weeks} weeks free, and you earn a free month when they start a qualifying subscription with a new card.",
     link: "Open SparkAI",
     afterLink:
-      "and choose Invite friends for your link. Have any questions? Just reply to this email. If you're enjoying SparkAI, give us a star on GitHub.",
-    signature: "Elie",
+      "and choose Invite friends for your link. Have any questions? Just reply to this email or visit https://sparkai-agents.vercel.app/support.",
+    signature: "The SparkAI team",
   },
   "model-connection": {
     subject: "Connect a model to start using SparkAI",

@@ -2,7 +2,7 @@
 
 ## Reporting vulnerabilities
 
-Email **security@rakazo.com** only. Do not open public GitHub issues for security bugs.
+Email **alonshellywork@gmail.com** only. Do not open public GitHub issues for security bugs.
 
 Please include:
 
@@ -14,12 +14,12 @@ We will acknowledge your report and work on a fix. Please do not file a public i
 
 ## Other contact
 
-- General support: **support@rakazo.com**
-- Maintainer: **elie@rakazo.com**
+- General support: **alonshellywork@gmail.com** ([support page](https://sparkai-agents.vercel.app/support))
+- Product site: **https://sparkai-agents.vercel.app**
 
 ## Scope
 
-This policy covers the Rakazo self-hosted product in **this repository**.
+This policy covers the SparkAI self-hosted product in **this repository**.
 
 Out of scope:
 
@@ -45,7 +45,7 @@ Known gaps:
 
 ## Supported versions
 
-We support security fixes on the current `main` branch and the latest release (beta).
+We support security fixes on the current `spark/main` branch and deployed SparkAI releases.
 
 There is no bug bounty program at this time.
 

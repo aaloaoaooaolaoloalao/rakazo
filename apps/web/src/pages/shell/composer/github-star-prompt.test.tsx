@@ -11,6 +11,11 @@ import {
   STAR_PROMPT_SENT_KEY,
 } from "./github-star-prompt";
 
+vi.mock("@rakazo/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@rakazo/core")>();
+  return { ...actual, sparkProductEnabled: () => false };
+});
+
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
     t: (strings: TemplateStringsArray, ...values: unknown[]) =>
