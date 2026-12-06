@@ -1,4 +1,14 @@
-import { copyFileSync, chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  chmodSync,
+  existsSync,
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
@@ -70,7 +80,17 @@ exit 0
     ],
     ["curl", '#!/bin/bash\nexit 0\n'],
     ["sudo", '#!/bin/bash\nexec "$@"\n'],
-    ["docker", '#!/bin/bash\necho "docker $*" >> "$COMMAND_LOG"\nexit 0\n'],
+    [
+      "docker",
+      `#!/bin/bash
+echo "docker $*" >> "$COMMAND_LOG"
+if [[ "$*" == *" ps -a "* ]]; then
+  printf '%s\\n' 'api|running|(healthy)' 'worker|running|(healthy)'
+  exit 0
+fi
+exit 0
+`,
+    ],
     [
       "flock",
       "#!/bin/bash\nwhile [[ \"$1\" == -* ]]; do shift; done\n[[ \"$1\" =~ ^[0-9]+$ ]] && shift\nexit 0\n",
@@ -94,7 +114,7 @@ SPARK_GIT_CACHE=${compose}/.git-cache
 SPARK_BACKUP_DIR=${compose}/backups
 `,
   );
-  return { root, compose, config, log, head, tokenFile };
+  return { root, compose, config, log, head, tokenFile, bin };
 }
 
 function runDeploy(scriptPath: string, configPath: string, root: string, log: string, args: string[] = ["--dry-run"]) {
@@ -130,13 +150,50 @@ describe("spark-deploy.sh", () => {
     const f = fixture();
     const result = runDeploy(script, f.config, f.root, f.log);
     expect(result.status).toBe(0);
-    const output = `${result.stdout}\n${result.stderr}`;
+    expect(result.stdout.trim()).toBe("");
+    const output = result.stderr;
     expect(output).toContain("DRY-RUN:");
     expect(output).toContain("helpers present");
     expect(output).toContain("pg_dump");
     expect(output).toContain("RAKAZO_DEPLOYED_MIGRATIONS=001_keep");
     expect(output).toContain("up -d --pull never api worker web");
     expect(output).toContain(`spark-main-${f.head.slice(0, 9)}`);
+  });
+
+  it("dry-run uses a single-line override backup path in the rollback plan", () => {
+    const f = fixture();
+    const result = runDeploy(script, f.config, f.root, f.log);
+    expect(result.status).toBe(0);
+    const overrideBackup = `${f.compose}/backups/pre-${f.head.slice(0, 7)}-`;
+    expect(result.stderr).not.toMatch(/restoring[^\n]*DRY-RUN:/);
+    expect(result.stderr).toMatch(
+      new RegExp(
+        `write ${f.compose.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/rollback-${f.head.slice(0, 7)}\\.sh restoring ${overrideBackup.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[0-9]{8}T[0-9]{6}Z\\.override\\.yml`,
+      ),
+    );
+  });
+
+  it("mocked deploy writes a rollback script that points at the saved override backup", () => {
+    const f = fixture();
+    writeFileSync(
+      path.join(f.bin, "python3"),
+      `#!/bin/bash
+if [[ "$1" == *check-services.py* ]]; then exit 0; fi
+exec /usr/bin/python3 "$@"
+`,
+      { mode: 0o755 },
+    );
+    const result = runDeploy(script, f.config, f.root, f.log, []);
+    expect(result.status).toBe(0);
+    const rollbackScripts = globSync(path.join(f.compose, "rollback-*.sh"));
+    expect(rollbackScripts).toHaveLength(1);
+    const rollback = readFileSync(rollbackScripts[0]!, "utf8");
+    const backupMatch = rollback.match(/^cp "([^"]+)" docker-compose\.override\.yml$/m);
+    expect(backupMatch).not.toBeNull();
+    const backupPath = backupMatch![1]!;
+    expect(backupPath).toMatch(/\/backups\/pre-[0-9a-f]{7}-\d{8}T\d{6}Z\.override\.yml$/);
+    expect(existsSync(backupPath)).toBe(true);
+    expect(backupPath).not.toContain("DRY-RUN:");
   });
 
   it("resolves check-services.py beside an installed script layout", () => {
