@@ -1,3 +1,4 @@
+import { computerStuckMessage } from "@rakazo/contracts";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   appendEventInTransaction,
@@ -13,18 +14,27 @@ import { getLogger } from "@rakazo/logging";
  */
 export async function reportStuckComputer(
   deps: { prisma: PrismaClient; events: ThreadEvents },
-  computer: { id: string; kind: string; spaceId: string; runningSince: Date | null },
+  computer: {
+    id: string;
+    kind: string;
+    spaceId: string;
+    userId: string;
+    runningSince: Date | null;
+  },
   error: unknown,
 ): Promise<void> {
   getLogger().error("computer.stuck", error, {
     "computer.id": computer.id,
     provider: computer.kind,
   });
+  const locale = (
+    await deps.prisma.user.findUnique({ where: { id: computer.userId }, select: { locale: true } })
+  )?.locale;
   await postComputerNote(
     deps,
     computer,
     `computer-stuck:${computer.id}:${computer.runningSince?.toISOString() ?? ""}`,
-    "The computer could not be saved and stopped, so it is still running. Recover it to start again from its last save.",
+    computerStuckMessage(locale),
   );
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computerStuckMessage,
   providerQuotaResetAt,
   RUN_TRIGGERS,
   RunActivityRowSchema,
@@ -114,5 +115,14 @@ describe("providerQuotaResetAt", () => {
     ["no reset", '429: {"message":"Rate limit reached"}'],
   ])("ignores %s", (_label, text) => {
     expect(providerQuotaResetAt(text, now)).toBeUndefined();
+  });
+});
+
+describe("computerStuckMessage", () => {
+  it("uses Hebrew for he locales and English otherwise", () => {
+    expect(computerStuckMessage("he")).toMatch(/שחזור/);
+    expect(computerStuckMessage("he-IL")).toMatch(/שחזור/);
+    expect(computerStuckMessage("en")).toMatch(/Recover it/);
+    expect(computerStuckMessage(null)).toMatch(/Recover it/);
   });
 });

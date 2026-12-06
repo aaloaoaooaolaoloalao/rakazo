@@ -631,10 +631,25 @@ describe("sandbox idle", () => {
       );
     });
 
+    it("is marked suspended without a checkpoint when nothing was saved yet but its disk is kept", async () => {
+      const harness = idleHarness({
+        stoppedAtProvider: true,
+        homeRevisionAt: null,
+        persistentHome: true,
+      });
+
+      await sleepComputerIfIdle(harness.deps, harness.computer.id);
+
+      expect(harness.computer.state).toBe("suspended");
+      expect(harness.sandbox.exportWorkspace).not.toHaveBeenCalled();
+      expect(harness.home.commit).not.toHaveBeenCalled();
+      expect(harness.sandbox.stop).not.toHaveBeenCalled();
+      expect(harness.computer.providerRef).toBe("computer");
+    });
+
     it.each([
       ["a run", { runSinceSave: true }],
       ["a takeover", { takeoverSinceSave: true }],
-      ["no save time", { homeRevisionAt: null }],
     ] as const)("is started and saved when %s may have changed it", async (_case, change) => {
       const harness = idleHarness({
         stoppedAtProvider: true,
@@ -1255,6 +1270,26 @@ describe("maximum active lifetime", () => {
       discardUnsaved: true,
     });
     expect(harness.computer.state).toBe("suspended");
+  });
+
+  it("marks an already-paused E2B computer suspended past the limit without a stuck note", async () => {
+    const sink = createTestSink();
+    installLogger(createLogger({ service: "test", sinks: [sink] }));
+    const harness = idleHarness({
+      stoppedAtProvider: true,
+      homeRevisionAt: null,
+      persistentHome: true,
+      billsWhileRunning: true,
+      runningSince: longAgo,
+    });
+
+    await expect(sleepComputerIfIdle(harness.deps, harness.computer.id)).resolves.toBeUndefined();
+
+    expect(harness.computer.state).toBe("suspended");
+    expect(harness.home.commit).not.toHaveBeenCalled();
+    expect(harness.sandbox.stop).not.toHaveBeenCalled();
+    expect(harness.prisma.message.create).not.toHaveBeenCalled();
+    expect(sink.events.some((event) => event.message === "computer.stuck")).toBe(false);
   });
 
   it("tells the computer's bots once and reports it when it still cannot be stopped past the limit", async () => {
@@ -2161,6 +2196,9 @@ function idleHarness(
     },
     organization: {
       findUnique: vi.fn(async () => ({ modelCredits: { mode: "byok" }, billing: null })),
+    },
+    user: {
+      findUnique: vi.fn(async () => ({ locale: "en" })),
     },
     computerAllowanceGrant: { aggregate: vi.fn(async () => ({ _sum: { amountCents: null } })) },
     space: { findUnique: vi.fn(async () => ({ organizationId: "organization" })) },

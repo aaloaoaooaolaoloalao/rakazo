@@ -243,6 +243,14 @@ export function instaboxSdk(
       return openDesktop(machine, false, pause(machine));
     },
     isRunning: async (id) => (await state(await reach(id, false))) === "running",
+    isStopped: async (id) => {
+      try {
+        return (await state(await reach(id, false))) !== "running";
+      } catch (error) {
+        if (isSandboxGoneError(error) || isSandboxNotFoundError(error)) return false;
+        throw error;
+      }
+    },
     pause: async (id) => {
       let machine: InstaboxMachine;
       try {

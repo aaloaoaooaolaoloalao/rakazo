@@ -1,4 +1,5 @@
 import { SandboxRateLimitError } from "@rakazo/adapter-kit";
+import { isSandboxGoneError } from "../../../computers/sandbox/sandbox-errors.js";
 import type {
   RemoteDesktop,
   RemoteDesktopSdk,
@@ -35,6 +36,14 @@ const e2bSdk: RemoteDesktopSdk = {
   },
   isRunning: async (id, options) =>
     (await (await e2b()).getInfo(id, { ...options, ...noRetries })).state === "running",
+  isStopped: async (id, options) => {
+    try {
+      return (await (await e2b()).getInfo(id, { ...options, ...noRetries })).state !== "running";
+    } catch (error) {
+      if (isSandboxGoneError(error)) return false;
+      throw error;
+    }
+  },
   pause: async (id, options) => (await e2b()).pause(id, { ...options, ...noRetries }),
   kill: async (id, options) => (await e2b()).kill(id, { ...options, ...noRetries }),
 };
@@ -69,7 +78,7 @@ function withRateLimitErrors(sdk: RemoteDesktopSdk): RemoteDesktopSdk {
       files: { value: wrappedFiles, writable: true, configurable: true },
     }) as RemoteDesktop;
   };
-  const { isRunning } = sdk;
+  const { isRunning, isStopped } = sdk;
   return {
     ...sdk,
     create: (...args) => limited(() => sdk.create(...args)).then(wrapDesktop),
@@ -77,6 +86,7 @@ function withRateLimitErrors(sdk: RemoteDesktopSdk): RemoteDesktopSdk {
     pause: (...args) => limited(() => sdk.pause(...args)),
     kill: (...args) => limited(() => sdk.kill(...args)),
     ...(isRunning && { isRunning: (...args) => limited(() => isRunning(...args)) }),
+    ...(isStopped && { isStopped: (...args) => limited(() => isStopped(...args)) }),
   };
 }
 
