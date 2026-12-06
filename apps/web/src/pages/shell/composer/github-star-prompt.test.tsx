@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { Toaster } from "@rakazo/ui-web";
+import { Toaster, toast } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,9 +11,10 @@ import {
   STAR_PROMPT_SENT_KEY,
 } from "./github-star-prompt";
 
+const sparkEnabled = vi.hoisted(() => ({ value: false }));
 vi.mock("@rakazo/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@rakazo/core")>();
-  return { ...actual, sparkProductEnabled: () => false };
+  return { ...actual, sparkProductEnabled: () => sparkEnabled.value };
 });
 
 vi.mock("@lingui/react/macro", () => ({
@@ -27,8 +28,10 @@ vi.mock("@lingui/react/macro", () => ({
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(async () => {
+  sparkEnabled.value = false;
   localStorage.clear();
   resetStarPromptSessionForTests();
+  toast.dismiss();
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -72,4 +75,11 @@ it("asks at most once per session", async () => {
   const count = localStorage.getItem(STAR_PROMPT_SENT_KEY);
   await send(2);
   expect(localStorage.getItem(STAR_PROMPT_SENT_KEY)).toBe(count);
+});
+
+it("does not ask when Spark product mode is enabled", async () => {
+  sparkEnabled.value = true;
+  await send(10);
+  expect(prompt()).toBeNull();
+  expect(localStorage.getItem(STAR_PROMPT_SENT_KEY)).toBeNull();
 });
