@@ -119,7 +119,7 @@ struct StartVoiceChatIntent: AppIntent {
     UserDefaults.standard.set(
       ["botId": botId, "at": String(Date().timeIntervalSince1970)],
       forKey: "rakazo.pending_voice_chat")
-    NotificationCenter.default.post(name: Notification.Name("SparkAIPendingVoiceChat"), object: nil)
+    NotificationCenter.default.post(name: Notification.Name("RakazoPendingVoiceChat"), object: nil)
     await openChat(botId: botId, spaceId: target.spaceId)
     return .result()
   }
@@ -386,7 +386,7 @@ struct SparkAISession {
     guard let token = secureStoreItem("rakazo.session_token"), !token.isEmpty else {
       throw MessageBotError.signedOut
     }
-    let fallback = Bundle.main.object(forInfoDictionaryKey: "SparkAIDefaultApiBase") as? String
+    let fallback = Bundle.main.object(forInfoDictionaryKey: "RakazoDefaultApiBase") as? String
     guard let apiBase = secureStoreItem("rakazo.api_base") ?? fallback else {
       throw MessageBotError.signedOut
     }

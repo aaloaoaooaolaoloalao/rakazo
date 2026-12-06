@@ -18,7 +18,7 @@ import java.util.TimeZone
 import java.util.concurrent.Executors
 
 /** Expo remains the single FCM token owner; other messages use its normal delegate unless [SenderPush] renders them. */
-class SparkAIMessagingService : ExpoFirebaseMessagingService() {
+class RakazoMessagingService : ExpoFirebaseMessagingService() {
   override fun onMessageReceived(message: RemoteMessage) {
     val call = runCatching { JSONObject(message.data["body"] ?: "{}") }.getOrNull() ?: JSONObject()
     when (call.optString("kind")) {
