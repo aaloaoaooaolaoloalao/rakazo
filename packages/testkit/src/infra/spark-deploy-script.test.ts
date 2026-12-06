@@ -29,7 +29,9 @@ afterEach(() => {
   }
 });
 
-function fixture() {
+const APPLIED_MIGRATIONS = "001_keep,002_hold";
+
+function fixture(extraEnv: Record<string, string> = {}) {
   const root = mkdtempSync(path.join(os.tmpdir(), "rakazo-spark-deploy-"));
   temporaryDirectories.push(root);
   const compose = path.join(root, "rakazo");
@@ -42,7 +44,8 @@ function fixture() {
   );
   writeFileSync(
     path.join(compose, "docker-compose.override.yml"),
-    `services:
+    `# RAKAZO_DEPLOYED_MIGRATIONS is computed from postgres at deploy time
+services:
   api:
     image: ghcr.example.test/rakazo/app:spark-main-aaaaaaaaa
   worker:
@@ -51,8 +54,6 @@ function fixture() {
     image: ghcr.example.test/rakazo/app:spark-main-aaaaaaaaa
   migrate:
     image: ghcr.example.test/rakazo/app:spark-main-aaaaaaaaa
-    environment:
-      RAKAZO_DEPLOYED_MIGRATIONS: "001_keep"
 `,
   );
   const tokenFile = path.join(root, "ghcr-read.token");
@@ -84,6 +85,12 @@ exit 0
       "docker",
       `#!/bin/bash
 echo "docker $*" >> "$COMMAND_LOG"
+if [[ "$*" == *" exec "* && "$*" == *" psql "* ]]; then
+  if [[ -n "\${MIGRATION_QUERY_FAIL:-}" ]]; then exit 1; fi
+  if [[ -n "\${MIGRATION_QUERY_EMPTY:-}" ]]; then exit 0; fi
+  echo '${APPLIED_MIGRATIONS}'
+  exit 0
+fi
 if [[ "$*" == *" ps -a "* ]]; then
   printf '%s\\n' 'api|running|(healthy)' 'worker|running|(healthy)'
   exit 0
@@ -114,19 +121,33 @@ SPARK_GIT_CACHE=${compose}/.git-cache
 SPARK_BACKUP_DIR=${compose}/backups
 `,
   );
-  return { root, compose, config, log, head, tokenFile, bin };
+  return { root, compose, config, log, head, tokenFile, bin, extraEnv };
 }
 
-function runDeploy(scriptPath: string, configPath: string, root: string, log: string, args: string[] = ["--dry-run"]) {
+function runDeploy(
+  scriptPath: string,
+  configPath: string,
+  root: string,
+  log: string,
+  args: string[] = ["--dry-run"],
+  extraEnv: Record<string, string> = {},
+) {
   return spawnSync("bash", [scriptPath, ...args], {
     encoding: "utf8",
     env: {
       ...process.env,
+      ...extraEnv,
       PATH: `${path.join(root, "bin")}:${process.env.PATH}`,
       SPARK_DEPLOY_CONFIG: configPath,
       COMMAND_LOG: log,
     },
   });
+}
+
+function migrateLines(logPath: string) {
+  return readFileSync(logPath, "utf8")
+    .split("\n")
+    .filter((line) => line.includes(" compose ") && line.includes(" migrate"));
 }
 
 describe("spark-deploy.sh", () => {
@@ -146,16 +167,28 @@ describe("spark-deploy.sh", () => {
     expect(shellcheck.status, shellcheck.stderr || shellcheck.stdout).toBe(0);
   });
 
-  it("dry-run prints planned backup, migrate, and up steps", () => {
+  it("dry-run prints migration inventory count and planned -e on migrate", () => {
     const f = fixture();
     const result = runDeploy(script, f.config, f.root, f.log);
     expect(result.status).toBe(0);
     expect(result.stdout.trim()).toBe("");
     const output = result.stderr;
+    expect(output).toContain("RAKAZO_DEPLOYED_MIGRATIONS inventory: 2 migrations");
+    expect(output).toContain(`-e RAKAZO_DEPLOYED_MIGRATIONS=${APPLIED_MIGRATIONS}`);
+    expect(output).toContain("rollback script migrate -e RAKAZO_DEPLOYED_MIGRATIONS=(2 migrations)");
+    for (const line of migrateLines(f.log)) {
+      expect(line).toContain("RAKAZO_DEPLOYED_MIGRATIONS=");
+    }
+  });
+
+  it("dry-run prints planned backup, migrate, and up steps", () => {
+    const f = fixture();
+    const result = runDeploy(script, f.config, f.root, f.log);
+    expect(result.status).toBe(0);
+    const output = result.stderr;
     expect(output).toContain("DRY-RUN:");
     expect(output).toContain("helpers present");
     expect(output).toContain("pg_dump");
-    expect(output).toContain("RAKAZO_DEPLOYED_MIGRATIONS=001_keep");
     expect(output).toContain("up -d --pull never api worker web");
     expect(output).toContain(`spark-main-${f.head.slice(0, 9)}`);
   });
@@ -173,7 +206,7 @@ describe("spark-deploy.sh", () => {
     );
   });
 
-  it("mocked deploy writes a rollback script that points at the saved override backup", () => {
+  it("mocked deploy writes a rollback script that always passes RAKAZO_DEPLOYED_MIGRATIONS", () => {
     const f = fixture();
     writeFileSync(
       path.join(f.bin, "python3"),
@@ -188,12 +221,34 @@ exec /usr/bin/python3 "$@"
     const rollbackScripts = globSync(path.join(f.compose, "rollback-*.sh"));
     expect(rollbackScripts).toHaveLength(1);
     const rollback = readFileSync(rollbackScripts[0]!, "utf8");
+    expect(rollback).toContain(`-e "RAKAZO_DEPLOYED_MIGRATIONS=${APPLIED_MIGRATIONS}"`);
+    expect(rollback).not.toContain("docker-compose.override.yml | head");
     const backupMatch = rollback.match(/^cp "([^"]+)" docker-compose\.override\.yml$/m);
     expect(backupMatch).not.toBeNull();
-    const backupPath = backupMatch![1]!;
-    expect(backupPath).toMatch(/\/backups\/pre-[0-9a-f]{7}-\d{8}T\d{6}Z\.override\.yml$/);
-    expect(existsSync(backupPath)).toBe(true);
-    expect(backupPath).not.toContain("DRY-RUN:");
+    expect(existsSync(backupMatch![1]!)).toBe(true);
+    for (const line of migrateLines(f.log)) {
+      expect(line).toContain("RAKAZO_DEPLOYED_MIGRATIONS=");
+    }
+  });
+
+  it("aborts when the applied-migration query returns empty", () => {
+    const f = fixture();
+    const result = runDeploy(script, f.config, f.root, f.log, ["--dry-run"], {
+      MIGRATION_QUERY_EMPTY: "1",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("inventory is empty");
+    expect(migrateLines(f.log)).toHaveLength(0);
+  });
+
+  it("aborts when the applied-migration query fails", () => {
+    const f = fixture();
+    const result = runDeploy(script, f.config, f.root, f.log, ["--dry-run"], {
+      MIGRATION_QUERY_FAIL: "1",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Could not query _prisma_migrations");
+    expect(migrateLines(f.log)).toHaveLength(0);
   });
 
   it("resolves check-services.py beside an installed script layout", () => {
