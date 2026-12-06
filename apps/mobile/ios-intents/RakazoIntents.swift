@@ -386,7 +386,7 @@ struct SparkAISession {
     guard let token = secureStoreItem("rakazo.session_token"), !token.isEmpty else {
       throw MessageBotError.signedOut
     }
-    let fallback = Bundle.main.object(forInfoDictionaryKey: "SparkAIDefaultApiBase") as? String
+    let fallback = Bundle.main.object(forInfoDictionaryKey: "RakazoDefaultApiBase") as? String
     guard let apiBase = secureStoreItem("rakazo.api_base") ?? fallback else {
       throw MessageBotError.signedOut
     }
