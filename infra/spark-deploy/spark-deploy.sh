@@ -93,14 +93,15 @@ verify_helpers() {
 log() {
   local line
   line="[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"
-  printf '%s\n' "$line"
+  # stderr only: stdout is reserved for machine-readable function results (e.g. backup_stack).
+  printf '%s\n' "$line" >&2
   mkdir -p "$(dirname "${LOG_FILE}")"
   printf '%s\n' "$line" >>"${LOG_FILE}"
 }
 
 plan() {
   if ((DRY_RUN)); then
-    printf 'DRY-RUN: %s\n' "$*"
+    printf 'DRY-RUN: %s\n' "$*" >&2
   fi
   log "$*"
 }
