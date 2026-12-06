@@ -342,6 +342,7 @@ export * from "./secrets/wrapped-env.js";
 export * from "./server/release-freshness.js";
 export * from "./server/server-foundation.js";
 export * from "./spark-model-overrides.js";
+export * from "./spark-openai-allowlist.js";
 export * from "./spark-reply-style.js";
 export * from "./storage/artifact-store-factory.js";
 export * from "./storage/artifacts.js";

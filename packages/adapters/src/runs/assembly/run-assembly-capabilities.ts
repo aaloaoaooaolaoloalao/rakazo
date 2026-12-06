@@ -34,6 +34,7 @@ import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-d
 import type { RunMediaSources } from "../../media/media-sources.js";
 import { approvedModelCreditOffering } from "../../model-credits/offerings.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";
+import { sparkDeploymentDefaultsForUser } from "../../spark-openai-allowlist.js";
 import {
   memberHoldsUnspentCreditGrant,
   ORGANIZATION_MODEL_CONNECTION_PREFIX,
@@ -114,13 +115,13 @@ export async function startTurnModel(
   const { pinnedComputerFailure, pinnedComputerModels } = parts.saved;
   const { bot, main, modelChoice, overrideCredential, settings } = parts.records;
   const runDeployment = deps.deploymentModelConfigured ? resolveDeploymentModel() : null;
-  const defaults = {
+  const defaults = sparkDeploymentDefaultsForUser(run.userId, {
     settings,
     deployment: runDeployment,
     unspentCreditGrant:
       (await modelCreditBillingEnabled(deps)) &&
       (await memberHoldsUnspentCreditGrant(deps.prisma, run)),
-  };
+  });
   const runtimeFallback = runtimeFallbackModel(deps.runtime);
   const hostedProvider = await catalogHostedProvider(deps.prisma, {
     userId: run.userId,
