@@ -2,9 +2,15 @@ import { randomUUID } from "node:crypto";
 import type { AgentRunRequest, AgentRuntime } from "@rakazo/adapter-kit";
 import { estimateTextTokens, listPiCatalog } from "@rakazo/adapters";
 import type { Actor, MeetingTurn } from "@rakazo/contracts";
-import { anySignal, ClientError, deadlineSignal, MISSING_MODEL_RUN_ERROR } from "@rakazo/core";
+import {
+  anySignal,
+  ClientError,
+  deadlineSignal,
+  MISSING_MODEL_RUN_ERROR,
+  SubscriptionRequiredError,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { memberHasModelAccess, recordUsage } from "@rakazo/db";
+import { hasActiveSubscription, memberHasModelAccess, recordUsage } from "@rakazo/db";
 import * as z from "zod";
 import {
   MEETING_ANSWER_INSTRUCTIONS,
@@ -43,6 +49,9 @@ export function createMeetingAnswers(deps: MeetingAnswerDeps) {
     signal?.throwIfAborted();
     if (deps.offline) return "The launch draft is due Friday. Sam will check the final copy.";
     const scope = { userId: actor.userId, spaceId: actor.spaceId, botId };
+    if (!(await hasActiveSubscription(deps.prisma, actor.userId))) {
+      throw new SubscriptionRequiredError();
+    }
     if (deps.billingEnabled && !(await memberHasModelAccess(deps.prisma, scope))) {
       throw new ClientError("FORBIDDEN", "An active plan is required to use this bot’s model.");
     }
