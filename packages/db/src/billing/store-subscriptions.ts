@@ -52,8 +52,8 @@ export type StoreSubscriptionState = {
 
 /**
  * The signed-in user's own store subscription, read from their billing account (whose customer
- * id is the user id). Active by the same rule as `hasActiveSubscription`, so what the user sees
- * matches what the server lets them do. Null when the server has never stored one for them.
+ * id is the user id). Active by the rule `hasActiveSubscription` applies when enforcement is on,
+ * ignoring exemptions. Null when the server has never stored one for them.
  */
 export async function readStoreSubscription(
   prisma: Pick<PrismaClient, "billingAccount">,

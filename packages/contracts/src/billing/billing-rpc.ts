@@ -45,7 +45,8 @@ export const billingRpc = {
     ),
     /**
      * The signed-in user's app store subscription as the server stored it from the store's
-     * webhook; null when none was ever stored. `active` is what decides whether new work runs.
+     * webhook; null when none was ever stored. `active` follows the rule the subscription gate
+     * applies when it is enforced.
      */
     storeSubscription: oc.output(
       z
