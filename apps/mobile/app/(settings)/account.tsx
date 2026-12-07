@@ -2,7 +2,7 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { BillingStatus, PlanLimits, UsageSummary } from "@rakazo/contracts";
 import { hasLab, modelCreditsUsd } from "@rakazo/contracts";
-import { accountDisplay, formatTimeUntil } from "@rakazo/core";
+import { accountDisplay } from "@rakazo/core";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
@@ -33,6 +33,7 @@ import { selfHosted, showSelfHostedSupport } from "../../lib/billing/self-hosted
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { appUsageSupported } from "../../lib/devices/app-usage";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
+import { useTimeUntil } from "../../lib/i18n/time-until";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { reopenOnboarding, sparkSignOutDestination } from "../../lib/onboarding/onboarding-gate";
@@ -66,6 +67,7 @@ export default function Account() {
   useRestoreSpaces();
   const sideInsets = useSideInsets();
   const { t } = useLingui();
+  const timeUntil = useTimeUntil();
   const locale = useUiLocale();
   const router = useRouter();
   const tokens = useMobileTokens();
@@ -217,7 +219,7 @@ export default function Account() {
           label={plan.label === plan.name ? plan.name : `${plan.name} · ${plan.label}`}
         >
           {plan.windows.map((window) => {
-            const reset = formatTimeUntil(window.resetsAt, dateLocaleForUi(locale));
+            const reset = timeUntil(window.resetsAt);
             return (
               <SettingsRow
                 key={window.period}
