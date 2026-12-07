@@ -644,6 +644,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["aiConsent/revoke"],
       ["billing/status"],
       ["billing/computerUsage"],
+      ["billing/storeSubscription"],
       ["cloudComputers/size/get", { scope: "account" }],
       ["cloudComputers/size/set", { scope: "account", size: "standard" }],
       ["billing/refresh"],

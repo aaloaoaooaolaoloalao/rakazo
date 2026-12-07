@@ -1,12 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
-import { hasActiveSubscription, storeEntitlementSnapshot } from "./store-subscriptions.js";
+import {
+  hasActiveSubscription,
+  readStoreSubscription,
+  storeEntitlementSnapshot,
+} from "./store-subscriptions.js";
 
 const NOW = new Date("2027-01-10T00:00:00Z");
 const ENFORCED = { SPARK_BILLING_ENFORCED: "true" };
 
 function prismaWith(
-  account: { status: string | null; currentPeriodEndsAt: Date | null } | null,
+  account: {
+    status: string | null;
+    currentPeriodEndsAt: Date | null;
+    cancelAtPeriodEnd?: boolean;
+  } | null,
 ): Pick<PrismaClient, "billingAccount"> & { findUnique: ReturnType<typeof vi.fn> } {
   const findUnique = vi.fn(async () => account);
   return { billingAccount: { findUnique }, findUnique } as never;
@@ -65,6 +73,57 @@ describe("hasActiveSubscription", () => {
     await expect(
       hasActiveSubscription(prisma, "user-1", { now: NOW, env: ENFORCED }),
     ).resolves.toBe(false);
+  });
+});
+
+describe("readStoreSubscription", () => {
+  const LATER = new Date("2027-02-01T00:00:00Z");
+
+  it("reads a renewing trial with its end date", async () => {
+    const prisma = prismaWith({
+      status: "trialing",
+      currentPeriodEndsAt: LATER,
+      cancelAtPeriodEnd: false,
+    });
+    await expect(readStoreSubscription(prisma, "user-1", NOW)).resolves.toEqual({
+      active: true,
+      trial: true,
+      willRenew: true,
+      expiresAt: "2027-02-01T00:00:00.000Z",
+    });
+    expect(prisma.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { customerId: "user-1" } }),
+    );
+  });
+
+  it("says an active subscription set to end does not renew", async () => {
+    const prisma = prismaWith({
+      status: "active",
+      currentPeriodEndsAt: LATER,
+      cancelAtPeriodEnd: true,
+    });
+    await expect(readStoreSubscription(prisma, "user-1", NOW)).resolves.toMatchObject({
+      active: true,
+      trial: false,
+      willRenew: false,
+    });
+  });
+
+  it("reads a subscription past its expiry as inactive, as the gate does", async () => {
+    const prisma = prismaWith({
+      status: "trialing",
+      currentPeriodEndsAt: new Date("2027-01-09T00:00:00Z"),
+      cancelAtPeriodEnd: false,
+    });
+    await expect(readStoreSubscription(prisma, "user-1", NOW)).resolves.toMatchObject({
+      active: false,
+      trial: false,
+      willRenew: false,
+    });
+  });
+
+  it("is null when the server never stored a subscription", async () => {
+    await expect(readStoreSubscription(prismaWith(null), "user-1", NOW)).resolves.toBeNull();
   });
 });
 

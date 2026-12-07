@@ -43,6 +43,20 @@ export const billingRpc = {
         otherHours: z.number().nonnegative(),
       }),
     ),
+    /**
+     * The signed-in user's app store subscription as the server stored it from the store's
+     * webhook; null when none was ever stored. `active` is what decides whether new work runs.
+     */
+    storeSubscription: oc.output(
+      z
+        .object({
+          active: z.boolean(),
+          trial: z.boolean(),
+          willRenew: z.boolean(),
+          expiresAt: z.string().nullable(),
+        })
+        .nullable(),
+    ),
     /** Re-reads the subscription from the provider, e.g. right after a mobile checkout. */
     refresh: oc.output(BillingStatusSchema),
     selectFunding: oc
