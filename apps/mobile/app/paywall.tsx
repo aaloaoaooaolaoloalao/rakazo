@@ -15,7 +15,7 @@ import { writeSaved } from "@rakazo/core/query";
 import { formatBillingAmount } from "@rakazo/i18n/billing";
 import { botColors, botEyeColor, typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -28,7 +28,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BotAvatar } from "../components/bots/bot-avatar";
+import type { SymbolName } from "../components/billing/paywall-parts";
+import { LegalLink, PaywallCrew, PaywallFeatures } from "../components/billing/paywall-parts";
+import { StorePaywall } from "../components/billing/store-paywall";
 import { useOrganizationMenuAction } from "../components/inbox/organization-menu";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
@@ -36,7 +38,6 @@ import { NativeSegmentedControl } from "../components/native/native-segmented-co
 import { NativeSymbol } from "../components/native/native-symbol";
 import { useAccountDeletion } from "../components/settings/account-deletion";
 import { errorText } from "../lib/api/user-error";
-import { translucentColor } from "../lib/appearance/color";
 import { signOut } from "../lib/auth/api-auth";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
 import type { Plan } from "../lib/billing/billing";
@@ -54,7 +55,6 @@ import { useDateLocale } from "../lib/i18n/i18n";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../lib/layout/content-bottom-inset";
 import { useMobileTokens } from "../lib/native/native";
-import { openExternalUrl } from "../lib/platform/open-url";
 import { formRead, queryClient, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import {
@@ -62,23 +62,13 @@ import {
   organizationSwitchActions,
   useOrganizations,
 } from "../lib/spaces/organizations";
-import { showBilling } from "../lib/spark/product";
+import { showBilling, storeSubscriptionsEnabled } from "../lib/spark/product";
 import { sparkScreen } from "../lib/spark/spark-screen";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 type Amount = (typeof MODEL_CREDIT_AMOUNTS)[number];
-type SymbolName = ComponentProps<typeof NativeSymbol>["android"];
 
 const TERMS_URL = productTermsUrl();
-
-// Bots carry the app's only colour, so the paywall's colour is a small crew of them.
-const CREW = [
-  { color: botColors[4], shape: 1, size: 40 },
-  { color: botColors[0], shape: 3, size: 52 },
-  { color: botColors[1], shape: 0, size: 64 },
-  { color: botColors[3], shape: 2, size: 52 },
-  { color: botColors[6], shape: 4, size: 40 },
-];
 
 /**
  * The plan choice. Shown over the app until the organization can run bots, and from Billing
@@ -371,26 +361,6 @@ function Paywall() {
   // What the chosen plan bills each period, as the terms and trial timeline state it.
   const ownKeyPrice = yearly ? usd(yearly) : monthlyPrice;
   const creditPrice = usd(amount);
-  const features: { label: string; ios: string; android: SymbolName; color: string }[] = [
-    {
-      label: t`Bots with their own computer`,
-      ios: "desktopcomputer",
-      android: "desktop-outline",
-      color: botColors[2],
-    },
-    {
-      label: t`Routines that run while you're away`,
-      ios: "clock.arrow.circlepath",
-      android: "time-outline",
-      color: botColors[5],
-    },
-    {
-      label: t`Web, desktop and mobile apps`,
-      ios: "iphone",
-      android: "phone-portrait-outline",
-      color: botColors[0],
-    },
-  ];
   const cta =
     plan === "credits" || offer === "subscribe"
       ? t`Subscribe`
@@ -415,25 +385,7 @@ function Paywall() {
       {topBar}
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="never">
         <View style={styles.hero}>
-          <View
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={styles.crew}
-          >
-            {CREW.map((bot, index) => (
-              <View
-                key={bot.color}
-                style={[styles.crewBot, { zIndex: index === 2 ? 2 : index % 2 }]}
-              >
-                <BotAvatar
-                  color={`${bot.color}::shape_${bot.shape}`}
-                  size={bot.size}
-                  motion={index === 2 ? "live" : "static"}
-                />
-              </View>
-            ))}
-          </View>
+          <PaywallCrew />
           <Text accessibilityRole="header" style={[styles.title, { color: tokens.foreground }]}>
             {t`Put your bots to work`}
           </Text>
@@ -450,28 +402,7 @@ function Paywall() {
             </Text>
           ) : null}
         </View>
-        <View style={styles.features}>
-          {features.map((feature) => (
-            <View key={feature.label} style={styles.feature}>
-              <View
-                style={[
-                  styles.featureIcon,
-                  { backgroundColor: translucentColor(feature.color, 0.16) },
-                ]}
-              >
-                <NativeSymbol
-                  ios={feature.ios}
-                  android={feature.android}
-                  size={17}
-                  color={feature.color}
-                />
-              </View>
-              <Text style={[styles.featureLabel, { color: tokens.foreground }]}>
-                {feature.label}
-              </Text>
-            </View>
-          ))}
-        </View>
+        <PaywallFeatures />
         <View accessibilityRole="radiogroup" style={styles.plans}>
           <PlanCard
             selected={plan === "byok"}
@@ -727,15 +658,6 @@ function TimelineStep({
   );
 }
 
-function LegalLink({ label, url }: { label: string; url: string }) {
-  const tokens = useMobileTokens();
-  return (
-    <Pressable accessibilityRole="link" hitSlop={8} onPress={() => void openExternalUrl(url)}>
-      <Text style={[styles.legalLabel, { color: tokens.mutedForeground }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { alignItems: "center", justifyContent: "center" },
@@ -758,18 +680,6 @@ const styles = StyleSheet.create({
   hero: { alignItems: "center", gap: 16 },
   title: { fontSize: 30, lineHeight: 36, fontWeight: "600", textAlign: "center" },
   lead: { ...typeScale.body, textAlign: "center" },
-  features: { gap: 14 },
-  feature: { flexDirection: "row", alignItems: "center", gap: 12 },
-  crew: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", height: 68 },
-  crewBot: { marginHorizontal: -5 },
-  featureIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  featureLabel: { ...typeScale.body, flex: 1 },
   plans: { gap: 12 },
   plan: { borderRadius: 18, gap: 8 },
   planHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
@@ -806,11 +716,11 @@ const styles = StyleSheet.create({
   stickyFooter: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   terms: { ...typeScale.caption, textAlign: "center" },
   legal: { flexDirection: "row", justifyContent: "center", gap: 24 },
-  legalLabel: { ...typeScale.footnote, textDecorationLine: "underline" },
   failed: { alignItems: "center", gap: 14, paddingHorizontal: 32 },
   done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 32 },
 });
 
 export default function PaywallRoute() {
+  if (storeSubscriptionsEnabled()) return <StorePaywall />;
   return sparkScreen(showBilling(), <Paywall />);
 }

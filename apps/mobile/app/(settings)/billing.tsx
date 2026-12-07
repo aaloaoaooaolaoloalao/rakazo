@@ -21,6 +21,7 @@ import { computerUsageDetails, tierComputerDescription } from "@rakazo/i18n/comp
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Share, StyleSheet } from "react-native";
+import { StoreSubscriptionSettings } from "../../components/billing/store-subscription-settings";
 import {
   SettingsGroup,
   SettingsRow,
@@ -37,7 +38,7 @@ import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query"
 import { useScreenQuery } from "../../lib/query/screen-query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { openFromSettingsSheet } from "../../lib/settings/settings-sheet";
-import { showBilling } from "../../lib/spark/product";
+import { showBilling, storeSubscriptionsEnabled } from "../../lib/spark/product";
 import { sparkScreen } from "../../lib/spark/spark-screen";
 
 function BillingScreen() {
@@ -485,5 +486,6 @@ const styles = StyleSheet.create({
 });
 
 export default function BillingScreenRoute() {
+  if (storeSubscriptionsEnabled()) return <StoreSubscriptionSettings />;
   return sparkScreen(showBilling(), <BillingScreen />);
 }

@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 import { floatingHeaderOptions, glassHeaderOptions } from "../../components/native/glass-title";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { registerSettingsSheet, settingsSheetCloser } from "../../lib/settings/settings-sheet";
+import { storeSubscriptionsEnabled } from "../../lib/spark/product";
 
 /** Settings pages share one stack, which the root layout presents as a sheet on iOS. */
 export default function SettingsLayout() {
@@ -94,7 +95,10 @@ export default function SettingsLayout() {
       <Stack.Screen name="model-picker" options={glassHeaderOptions(t`Model`)} />
       <Stack.Screen name="model-connection" options={glassHeaderOptions(t`Model`)} />
       <Stack.Screen name="model-settings" options={glassHeaderOptions(t`Model`)} />
-      <Stack.Screen name="billing" options={glassHeaderOptions(t`Billing`)} />
+      <Stack.Screen
+        name="billing"
+        options={glassHeaderOptions(storeSubscriptionsEnabled() ? t`Subscription` : t`Billing`)}
+      />
       <Stack.Screen
         name="computers"
         options={{

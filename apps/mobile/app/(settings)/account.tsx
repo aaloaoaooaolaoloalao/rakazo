@@ -56,6 +56,7 @@ import {
   showVoiceSettings,
   showWallet,
   sparkProductEnabled,
+  storeSubscriptionsEnabled,
 } from "../../lib/spark/product";
 import { confirmUnsentSendLoss } from "../../lib/thread/send/unsent-send-warning";
 
@@ -443,7 +444,9 @@ export default function Account() {
           ].map(settingsLink)}
         </SettingsGroup>
 
-        {showOrganizations() || (showBilling() && me?.billingEnabled) ? (
+        {showOrganizations() ||
+        (showBilling() && me?.billingEnabled) ||
+        storeSubscriptionsEnabled() ? (
           <SettingsGroup>
             {showOrganizations() && organizations ? (
               <OrganizationRowMenu
@@ -471,13 +474,19 @@ export default function Account() {
                   icon: { ios: "square.stack", android: "layers-outline" },
                 })
               : null}
-            {showBilling() && me?.billingEnabled
+            {storeSubscriptionsEnabled()
               ? settingsLink({
-                  title: t`Billing`,
+                  title: t`Subscription`,
                   href: "/billing",
                   icon: { ios: "creditcard", android: "card-outline" },
                 })
-              : null}
+              : showBilling() && me?.billingEnabled
+                ? settingsLink({
+                    title: t`Billing`,
+                    href: "/billing",
+                    icon: { ios: "creditcard", android: "card-outline" },
+                  })
+                : null}
           </SettingsGroup>
         ) : null}
 

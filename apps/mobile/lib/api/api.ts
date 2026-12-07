@@ -43,6 +43,7 @@ import {
   sessionSaveInProgress,
   snapshotSessionToken,
 } from "./session";
+import { noticeSubscriptionRequired } from "./subscription-required";
 import { errorText } from "./user-error";
 
 export const SPACE_KEY = "rakazo.space_id";
@@ -910,6 +911,7 @@ async function request(
       if (error?.code === ACCOUNT_RESTRICTED) {
         for (const listener of accountRestrictedListeners) listener();
       }
+      noticeSubscriptionRequired(error?.code);
       throw Object.assign(
         httpError(message, res, typeof error?.code === "string" ? error.code : undefined),
         { data: error?.data },

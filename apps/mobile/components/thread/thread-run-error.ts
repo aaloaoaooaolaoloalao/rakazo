@@ -1,5 +1,6 @@
+import { useLingui } from "@lingui/react/macro";
 import { computerHoursOut } from "@rakazo/contracts";
-import { canRetryRun } from "@rakazo/core";
+import { canRetryRun, SUBSCRIPTION_REQUIRED_ERROR } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { errorText } from "../../lib/api/user-error";
 import { computerHoursOutCopy, runErrorActionLabel } from "../../lib/cards/run-error-presentation";
 import { openModelSettings } from "../../lib/models/model-settings";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
-import { showBilling, showModelSettings } from "../../lib/spark/product";
+import { showBilling, showModelSettings, storeSubscriptionsEnabled } from "../../lib/spark/product";
 import { useRunError } from "../cards/run-error-sheet";
 
 /** The chat's failed run: its error, the recovery action, retry, and whether its details are open. */
@@ -22,6 +23,7 @@ export function useThreadRunError(
     isCurrentTarget: (botId?: string, groupId?: string) => boolean;
   },
 ) {
+  const { t } = useLingui();
   const { botId } = thread;
   const router = useRouter();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -56,19 +58,32 @@ export function useThreadRunError(
       ? runErrorActionLabel(normalizedRunError)
       : null;
   const runBotId = run?.botId ?? botId;
-  const runErrorAction = label
+  // The store subscription is bought on the paywall, which reads the plan from the store.
+  const subscribe = storeSubscriptionsEnabled() && runError === SUBSCRIPTION_REQUIRED_ERROR;
+  const runErrorAction = subscribe
     ? {
-        label,
+        label: t`Subscribe`,
         onPress: () => {
           setDetailsOpen(false);
-          if (needsPlan) router.push("/billing");
-          else if (normalizedRunError?.recovery === "model" && runBotId)
-            router.push({ pathname: "/bot-settings", params: { botId: runBotId, focus: "model" } });
-          // Without a bot to change, the model settings pick the default model instead.
-          else openModelSettings();
+          router.push("/paywall");
         },
       }
-    : null;
+    : label
+      ? {
+          label,
+          onPress: () => {
+            setDetailsOpen(false);
+            if (needsPlan) router.push("/billing");
+            else if (normalizedRunError?.recovery === "model" && runBotId)
+              router.push({
+                pathname: "/bot-settings",
+                params: { botId: runBotId, focus: "model" },
+              });
+            // Without a bot to change, the model settings pick the default model instead.
+            else openModelSettings();
+          },
+        }
+      : null;
   const retrySave = useSave({
     save: (input: { botId?: string; groupId?: string; runId: string }, send) =>
       send("threads/retry", {

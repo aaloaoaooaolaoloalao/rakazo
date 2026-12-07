@@ -15,6 +15,7 @@ import {
   showWallet,
   showWidgets,
   sparkProductEnabled,
+  storeSubscriptionKey,
 } from "./product";
 
 afterEach(() => {
@@ -67,5 +68,20 @@ describe("Spark product surface", () => {
     expect(showSpendingLimits()).toBe(true);
     expect(showLabs()).toBe(true);
     expect(showMeetings()).toBe(true);
+  });
+
+  it("sells subscriptions in the app only from the Spark iOS build with a store key", () => {
+    vi.stubEnv("EXPO_PUBLIC_SPARK", "1");
+    vi.stubEnv("EXPO_OS", "ios");
+    vi.stubEnv("EXPO_PUBLIC_REVENUECAT_IOS_KEY", " test_key ");
+    expect(storeSubscriptionKey()).toBe("test_key");
+    vi.stubEnv("EXPO_OS", "android");
+    expect(storeSubscriptionKey()).toBeNull();
+    vi.stubEnv("EXPO_OS", "ios");
+    vi.stubEnv("EXPO_PUBLIC_SPARK", undefined);
+    expect(storeSubscriptionKey()).toBeNull();
+    vi.stubEnv("EXPO_PUBLIC_SPARK", "1");
+    vi.stubEnv("EXPO_PUBLIC_REVENUECAT_IOS_KEY", "");
+    expect(storeSubscriptionKey()).toBeNull();
   });
 });

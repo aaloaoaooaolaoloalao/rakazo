@@ -29,6 +29,7 @@ import { KeyboardAvoidingView, KeyboardProvider } from "react-native-keyboard-co
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RestrictionGate } from "../components/announcements/restriction-gate";
+import { SubscriptionGate } from "../components/billing/subscription-gate";
 import { CallCard } from "../components/calls/CallCard";
 import { IncomingCall } from "../components/calls/IncomingCall";
 import { VoicePlayerBar } from "../components/calls/voice-player-bar";
@@ -686,6 +687,7 @@ function LayoutContent() {
               <MessageActionSheetHost />
               <IncomingCall />
               <RestrictionGate enabled={!["/sign-in"].includes(pathname)} />
+              <SubscriptionGate enabled={pathname !== "/sign-in"} />
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

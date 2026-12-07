@@ -74,3 +74,17 @@ export function showActivity(): boolean {
 function sparkShown(hidden: boolean): boolean {
   return !(sparkProductEnabled() && hidden);
 }
+
+/**
+ * The app store SDK key for in-app subscriptions, or null when this build sells none: only the
+ * Spark iOS build with a key does. Written as literal `process.env` reads so Metro inlines them.
+ */
+export function storeSubscriptionKey(): string | null {
+  if (!sparkProductEnabled() || process.env.EXPO_OS !== "ios") return null;
+  return process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY?.trim() || null;
+}
+
+/** Whether subscriptions are bought in the app, replacing the web billing screens. */
+export function storeSubscriptionsEnabled(): boolean {
+  return storeSubscriptionKey() !== null;
+}

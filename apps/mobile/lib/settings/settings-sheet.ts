@@ -9,6 +9,7 @@ import {
   showSpendingLimits,
   showVoiceSettings,
   showWallet,
+  storeSubscriptionsEnabled,
 } from "../spark/product";
 
 // On iOS a screen opened on the root stack while the settings sheet is open is presented as a
@@ -121,7 +122,7 @@ function showSettingsScreen(screen: string): boolean {
     case "voice":
       return showVoiceSettings();
     case "billing":
-      return showBilling();
+      return showBilling() || storeSubscriptionsEnabled();
     case "wallet":
       return showWallet();
     case "spending-limit":
@@ -141,7 +142,7 @@ function showSettingsScreen(screen: string): boolean {
 }
 
 export function showSparkRoute(screen: string): boolean {
-  if (screen === "paywall") return showBilling();
+  if (screen === "paywall") return showBilling() || storeSubscriptionsEnabled();
   if (screen === "board") return showLabs();
   if (screen === "meetings" || screen === "meeting-calendar" || screen === "meeting-transcript")
     return showMeetings();
