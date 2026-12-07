@@ -11,6 +11,8 @@ export const INBOUND_DELIVERY_ROUTES = {
   "ALL /api/v1/messaging/webhook/:provider": "the platform's signature, checked by its adapter",
   "POST /api/v1/phone/webhook": "the platform's signature, checked by its adapter",
   "POST /api/v1/billing/webhook": "the billing provider's signature, checked by its adapter",
+  "POST /api/v1/billing/store/webhook":
+    "the app store billing provider's shared secret, checked by its adapter",
 } as const satisfies Readonly<Record<string, string>>;
 
 /**

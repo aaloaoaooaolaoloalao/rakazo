@@ -2,8 +2,14 @@ import { ORPCError } from "@orpc/server";
 import type { CodexLiveCatalog } from "@rakazo/adapters";
 import { nativeCalendarDeviceDigest } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
-import { AttachmentValidationError, ClientError, MODEL_REQUIRED_SEND_ERROR } from "@rakazo/core";
+import {
+  AttachmentValidationError,
+  ClientError,
+  MODEL_REQUIRED_SEND_ERROR,
+  SubscriptionRequiredError,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
+import { hasActiveSubscription } from "@rakazo/db";
 import { assertTeachingSendAllowed } from "../bots/taught-skills.js";
 import type { RouterDeps } from "../router.js";
 import { botsRunOwnModels, modelSetup } from "../routes/shared.js";
@@ -33,6 +39,10 @@ export async function sendAsUser(
   startRoutines?: Parameters<typeof sendThreadMessage>[5],
   nativeSessionId?: string,
 ) {
+  // Stopping work never needs a subscription.
+  if (!isStopMessage(input) && !(await hasActiveSubscription(deps.prisma, actor.userId))) {
+    throw new SubscriptionRequiredError();
+  }
   const setup = await modelSetup(deps, actor);
   const target = await resolveThreadTarget(deps.prisma, actor, input);
   // A bot with its own runnable model needs no main model, and stopping work needs none.
