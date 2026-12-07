@@ -88,8 +88,11 @@ export async function restoreStoreSubscription(): Promise<StoreSubscription | nu
   return storeSubscription(await store.restorePurchases());
 }
 
+/** The store's customer center (change, cancel, refund, restore); resolves once it closes. */
 export async function manageStoreSubscription(): Promise<void> {
-  await (await purchases()).showManageSubscriptions();
+  await signedInPurchases();
+  const { default: storeUi } = await import("react-native-purchases-ui");
+  await storeUi.presentCustomerCenter();
 }
 
 // Another account signing in on this device must not inherit the previous one's purchases.
