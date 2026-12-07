@@ -83,6 +83,7 @@ export default function SignIn() {
   const { mode: requestedMode } = useLocalSearchParams<{ mode?: string | string[] }>();
   const [mode, setMode] = useState<AuthMode>(() => initialAuthMode(requestedMode));
   const [name, setName] = useState("");
+  const [agentColor, setAgentColor] = useState<string>(botColors[4]);
   const [email, setEmail] = useState("");
   const [emailBlurred, setEmailBlurred] = useState(false);
   const [warnedEmail, setWarnedEmail] = useState<string | null>(null);
@@ -122,13 +123,15 @@ export default function SignIn() {
     setEmailStep(false);
   }, [apiBase]);
 
-  // The name given during onboarding fills the sign-up form, so nobody types it twice.
+  // The name and agent color chosen during onboarding carry into the sign-up form.
   useEffect(() => {
     if (!spark) return;
     let active = true;
     void loadOnboardingDraft().then((draft) => {
-      const saved = draft?.answers.name.trim();
-      if (active && saved) setName((current) => current || saved);
+      if (!active || !draft) return;
+      const saved = draft.answers.name.trim();
+      if (saved) setName((current) => current || saved);
+      setAgentColor(draft.color);
     });
     return () => {
       active = false;
@@ -501,7 +504,7 @@ export default function SignIn() {
                   <View style={{ alignItems: "center", marginBottom: 12 }}>
                     <SparkMorphAvatar
                       shape="blob"
-                      color={botColors[4]}
+                      color={agentColor}
                       size={88}
                       watching={watching}
                     />
