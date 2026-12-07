@@ -155,12 +155,17 @@ export class RevenueCatSubscriptionProvider implements StoreSubscriptionProvider
         },
       },
     );
-    const json: unknown = await readBoundedJsonResponse(response, MAX_RESPONSE_BYTES).catch(
-      () => undefined,
-    );
     // The status alone: the body can carry the subscriber's details.
-    if (!response.ok) throw new Error(`RevenueCat subscriber lookup failed (${response.status})`);
-    const { subscriber } = subscriberSchema.parse(json);
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`RevenueCat subscriber lookup failed (${response.status})`);
+    }
+    const parsed = subscriberSchema.safeParse(
+      await readBoundedJsonResponse(response, MAX_RESPONSE_BYTES),
+    );
+    // The schema error would quote the subscriber's fields.
+    if (!parsed.success) throw new Error("RevenueCat returned an unexpected subscriber shape");
+    const { subscriber } = parsed.data;
     const entitlement = subscriber.entitlements[this.entitlementId];
     if (!entitlement) return null;
     const productId = entitlement.product_identifier;

@@ -1,4 +1,5 @@
 import type { StoreSubscriptionProvider } from "@rakazo/adapter-kit";
+import { RevenueCatSubscriptionProvider, revenueCatConfigFromEnv } from "@rakazo/adapters";
 import type { PrismaClient } from "@rakazo/db";
 import {
   billingWebhookEventApplied,
@@ -12,6 +13,25 @@ import { readBoundedBody } from "../http/http-body.js";
 
 export const STORE_SUBSCRIPTION_WEBHOOK_PATH = "/api/v1/billing/store/webhook";
 const MAX_BODY_BYTES = 256 * 1024;
+
+/**
+ * Mounts the webhook when app store subscriptions are configured. Web billing keeps its customer
+ * on the same per-organization billing account, so the two cannot run together.
+ */
+export function mountConfiguredStoreSubscriptions(
+  app: Hono,
+  deps: { prisma: PrismaClient; webBilling: boolean },
+): void {
+  const config = revenueCatConfigFromEnv();
+  if (!config) return;
+  if (deps.webBilling) {
+    throw new Error("Configure web billing or app store subscriptions, not both");
+  }
+  mountStoreSubscriptionWebhook(app, {
+    prisma: deps.prisma,
+    provider: new RevenueCatSubscriptionProvider(config),
+  });
+}
 
 /**
  * App store subscription changes. The delivery only names subscribers: each is re-read from the

@@ -46,6 +46,7 @@ import {
   createTicketChangeNotifier,
   drainRuns,
   GraphileJobPublisher,
+  scheduleComposioAccountPurge,
   InMemoryJobQueue,
   InMemoryRealtimeFanout,
   machineCleanupRecords,
@@ -55,16 +56,13 @@ import {
   PiOAuthLogins,
   PostgresRealtimeFanout,
   piSessionsRoot,
-  RevenueCatSubscriptionProvider,
   RUN_DRAIN_MS,
   RunJobPublisher,
   RunStarter,
   resolveDeploymentModel,
-  revenueCatConfigFromEnv,
   ScriptedAgentRuntime,
   SpaceMemoryProviderResolver,
   StripeBillingProvider,
-  scheduleComposioAccountPurge,
   startServerFoundation,
   stripeBillingConfigFromEnv,
   UserDeviceHub,
@@ -122,7 +120,7 @@ import { isTrustedOrigin, mobileAuthOrigins } from "./auth/trusted-origins.js";
 import { mountUserDeviceRoutes } from "./auth/user-devices.js";
 import { createBillingService } from "./billing/billing.js";
 import { mountBillingRoutes } from "./billing/billing-webhook.js";
-import { mountStoreSubscriptionWebhook } from "./billing/store-subscription-webhook.js";
+import { mountConfiguredStoreSubscriptions } from "./billing/store-subscription-webhook.js";
 import { mountBotAccess, prepareMcpAuthorization } from "./bot-access/public-api-routes.js";
 import { createSpeechSummarizer } from "./calls/speech-summary.js";
 import { mountVoiceHttpRoutes } from "./calls/voice.js";
@@ -377,11 +375,6 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
   const billingProvider: BillingProvider | undefined =
     billingOverride ??
     (stripeBilling ? new StripeBillingProvider(stripeBilling) : localBillingEmulator);
-  const storeSubscriptionConfig = revenueCatConfigFromEnv();
-  // Both keep their customer on the one billing account an organization has.
-  if (storeSubscriptionConfig && (stripeBilling || billingOverride)) {
-    throw new Error("Configure web billing or app store subscriptions, not both");
-  }
   // One instance: chat runs submit videos and, in single-process mode, background polls finish them.
   const mediaGeneration = createMediaGenerationProvider();
   const billing = billingProvider
@@ -991,12 +984,10 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         ),
     });
   }
-  if (storeSubscriptionConfig) {
-    mountStoreSubscriptionWebhook(app, {
-      prisma,
-      provider: new RevenueCatSubscriptionProvider(storeSubscriptionConfig),
-    });
-  }
+  mountConfiguredStoreSubscriptions(app, {
+    prisma,
+    webBilling: Boolean(stripeBilling || billingOverride),
+  });
   if (billing && billingProvider) {
     mountBillingRoutes(app, {
       billing,
