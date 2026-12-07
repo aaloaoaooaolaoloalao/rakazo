@@ -25,6 +25,8 @@ describe.skipIf(!databaseUrl)("raw routes", () => {
   beforeAll(async () => {
     dataDir = await mkdtemp(join(tmpdir(), "rakazo-raw-routes-"));
     stubMeetingEnv();
+    vi.stubEnv("REVENUECAT_SECRET_API_KEY", "raw-routes-store-api-key");
+    vi.stubEnv("REVENUECAT_WEBHOOK_SECRET", "raw-routes-store-webhook-secret");
     // Every optional feature that mounts a raw route is switched on.
     handles = await createApp({
       databaseUrl: databaseUrl!,

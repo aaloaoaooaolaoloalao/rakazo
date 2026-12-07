@@ -1,5 +1,5 @@
 import type { configuredMeetingMedia } from "@rakazo/adapters/meeting-media";
-import { memberHasModelAccess, runAsSystem, runAsTenant } from "@rakazo/db";
+import { hasActiveSubscription, memberHasModelAccess, runAsSystem, runAsTenant } from "@rakazo/db";
 import { createMeetingMedia, meetingVoiceReady } from "./meeting-media.js";
 
 type MediaDeps = Parameters<typeof createMeetingMedia>[0];
@@ -17,6 +17,7 @@ export function appMeetingMedia(
     ...deps,
     ...config,
     voiceReady: async ({ actor, botId }, signal) =>
+      (await hasActiveSubscription(prisma, actor.userId)) &&
       (!deps.billingEnabled ||
         (await runAsTenant(actor, () => memberHasModelAccess(prisma, actor)))) &&
       (await meetingVoiceReady(deps, actor, botId, signal)),

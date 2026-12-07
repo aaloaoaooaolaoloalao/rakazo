@@ -13,6 +13,7 @@ import {
   assertLeaseHeld,
   assertSpaceNotPaused,
   canPageRequestRevision,
+  hasActiveSubscription,
   lockPage,
   memberHasModelAccess,
   pageRevisionBotSelect,
@@ -279,6 +280,7 @@ async function generateDraft(
   authorized: (model: AgentRunRequest["model"]) => Promise<boolean>,
 ) {
   const signal = deadlineSignal(MODEL_TIMEOUT, parentSignal);
+  if (!(await hasActiveSubscription(deps.prisma, scope.userId))) return;
   if (
     (await modelCreditBillingEnabled({ prisma: deps.prisma })) &&
     !(await memberHasModelAccess(deps.prisma, scope))

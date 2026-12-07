@@ -22,6 +22,7 @@ export * from "./billing/model-credits.js";
 export * from "./billing/provider-transactions.js";
 export * from "./billing/sandbox-allowance.js";
 export * from "./billing/spending.js";
+export * from "./billing/store-subscriptions.js";
 export * from "./billing/usage.js";
 export * from "./bots/approval-settings.js";
 export * from "./bots/bot-email-address.js";

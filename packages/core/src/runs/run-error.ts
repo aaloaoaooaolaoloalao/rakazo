@@ -10,6 +10,7 @@ import {
   isComputerDailyLimitError,
   providerQuotaResetAt,
 } from "@rakazo/contracts";
+import { SUBSCRIPTION_REQUIRED_ERROR } from "../billing/subscription-gate.js";
 import { stuckWorkStatusMessages } from "./stuck-work.js";
 
 export const MISSING_TOOL_FINAL_RESPONSE_ERROR =
@@ -149,6 +150,7 @@ const APP_RUN_ERRORS = new Set([
   ...MODEL_OUTPUT_RUN_ERRORS,
   ...MODEL_CONNECTION_RUN_ERRORS,
   MODEL_ACCESS_REQUIRED_RUN_ERROR,
+  SUBSCRIPTION_REQUIRED_ERROR,
   MODEL_CREDIT_CAP_REACHED_ERROR,
   COMPUTER_RATE_LIMIT_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,

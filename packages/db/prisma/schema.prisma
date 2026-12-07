@@ -816,6 +816,15 @@ model Referral {
   @@map("referrals")
 }
 
+/// A billing webhook event already applied, so a redelivery of it does nothing. Recorded only after
+/// the subscriber it named was synced, so a delivery that failed is applied on its retry.
+model BillingWebhookEvent {
+  eventId   String   @id
+  createdAt DateTime @default(now())
+
+  @@map("billing_webhook_events")
+}
+
 /// A plan payment reported to the partner program, so each is reported, and refunded, once.
 /// Kept by billing customer, not organization: a refund after the account is deleted must still
 /// withdraw the commission.

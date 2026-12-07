@@ -31,6 +31,7 @@ export * from "./avatars/spark-dot-geometry.js";
 export * from "./avatars/spark-notification-avatar.js";
 export * from "./billing/spending.js";
 export * from "./billing/subscription.js";
+export * from "./billing/subscription-gate.js";
 export * from "./bots/bot-chat-route.js";
 export * from "./bots/bot-look.js";
 export * from "./bots/bot-mentions.js";
