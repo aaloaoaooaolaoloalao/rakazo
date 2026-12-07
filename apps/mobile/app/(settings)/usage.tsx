@@ -1,7 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { UsageBreakdownPoint } from "@rakazo/contracts";
-import { formatTimeUntil } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,6 +8,7 @@ import { SettingsGroup, SettingsRow } from "../../components/settings/settings-g
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
+import { useTimeUntil } from "../../lib/i18n/time-until";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { accountRpcQuery } from "../../lib/query/query";
@@ -17,6 +17,19 @@ import { useScreenQuery } from "../../lib/query/screen-query";
 type Allowance = { used: number; limit: number | null; resetsAt: string };
 
 const CHART_HEIGHT = 96;
+
+type TokenCounts = {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  totalTokens?: number | null;
+};
+
+/** Some providers report no total, so count input and output, as the daily allowance does. */
+function tokensOf({ inputTokens, outputTokens, totalTokens }: TokenCounts) {
+  if (totalTokens != null) return totalTokens;
+  if (inputTokens == null && outputTokens == null) return null;
+  return (inputTokens ?? 0) + (outputTokens ?? 0);
+}
 
 /** What is left of the token allowance, the last week day by day, and the account's totals. */
 export default function UsageScreen() {
@@ -33,6 +46,7 @@ export default function UsageScreen() {
   const compact = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
   const error = limits.error ?? summary.error;
   const loading = !limits.data && !summary.data && !error;
+  const allTimeTokens = summary.data ? tokensOf(summary.data) : null;
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -68,7 +82,7 @@ export default function UsageScreen() {
           <View style={styles.card}>
             <Text style={styles.cardLabel}>{t`Last 7 days`}</Text>
             <Text style={styles.cardValue}>
-              {t`${ph({ tokens: count.format(week.data.totals.totalTokens ?? 0) })} tokens`}
+              {t`${ph({ tokens: count.format(tokensOf(week.data.totals) ?? 0) })} tokens`}
             </Text>
             <DayBars points={week.data.overTime} locale={locale} compact={compact} />
           </View>
@@ -80,9 +94,7 @@ export default function UsageScreen() {
             <SettingsRow
               accessible
               title={t`Tokens`}
-              value={
-                summary.data.totalTokens == null ? "—" : count.format(summary.data.totalTokens)
-              }
+              value={allTimeTokens == null ? "—" : count.format(allTimeTokens)}
             />
           </SettingsGroup>
         ) : null}
@@ -103,12 +115,12 @@ function AllowanceMeter({
   format: Intl.NumberFormat;
 }) {
   const { t } = useLingui();
-  const locale = dateLocaleForUi(useUiLocale());
+  const timeUntil = useTimeUntil();
   const styles = useThemedStyles(createStyles);
   const { used, limit } = allowance;
   const left = limit == null ? null : Math.max(0, limit - used);
   const share = limit ? Math.min(1, used / limit) : 0;
-  const reset = formatTimeUntil(allowance.resetsAt, locale);
+  const reset = timeUntil(allowance.resetsAt);
   const value = left == null ? format.format(used) : format.format(left);
   const of = limit == null ? t`used` : t`of ${ph({ limit: format.format(limit) })}`;
 
@@ -155,14 +167,14 @@ function DayBars({
   const styles = useThemedStyles(createStyles);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" });
   const longDay = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
-  const highest = Math.max(1, ...points.map((point) => point.totalTokens ?? 0));
+  const highest = Math.max(1, ...points.map((point) => tokensOf(point) ?? 0));
   const last = points.length - 1;
 
   return (
     <View style={styles.bars}>
       {points.map((point, index) => {
         const day = new Date(`${point.date}T00:00:00Z`);
-        const tokens = point.totalTokens ?? 0;
+        const tokens = tokensOf(point) ?? 0;
         // An empty day keeps a sliver, so the week still reads as seven days.
         const height = Math.max(3, (tokens / highest) * CHART_HEIGHT);
         return (
