@@ -50,13 +50,13 @@ export const accountDeleteCommand: AdminCommand = {
           text: `Add --confirm to permanently delete the account for ${user.email} (${user.id}).`,
           json: { userId: user.id, deleted: false },
         };
-      await deleteAccount(context, user.id);
+      await deleteOperatorAccount(context, user.id);
       return { text: "Account deleted.", json: { userId: user.id, deleted: true } };
     };
   },
 };
 
-async function deleteAccount(
+export async function deleteOperatorAccount(
   { env, pool, prisma, secrets, useJobs }: AdminContext,
   userId: string,
 ) {
