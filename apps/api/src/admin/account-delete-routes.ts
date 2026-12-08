@@ -1,4 +1,4 @@
-import type { JobPublisher, SecretStore } from "@rakazo/adapter-kit";
+import type { JobPublisher, SecretStore, TransactionalEmailProvider } from "@rakazo/adapter-kit";
 import type { Pool, PrismaClient } from "@rakazo/db";
 import {
   assertNoOwnedOrganizationWithMembers,
@@ -15,6 +15,7 @@ import { throttleKey, windowCounter } from "../http/window-counter.js";
 import { deleteOperatorAccount } from "../cli/admin/account-delete.js";
 import type { AdminContext } from "../cli/admin/admin-command.js";
 import { AdminCommandError } from "../cli/admin/admin-command.js";
+import { sendAccountDeletionNotifyEmail } from "./account-deletion-notify-email.js";
 import { readAccountDeleteAdminToken, readAdminAllowedIps } from "./account-delete-token.js";
 
 const PATH = "/api/admin/accounts/delete";
@@ -28,6 +29,8 @@ const DeleteInput = z.object({
   userId: z.string().trim().min(1).max(64),
   email: z.email().trim().max(320),
   confirm: z.literal(true),
+  reason: z.string().max(1000).optional(),
+  notifyEmail: z.boolean().optional(),
 });
 
 type AuditResult =
@@ -41,7 +44,8 @@ type AuditResult =
   | "target_mismatch"
   | "not_found"
   | "org_has_members"
-  | "refused";
+  | "refused"
+  | "deleted_notify_failed";
 
 function requestIsHttps(c: Context): boolean {
   const forwarded = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
@@ -78,6 +82,8 @@ export function accountDeleteAdminRoutes(deps: {
   pool: Pool;
   clientIp: (c: Context) => string | undefined;
   useJobs?: AdminContext["useJobs"];
+  email?: TransactionalEmailProvider;
+  onEmailError?: (error: unknown) => void;
   token?: string;
   allowedIps?: Set<string>;
   now?: () => number;
@@ -147,7 +153,7 @@ export function accountDeleteAdminRoutes(deps: {
       return c.json({ error: "bad_request" }, 400, { "cache-control": "no-store" });
     }
 
-    const { userId, email } = parsed.data;
+    const { userId, email, reason, notifyEmail } = parsed.data;
     const user = await deps.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true },
@@ -166,6 +172,8 @@ export function accountDeleteAdminRoutes(deps: {
       }
       throw error;
     }
+
+    const notifyAddress = user.email;
 
     try {
       await deleteOperatorAccount(
@@ -189,8 +197,24 @@ export function accountDeleteAdminRoutes(deps: {
       throw error;
     }
 
-    audit(ip, userId, "deleted");
-    return c.json({ ok: true, deletedUserId: userId }, 200, { "cache-control": "no-store" });
+    let emailSent: boolean | undefined;
+    if (notifyEmail) {
+      emailSent = await sendAccountDeletionNotifyEmail({
+        email: deps.email,
+        onEmailError: deps.onEmailError,
+        to: notifyAddress,
+        reason,
+      });
+      audit(ip, userId, emailSent ? "deleted" : "deleted_notify_failed");
+    } else {
+      audit(ip, userId, "deleted");
+    }
+
+    return c.json(
+      { ok: true, deletedUserId: userId, ...(notifyEmail ? { emailSent } : {}) },
+      200,
+      { "cache-control": "no-store" },
+    );
   });
 
   return app;

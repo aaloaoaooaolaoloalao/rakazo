@@ -875,6 +875,8 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         env,
         pool: jobPool,
         clientIp: requestClientIp,
+        email,
+        onEmailError,
       }),
     );
   }
