@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { formatBillingDate } from "@rakazo/i18n/billing";
 import { useRouter } from "expo-router";
-import { Alert, ScrollView, StyleSheet } from "react-native";
+import { useState } from "react";
+import { Alert, Modal, ScrollView, StyleSheet } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import {
+  loadStoreCustomerCenter,
   loadStoreSubscription,
-  manageStoreSubscription,
   restoreStoreSubscription,
 } from "../../lib/billing/store-purchases";
 import { useDateLocale } from "../../lib/i18n/i18n";
@@ -30,9 +31,17 @@ export function StoreSubscriptionSettings() {
   const subscription = query.data ?? null;
   const active = subscription?.active === true;
 
+  const [CustomerCenter, setCustomerCenter] = useState<Awaited<
+    ReturnType<typeof loadStoreCustomerCenter>
+  > | null>(null);
+  const closeCustomerCenter = () => {
+    setCustomerCenter(null);
+    void query.refetch();
+  };
   const manage = useSave({
-    save: () => manageStoreSubscription(),
-    onSaved: () => void query.refetch(),
+    save: () => loadStoreCustomerCenter(),
+    // A component is a function, which a bare state setter would call as an updater.
+    onSaved: (view) => setCustomerCenter(() => view),
     onFailed: (error) => Alert.alert(errorText(error)),
   });
   const restore = useSave({
@@ -90,6 +99,15 @@ export function StoreSubscriptionSettings() {
           onPress={() => restore.run()}
         />
       </SettingsGroup>
+      {CustomerCenter ? (
+        <Modal
+          animationType="slide"
+          presentationStyle="pageSheet"
+          onRequestClose={closeCustomerCenter}
+        >
+          <CustomerCenter style={styles.customerCenter} onDismiss={closeCustomerCenter} />
+        </Modal>
+      ) : null}
     </ScrollView>
   );
 }
@@ -97,4 +115,5 @@ export function StoreSubscriptionSettings() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   compactContent: { paddingHorizontal: 8 },
+  customerCenter: { flex: 1 },
 });

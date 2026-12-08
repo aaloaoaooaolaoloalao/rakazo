@@ -11,12 +11,16 @@ type Sdk = typeof Purchases;
 
 let sdk: Promise<Sdk> | undefined;
 
-/** Configured once, on first use; deferred so builds without the native module still start. */
-function purchases(): Promise<Sdk> {
+/**
+ * Configured once, on first use; deferred so builds without the native module still start.
+ * Configuring as the user avoids creating an anonymous store customer first.
+ */
+function purchases(appUserID: string): Promise<Sdk> {
   const apiKey = storeSubscriptionKey();
   if (!apiKey) return Promise.reject(new Error(t`Subscriptions are not available.`));
-  sdk ??= import("react-native-purchases").then((module) => {
-    module.default.configure({ apiKey });
+  sdk ??= import("react-native-purchases").then(async (module) => {
+    await module.default.setLogLevel(module.LOG_LEVEL.WARN);
+    module.default.configure({ apiKey, appUserID });
     return module.default;
   });
   void sdk.catch(() => {
@@ -30,9 +34,9 @@ function purchases(): Promise<Sdk> {
  * but never reach this account, so anything that buys or restores goes through here.
  */
 async function signedInPurchases(): Promise<Sdk> {
-  const store = await purchases();
   const generation = currentSessionGeneration();
   const { userId } = await verifiedScope();
+  const store = await purchases(userId);
   await store.logIn(userId);
   if (generation !== currentSessionGeneration() || (await store.getAppUserID()) !== userId) {
     throw new Error(t`Something went wrong. Try again.`);
@@ -88,11 +92,15 @@ export async function restoreStoreSubscription(): Promise<StoreSubscription | nu
   return storeSubscription(await store.restorePurchases());
 }
 
-/** The store's customer center (change, cancel, refund, restore); resolves once it closes. */
-export async function manageStoreSubscription(): Promise<void> {
+/**
+ * The store's customer center (change, cancel, refund, restore), for the caller to show in its own
+ * modal. The SDK's `presentCustomerCenter` presents from the root controller, so over an open
+ * sheet iOS ignores it and its promise never resolves.
+ */
+export async function loadStoreCustomerCenter() {
   await signedInPurchases();
   const { default: storeUi } = await import("react-native-purchases-ui");
-  await storeUi.presentCustomerCenter();
+  return storeUi.CustomerCenterView;
 }
 
 // Another account signing in on this device must not inherit the previous one's purchases.
