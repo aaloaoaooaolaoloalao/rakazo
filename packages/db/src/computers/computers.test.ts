@@ -294,6 +294,11 @@ describe("resolveMaxComputersPerUser", () => {
     expect(resolveMaxComputersPerUser("  ")).toBe(0);
   });
 
+  it("gives each person one computer on SparkAI, whatever is configured", () => {
+    for (const value of [undefined, "0", "3"])
+      expect(resolveMaxComputersPerUser(value, { SPARK: "1" })).toBe(1);
+  });
+
   it("accepts positive integers and rejects anything else", () => {
     expect(resolveMaxComputersPerUser("3")).toBe(3);
     for (const value of ["-1", "1.5", "not-a-number"])
