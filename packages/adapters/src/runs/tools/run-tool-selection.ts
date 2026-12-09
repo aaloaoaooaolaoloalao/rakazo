@@ -8,6 +8,7 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   isBackgroundRunTrigger,
   isOwnerStartedRun,
+  sparkProductEnabled,
 } from "@rakazo/core";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { PHONE_APP_USAGE_TOOL } from "../../devices/tools/phone-app-usage.tool-definition.js";
@@ -239,6 +240,8 @@ export function selectBuiltinToolsForRun(options: {
         (Boolean(options.fleetManagement) &&
           (ownerStartedRun || approvalCardExpires(options.trigger)))) &&
       (ownerStartedRun || (tool.name !== "update_preferences" && tool.name !== "feedback")) &&
+      // SparkAI keeps each person to their own Space.
+      (!sparkProductEnabled() || tool.name !== "create_space") &&
       (options.paymentWalletEnabled || !PURCHASE_TOOL_NAMES.has(tool.name)) &&
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&

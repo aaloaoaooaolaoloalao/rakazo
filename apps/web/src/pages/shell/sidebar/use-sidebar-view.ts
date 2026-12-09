@@ -7,6 +7,7 @@ import {
   readBotsSidebarCollapsed,
   writeBotsSidebarCollapsed,
 } from "../../../lib/preferences/bots-sidebar-pref";
+import { showOrganizations } from "../../../product-ui";
 import type { SnoozedChat } from "./snoozed-chats";
 import { countUnreadChats, sidebarGroupsForSpaces } from "./space-sidebar";
 
@@ -79,6 +80,7 @@ export function useSidebarView({
         mini ? "" : searchQuery,
         { pinned: t`Pinned`, unassigned: t`Unassigned` },
         now,
+        !showOrganizations(),
       ),
     [sidebarSpaces, searchQuery, mini, t, now],
   );

@@ -66,6 +66,16 @@ const bot: MobileBot = {
 };
 
 describe("spaceInboxItems", () => {
+  it("leaves out Space headings when Spaces are hidden, except on an empty Space", () => {
+    const work = space({ bots: [bot] });
+    const empty = space({ id: "space-empty", name: "Empty" });
+    expect(
+      spaceInboxItems([work, empty], new Set<string>(), undefined, Date.now(), false)
+        .filter((item) => item.type === "heading")
+        .map((item) => item.key),
+    ).toEqual(["space-empty"]);
+  });
+
   it("keeps the heading that marks guests on a lone default Space", () => {
     const lone = space({ isDefault: true, bots: [bot] });
     expect(spaceInboxItems([lone]).some((item) => item.type === "heading")).toBe(false);

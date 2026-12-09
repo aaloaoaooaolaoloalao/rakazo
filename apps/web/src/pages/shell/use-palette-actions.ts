@@ -17,6 +17,7 @@ import { computersAreUnavailable } from "../../lib/computers/computer-sandbox";
 import { desktopBridge } from "../../lib/platform/desktop";
 import type { AppearancePreference } from "../../lib/preferences/ui-appearance";
 import { getUiAppearancePreference, setUiAppearance } from "../../lib/preferences/ui-appearance";
+import { showOrganizations } from "../../product-ui";
 import { useSettingsNavItems } from "../settings/settings-nav";
 import type { CommandPaletteAction } from "./command-palette";
 import type { SettingsSection, ShellOverlay } from "./shell-overlay-url";
@@ -63,12 +64,16 @@ export function usePaletteActions({
       icon: Users,
       onSelect: onNewGroup,
     },
-    {
-      id: "new-space",
-      label: t`New private space`,
-      icon: Lock,
-      onSelect: onNewSpace,
-    },
+    ...(showOrganizations()
+      ? [
+          {
+            id: "new-space",
+            label: t`New private space`,
+            icon: Lock,
+            onSelect: onNewSpace,
+          },
+        ]
+      : []),
     {
       id: "integrations",
       label: t`Connect apps`,

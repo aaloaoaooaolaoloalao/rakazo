@@ -30,6 +30,22 @@ function space(
 }
 
 describe("sidebarGroupsForSpaces", () => {
+  it("lists chats under no Space heading or settings when Spaces are hidden", () => {
+    const groups = sidebarGroupsForSpaces(
+      [
+        space("space-1", "Personal", { canRename: true }),
+        space("space-2", "Clients", { bots: [] }),
+      ],
+      "",
+      undefined,
+      Date.now(),
+      true,
+    );
+    expect(groups.map((group) => [group.title, group.canOpenSpaceSettings])).toEqual([
+      [null, false],
+    ]);
+  });
+
   it("marks a Space with guests on its header, even when it is the only one", () => {
     const [header] = sidebarGroupsForSpaces(
       [{ ...space("space-1", "Clients"), hasGuests: true }],
