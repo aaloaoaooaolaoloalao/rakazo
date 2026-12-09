@@ -3,7 +3,6 @@ import { botColors, typeScale } from "@rakazo/ui-tokens";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { translucentColor } from "../../lib/appearance/color";
-import { FORM_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { useMobileTokens } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { BotAvatar } from "../bots/bot-avatar";
@@ -94,43 +93,32 @@ export function LegalLink({ label, url }: { label: string; url: string }) {
   );
 }
 
-/** The layout both paywalls share, so the store one reads as the same screen. */
-export const paywallStyles = StyleSheet.create({
-  screen: { flex: 1 },
-  center: { alignItems: "center", justifyContent: "center" },
-  topBar: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    paddingHorizontal: 20,
-  },
-  content: {
-    width: "100%",
-    maxWidth: FORM_COLUMN_WIDTH,
-    alignSelf: "center",
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 24,
-    gap: 28,
-  },
-  hero: { alignItems: "center", gap: 16 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: "600", textAlign: "center" },
-  lead: { ...typeScale.body, textAlign: "center" },
-  footer: {
-    gap: 10,
-    width: "100%",
-    maxWidth: FORM_COLUMN_WIDTH,
-    alignSelf: "center",
-    paddingHorizontal: 24,
-  },
-  stickyFooter: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
-  terms: { ...typeScale.caption, textAlign: "center" },
-  legal: { flexDirection: "row", justifyContent: "center", gap: 24 },
-  failed: { alignItems: "center", gap: 14, paddingHorizontal: 32 },
-  done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 32 },
-});
+/** The paywall's agent, large and alive, on a soft glow of its own colour. */
+export function PaywallAgent({ size = 112 }: { size?: number }) {
+  const color = botColors[0];
+  const glow = Math.round(size * 1.6);
+  return (
+    <View
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.agentGlow,
+        {
+          width: glow,
+          height: glow,
+          borderRadius: glow / 2,
+          backgroundColor: translucentColor(color, 0.14),
+        },
+      ]}
+    >
+      <BotAvatar color={`${color}::shape_2`} size={size} motion="live" />
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
+  agentGlow: { alignItems: "center", justifyContent: "center" },
   crew: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", height: 68 },
   crewBot: { marginHorizontal: -5 },
   features: { gap: 14 },

@@ -355,7 +355,18 @@ export default function Account() {
           {focus !== "usage" ? usageBlock : null}
           {focus !== "usage" ? creditsRow : null}
         </SettingsGroup>
-        {billingLink ? <SettingsGroup>{billingLink}</SettingsGroup> : null}
+        {billingLink ? (
+          <SettingsGroup>
+            {billingLink}
+            {__DEV__ && storeSubscriptionsEnabled()
+              ? settingsLink({
+                  title: t`Preview paywall`,
+                  href: { pathname: "/paywall", params: { preview: "1" } },
+                  icon: { ios: "eye", android: "eye-outline" },
+                })
+              : null}
+          </SettingsGroup>
+        ) : null}
         {focus !== "usage" ? planGroups : null}
 
         <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
