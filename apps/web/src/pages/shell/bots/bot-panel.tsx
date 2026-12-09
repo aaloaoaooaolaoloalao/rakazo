@@ -32,6 +32,7 @@ import { composerDraftKey, offerComposerText } from "../../../lib/composer/compo
 import { lazyComponent } from "../../../lib/platform/preload-recovery";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
+import { PRODUCT_UI } from "../../../product-ui";
 import { ROUTINE_PREVIEW_COUNT, RoutineList } from "../../routines/RoutineList";
 import { AvatarStudioPopover } from "./avatar-studio-popover";
 import {
@@ -668,21 +669,23 @@ export function BotSettings({
           {/* Stays mounted so an instructions or description draft survives folding it away. */}
           <div id={`${ids}-settings`} hidden={!settingsOpen} className="space-y-6 pt-2">
             <SettingsCard>
-              <ModelRow
-                ids={ids}
-                containerRef={modelRef}
-                choices={modelChoices}
-                value={shownKey}
-                onModelChange={(key) => {
-                  setModelKey(savedModelKey(key));
-                  setThinkingLevel("");
-                }}
-                thinkingOptions={thinkingOptions}
-                thinkingLevel={(thinkingLevel || defaultThinkingLevel) as ThinkingLevel}
-                onThinkingLevelChange={(level) =>
-                  setThinkingLevel(savedThinkingLevel(level as ThinkingLevel) ?? "")
-                }
-              />
+              {PRODUCT_UI.hideUserModelSettings ? null : (
+                <ModelRow
+                  ids={ids}
+                  containerRef={modelRef}
+                  choices={modelChoices}
+                  value={shownKey}
+                  onModelChange={(key) => {
+                    setModelKey(savedModelKey(key));
+                    setThinkingLevel("");
+                  }}
+                  thinkingOptions={thinkingOptions}
+                  thinkingLevel={(thinkingLevel || defaultThinkingLevel) as ThinkingLevel}
+                  onThinkingLevelChange={(level) =>
+                    setThinkingLevel(savedThinkingLevel(level as ThinkingLevel) ?? "")
+                  }
+                />
+              )}
               <SwitchRow
                 id={`${ids}-notify-finish`}
                 label={<Trans>Notifications</Trans>}

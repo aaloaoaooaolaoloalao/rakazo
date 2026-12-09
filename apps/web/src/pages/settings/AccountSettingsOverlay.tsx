@@ -67,6 +67,7 @@ import { getUiAppearancePreference, setUiAppearance } from "../../lib/preference
 import { useQueryUserId, useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { authErrorText } from "../../lib/query/user-error";
+import { PRODUCT_UI } from "../../product-ui";
 import { CustomAvatarsOption } from "../shell/bots/custom-avatars-option";
 import { AppIconPicker } from "./AppIconPicker";
 
@@ -468,22 +469,24 @@ export function GeneralSettingsPanels({
             />
           }
         />
-        <SettingsRow
-          label={
-            <Label htmlFor={composerModelId} className="text-body font-normal text-foreground">
-              <Trans>Model picker in chat</Trans>
-            </Label>
-          }
-          control={
-            <Switch
-              id={composerModelId}
-              data-testid="composer-model-picker-toggle"
-              checked={chat.composerModelPicker}
-              disabled={chatSaveDisabled}
-              onCheckedChange={(checked) => changeChatPreference("composerModelPicker", checked)}
-            />
-          }
-        />
+        {PRODUCT_UI.hideUserModelSettings ? null : (
+          <SettingsRow
+            label={
+              <Label htmlFor={composerModelId} className="text-body font-normal text-foreground">
+                <Trans>Model picker in chat</Trans>
+              </Label>
+            }
+            control={
+              <Switch
+                id={composerModelId}
+                data-testid="composer-model-picker-toggle"
+                checked={chat.composerModelPicker}
+                disabled={chatSaveDisabled}
+                onCheckedChange={(checked) => changeChatPreference("composerModelPicker", checked)}
+              />
+            }
+          />
+        )}
         <SettingsRow
           label={
             <Label htmlFor={streamRepliesId} className="text-body font-normal text-foreground">

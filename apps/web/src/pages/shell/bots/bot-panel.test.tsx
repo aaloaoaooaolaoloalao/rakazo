@@ -116,6 +116,10 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => {
     ListSearchInput: () => null,
   };
 });
+const { productUiFlags } = vi.hoisted(() => ({
+  productUiFlags: { hideUserModelSettings: false },
+}));
+vi.mock("../../../product-ui", () => ({ PRODUCT_UI: productUiFlags }));
 vi.mock("../../../components/pages/PagesList", () => ({ PagesList: () => null }));
 vi.mock("./avatar-studio-popover", () => ({
   AvatarStudioPopover: ({
@@ -320,6 +324,17 @@ it("shows the profile and folds the settings away", async () => {
       (node) => node.firstChild?.textContent,
     ),
   ).toEqual(["Model", "Notifications", "Own computer"]);
+});
+
+it("leaves out the model choice when the product hides model settings", async () => {
+  productUiFlags.hideUserModelSettings = true;
+  try {
+    await render();
+    await openSettings();
+    expect(document.querySelector('button[id$="-model"]')).toBeNull();
+  } finally {
+    productUiFlags.hideUserModelSettings = false;
+  }
 });
 
 describe("BotSettings model choices", () => {
