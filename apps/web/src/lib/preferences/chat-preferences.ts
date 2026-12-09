@@ -1,4 +1,5 @@
 import type { ChatPreferences } from "@rakazo/contracts";
+import { PRODUCT_UI } from "../../product-ui";
 import { composerModelPickerPreference } from "../models/composer-model-picker-preference";
 import type { SpaceQueries } from "../query/query";
 import { responseStreamingPreference } from "./response-streaming";
@@ -20,7 +21,8 @@ export function useChatPreferences(saved: ChatPreferences | undefined) {
   const composerModelPicker = deviceChatPreferences.composerModelPicker.use();
   const streamReplies = deviceChatPreferences.streamReplies.use();
   return {
-    composerModelPicker: saved?.composerModelPicker ?? composerModelPicker,
+    composerModelPicker:
+      !PRODUCT_UI.hideUserModelSettings && (saved?.composerModelPicker ?? composerModelPicker),
     streamReplies: saved?.streamReplies ?? streamReplies,
   };
 }
