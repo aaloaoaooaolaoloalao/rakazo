@@ -51,8 +51,11 @@ export function PaywallCrew() {
   );
 }
 
-/** With `bullet`, each feature is a small dot of that colour instead of its icon. */
-export function PaywallFeatures({ bullet }: { bullet?: string } = {}) {
+/**
+ * What the subscription includes. `plain` draws one quiet row per feature in the ink colour,
+ * for screens whose colour already comes from their agent.
+ */
+export function PaywallFeatures({ plain = false }: { plain?: boolean } = {}) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const features: { label: string; ios: string; android: SymbolName; color: string }[] = [
@@ -76,32 +79,41 @@ export function PaywallFeatures({ bullet }: { bullet?: string } = {}) {
     },
   ];
   return (
-    <View style={bullet ? styles.bulletFeatures : styles.features}>
-      {features.map((feature) =>
-        bullet ? (
-          <View key={feature.label} style={styles.bulletFeature}>
-            <View style={[styles.bullet, { backgroundColor: bullet }]} />
-            <Text style={[styles.bulletLabel, { color: tokens.foreground }]}>{feature.label}</Text>
-          </View>
-        ) : (
-          <View key={feature.label} style={styles.feature}>
+    <View style={plain ? undefined : styles.features}>
+      {features.map((feature, index) => {
+        const color = plain ? tokens.foreground : feature.color;
+        return (
+          <View
+            key={feature.label}
+            style={[
+              styles.feature,
+              plain && styles.plainFeature,
+              plain &&
+                index > 0 && {
+                  borderTopColor: tokens.border,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                },
+            ]}
+          >
             <View
               style={[
-                styles.featureIcon,
-                { backgroundColor: translucentColor(feature.color, 0.16) },
+                plain ? styles.plainIcon : styles.featureIcon,
+                { backgroundColor: translucentColor(color, plain ? 0.08 : 0.16) },
               ]}
             >
-              <NativeSymbol
-                ios={feature.ios}
-                android={feature.android}
-                size={17}
-                color={feature.color}
-              />
+              <NativeSymbol ios={feature.ios} android={feature.android} size={17} color={color} />
             </View>
-            <Text style={[styles.featureLabel, { color: tokens.foreground }]}>{feature.label}</Text>
+            <Text
+              style={[
+                plain ? styles.plainLabel : styles.featureLabel,
+                { color: tokens.foreground },
+              ]}
+            >
+              {feature.label}
+            </Text>
           </View>
-        ),
-      )}
+        );
+      })}
     </View>
   );
 }
@@ -151,6 +163,25 @@ export function PaywallFade() {
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill="url(#paywall-fade)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** The top of the page fades out under the floating Close and Restore buttons. */
+export function PaywallTopFade({ height }: { height: number }) {
+  const tokens = useMobileTokens();
+  return (
+    <View pointerEvents="none" style={[styles.topFade, { height }]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="paywall-top-fade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={tokens.background} stopOpacity={0.95} />
+            <Stop offset="0.7" stopColor={tokens.background} stopOpacity={0.7} />
+            <Stop offset="1" stopColor={tokens.background} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#paywall-top-fade)" />
       </Svg>
     </View>
   );
@@ -227,12 +258,18 @@ export function PaywallAgent({ size = 96 }: { size?: number }) {
 
 const styles = StyleSheet.create({
   agent: { alignItems: "center", justifyContent: "center" },
+  topFade: { position: "absolute", top: 0, start: 0, end: 0 },
   fade: { position: "absolute", top: -36, start: 0, end: 0, height: 36 },
   agentGlow: { alignItems: "center", justifyContent: "center" },
-  bulletFeatures: { gap: 10 },
-  bulletFeature: { flexDirection: "row", alignItems: "center", gap: 10 },
-  bullet: { width: 6, height: 6, borderRadius: 3 },
-  bulletLabel: { ...typeScale.secondary, flex: 1 },
+  plainFeature: { paddingVertical: 14 },
+  plainIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  plainLabel: { ...typeScale.body, fontWeight: "600", flex: 1 },
   crew: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", height: 68 },
   crewBot: { marginHorizontal: -5 },
   features: { gap: 14 },
