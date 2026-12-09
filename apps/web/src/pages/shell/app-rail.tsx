@@ -10,6 +10,7 @@ import { WindowChrome } from "../../components/WindowChrome";
 import { desktopBridge } from "../../lib/platform/desktop";
 import { useQueryUserId } from "../../lib/query/query";
 import type { Organization } from "../../lib/spaces/organizations";
+import { showOrganizations as organizationsShown } from "../../product-ui";
 import { switchOrganization, useOrganizations } from "../../lib/spaces/organizations";
 
 type OpenSpaceChat = (spaceId: string, path: string) => void;
@@ -42,7 +43,7 @@ export function useRailSpaceSwitch(openSpaceChat: OpenSpaceChat) {
  */
 export function AppRailLayout({ boardEnabled }: { boardEnabled: boolean }) {
   const { organizations, activeOrganizationId } = useOrganizations();
-  const showOrganizations = organizations.length > 1;
+  const showOrganizations = organizationsShown() && organizations.length > 1;
   const shown = boardEnabled || showOrganizations;
   const openSpaceChat = useRef<OpenSpaceChat | undefined>(undefined);
   const context = useMemo(() => ({ shown, openSpaceChat }), [shown]);

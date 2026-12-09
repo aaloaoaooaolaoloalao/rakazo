@@ -33,6 +33,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useSidebarUpdate } from "../../../components/DesktopUpdates";
 import { IconTooltip } from "../../../components/IconTooltip";
 import type { Organization } from "../../../lib/spaces/organizations";
+import { showOrganizations } from "../../../product-ui";
 
 type Props = {
   mini?: boolean;
@@ -163,12 +164,14 @@ export function SidebarFooter({
                 <p className="truncate text-label text-muted-foreground">{email}</p>
               ) : null}
             </div>
-            <OrganizationRow
-              organizations={organizations}
-              activeOrganizationId={activeOrganizationId}
-              onSwitch={onSwitchOrganization}
-              onCreate={onCreateOrganization}
-            />
+            {showOrganizations() ? (
+              <OrganizationRow
+                organizations={organizations}
+                activeOrganizationId={activeOrganizationId}
+                onSwitch={onSwitchOrganization}
+                onCreate={onCreateOrganization}
+              />
+            ) : null}
             {mini ? (
               <Button
                 variant="ghost"
