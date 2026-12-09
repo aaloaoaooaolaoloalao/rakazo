@@ -47,6 +47,7 @@ import { OrganizationTitleMenu } from "../components/inbox/organization-menu";
 import { PickChatPane } from "../components/inbox/pick-chat-pane";
 import { ServerTitleMenu } from "../components/inbox/server-menu";
 import { useUnreadJumpPills } from "../components/inbox/unread-jump-overlay";
+import { HomeSearchResults } from "../components/search/home-search-results";
 import { useActiveAnnouncements } from "../lib/announcements/announcements";
 import { currentApiBase, selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
@@ -743,7 +744,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
     if (hasOrganizationMenu) return () => <OrganizationTitleMenu list={organizationList} />;
   }, [hasServerMenu, currentServer, servers, hasOrganizationMenu, organizationList]);
 
-  useInboxHeader({
+  const searchQuery = useInboxHeader({
     nativeHeader,
     ready,
     hasSession,
@@ -1019,6 +1020,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
             {SWIPE_ROWS || onShareSelect || refreshing || inboxHasNoChats(rows)
               ? null
               : unreadJump.overlay}
+            <HomeSearchResults query={searchQuery} top={topBarInset} />
           </View>
         </CompactRowsContext.Provider>
       </SelectedChatContext.Provider>
