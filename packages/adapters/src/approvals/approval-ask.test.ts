@@ -122,6 +122,35 @@ describe("buildApprovalAskBlock", () => {
     ).not.toHaveProperty("outgoingDraft");
   });
 
+  it("previews an email whose other options are left empty, but not one with a copy recipient", () => {
+    const outgoingDraft = {
+      kind: "email" as const,
+      source: "Mail",
+      keys: { to: "recipient_email", subject: "subject", body: "body" },
+    };
+    const args = {
+      recipient_email: "sam@example.test",
+      subject: "Review",
+      body: "Hi",
+      cc: [],
+      attachment: null,
+      include_signature: false,
+    };
+    const options = { outgoingDraft, allowOutgoingDraft: true };
+    expect(buildApprovalAskBlock("effect", "send_email", args, [], options)).toMatchObject({
+      outgoingDraft: { values: { kind: "email", to: args.recipient_email, body: "Hi" } },
+    });
+    expect(
+      buildApprovalAskBlock(
+        "effect",
+        "send_email",
+        { ...args, cc: ["lee@example.test"] },
+        [],
+        options,
+      ),
+    ).not.toHaveProperty("outgoingDraft");
+  });
+
   it("offers no Always allow on an approval that asks every time", () => {
     const block = buildApprovalAskBlock(
       "effect-1",

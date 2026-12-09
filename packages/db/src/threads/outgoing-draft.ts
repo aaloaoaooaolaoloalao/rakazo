@@ -51,7 +51,7 @@ export function editOutgoingDraft(
     const entry = batch ? draftBatchEntry(args, batch) : undefined;
     if (batch && !entry) return undefined;
     const original = entry?.args ?? args;
-    const bodyWasOmitted = values.kind === "email" && !Object.hasOwn(original, draft.keys.body);
+    const bodyWasOmitted = values.kind === "email" && (original[draft.keys.body] ?? "") === "";
     if (
       !Object.entries(fields).every(([key, value]) =>
         key === draft.keys.body && bodyWasOmitted ? value === "" : original[key] === value,
