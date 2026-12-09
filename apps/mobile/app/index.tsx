@@ -458,7 +458,17 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
       bots: space.bots.filter((bot) => !bot.pinned || chatSnoozed(bot, snoozeNow)),
       groups: space.groups.filter((group) => !group.pinned || chatSnoozed(group, snoozeNow)),
     }));
-    const items: InboxItem[] = spaceInboxItems(sidebarSpaces, collapsed, me?.spaceId, snoozeNow);
+    const spaceHeadings = showOrganizations();
+    const items: InboxItem[] = spaceInboxItems(
+      sidebarSpaces,
+      collapsed,
+      me?.spaceId,
+      snoozeNow,
+      spaceHeadings,
+    ).filter(
+      // Pinned tiles already fill a Space whose other chats are all pinned.
+      (item) => spaceHeadings || pinned.length === 0 || !(item.type === "heading" && item.space),
+    );
     return pinned.length > 0 ? [{ type: "pinned", chats: pinned }, ...items] : items;
   }, [
     inboxSpaces,

@@ -110,12 +110,16 @@ export function useSettingsNavItems(available: {
     ...(available.labs ? [{ id: "labs" as const, label: t`Labs`, icon: FlaskConical }] : []),
     { id: "usage", label: t`Usage`, icon: Gauge },
     ...(available.billing ? [{ id: "billing" as const, label: t`Billing`, icon: CreditCard }] : []),
-    {
-      id: "spaces",
-      label: t`Spaces`,
-      icon: Layers,
-      description: t`Spaces keep work apart. Bots, chats, memory and computers never cross between them.`,
-    },
+    ...(showOrganizations()
+      ? [
+          {
+            id: "spaces" as const,
+            label: t`Spaces`,
+            icon: Layers,
+            description: t`Spaces keep work apart. Bots, chats, memory and computers never cross between them.`,
+          },
+        ]
+      : []),
     ...(showOrganizations()
       ? [{ id: "organization" as const, label: t`Organization`, icon: Building2 }]
       : []),

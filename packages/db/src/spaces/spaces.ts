@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { ClientError, displayName } from "@rakazo/core";
+import { ClientError, displayName, sparkProductEnabled } from "@rakazo/core";
 import type { PageShareSecret } from "../artifacts/page-shares.js";
 import { deletePageShareSecrets } from "../artifacts/page-shares.js";
 import { GUEST_ROLE, isOwnerRole, ownedOrganizationId } from "../billing/billing.js";
@@ -21,6 +21,11 @@ export class SpacePausedError extends ClientError {
 }
 
 export const MAX_SPACES_PER_MEMBER = 32;
+
+/** How many Spaces a person may create in one organization; SparkAI keeps everyone to their own. */
+export function maxCreatedSpacesPerMember(env: NodeJS.ProcessEnv = process.env): number {
+  return sparkProductEnabled(env) ? 1 : MAX_SPACES_PER_MEMBER;
+}
 
 export class SpaceLimitError extends ClientError {
   constructor() {
@@ -197,7 +202,7 @@ export async function createSpaceForMember(
         const count = await tx.spaceMember.count({
           where: { userId: input.userId, organizationId },
         });
-        if (count >= MAX_SPACES_PER_MEMBER) throw new SpaceLimitError();
+        if (count >= maxCreatedSpacesPerMember()) throw new SpaceLimitError();
         await createSpace(tx, {
           spaceId,
           spaceMembershipId,

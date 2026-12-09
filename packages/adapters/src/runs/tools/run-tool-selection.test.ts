@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import {
   BUILTIN_AGENT_TOOL_NAMES,
@@ -164,5 +164,25 @@ describe("selectBuiltinToolsForRun", () => {
     expect(scheduleFor(true)).toContain("create_child_routine");
     expect(scheduleFor(false)).not.toContain("create_child_routine");
     expect(scheduleFor(true, false)).not.toContain("create_child_routine");
+  });
+
+  describe("on SparkAI", () => {
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("does not offer create_space", () => {
+      const offersCreateSpace = () =>
+        selectBuiltinToolsForRun({
+          graphicalToolsAllowed: true,
+          groupId: null,
+          trigger: "user",
+          semanticMemoryEnabled: false,
+          messagingChannelRun: false,
+          fleetManagement: true,
+        }).some((tool) => tool.name === "create_space");
+      vi.stubEnv("SPARK", "");
+      expect(offersCreateSpace()).toBe(true);
+      vi.stubEnv("SPARK", "1");
+      expect(offersCreateSpace()).toBe(false);
+    });
   });
 });

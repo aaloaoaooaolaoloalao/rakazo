@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
+import { showOrganizations } from "../../product-ui";
 
 export { reachesOtherSpaces } from "@rakazo/core";
 
@@ -25,7 +26,8 @@ export function useOwnSpaces(): Array<{ id: string; name: string }> {
 /** A muted note for list rows on items that are not available everywhere. */
 export function AvailabilityLabel({ availability }: { availability?: SpaceAvailability }) {
   const spaces = useOwnSpaces();
-  if (spaces.length < 2 || !availability || availability.allSpaces) return null;
+  if (!showOrganizations() || spaces.length < 2 || !availability || availability.allSpaces)
+    return null;
   const only =
     availability.spaceIds.length === 1
       ? spaces.find((s) => s.id === availability.spaceIds[0])
@@ -62,7 +64,7 @@ export function AvailabilityControl({
     },
   });
   const saving = change.pending;
-  if (spaces.length < 2 || !availability) return null;
+  if (!showOrganizations() || spaces.length < 2 || !availability) return null;
   const save = change.run;
 
   const chosen = availability.allSpaces ? spaces.map((space) => space.id) : availability.spaceIds;
