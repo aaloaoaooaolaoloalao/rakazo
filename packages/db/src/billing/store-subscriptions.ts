@@ -8,9 +8,9 @@ import {
   hasBillingAccess,
   ownedBillingAccounts,
   ownedOrganizationId,
-  personalOrganizationIds,
   syncBillingSnapshot,
 } from "./billing.js";
+import { personalOrganizationIds } from "../spaces/spaces.js";
 
 type StoreBillingAccount = Pick<
   BillingAccount,
