@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorText } from "../../lib/api/user-error";
+import { translucentColor } from "../../lib/appearance/color";
 import { setPaywallShown } from "../../lib/billing/billing";
 import type { StoreOffer, StoreSubscription } from "../../lib/billing/store-offer";
 import { freeTrialDays } from "../../lib/billing/store-offer";
@@ -31,8 +32,14 @@ import { useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { GlassIconButton } from "../native/glass-icon-button";
 import { NativeActionButton } from "../native/native-action-button";
-import { NativeSymbol } from "../native/native-symbol";
-import { LegalLink, PaywallAgent, PaywallFeatures } from "./paywall-parts";
+import {
+  LegalLink,
+  PAYWALL_ACCENT,
+  PaywallAgent,
+  PaywallBackdrop,
+  PaywallFeatures,
+} from "./paywall-parts";
+import { PaywallDone, PaywallFailed } from "./store-paywall-result";
 
 const TERMS_URL = `${SPARK_PRODUCT_ORIGIN}/he/terms`;
 const PRIVACY_URL = `${SPARK_PRODUCT_ORIGIN}/he/privacy`;
@@ -59,6 +66,7 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
   const contentBottomInset = useContentBottomInset();
   const router = useRouter();
   const [started, setStarted] = useState<StoreSubscription | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setPaywallShown(true);
@@ -74,10 +82,12 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
     save: (input: StoreOffer) => buyStoreSubscription(input),
     onSaved: (result) => {
       if (result === "cancelled") return;
-      if (result?.active) setStarted(result);
-      else Alert.alert(t`Something went wrong. Try again.`);
+      if (result?.active) {
+        setFailed(false);
+        setStarted(result);
+      } else setFailed(true);
     },
-    onFailed: (error) => Alert.alert(errorText(error)),
+    onFailed: () => setFailed(true),
   });
   const restore = useSave({
     save: () => restoreStoreSubscription(),
@@ -98,30 +108,23 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
     />
   );
 
-  if (started) {
+  if (started) return <PaywallDone trial={started.trial} onDone={() => router.back()} />;
+
+  if (failed && offer) {
     return (
-      <View
-        style={[
-          styles.screen,
-          { backgroundColor: tokens.background, paddingBottom: contentBottomInset + 16 },
-        ]}
-      >
-        <View style={styles.done}>
-          <PaywallAgent size={120} />
-          <Text accessibilityRole="header" style={[styles.title, { color: tokens.foreground }]}>
-            {started.trial ? t`Your free trial has started` : t`You're all set`}
-          </Text>
-        </View>
-        <View style={styles.footer}>
-          <NativeActionButton label={t`Start using SparkAI`} onPress={() => router.back()} />
-        </View>
-      </View>
+      <PaywallFailed
+        busy={buy.pending}
+        close={close}
+        onRetry={() => buy.run(offer)}
+        onBack={() => setFailed(false)}
+      />
     );
   }
 
   if (!offer) {
     return (
       <View style={[styles.screen, { backgroundColor: tokens.background }]}>
+        <PaywallBackdrop />
         <View style={[styles.topBar, { paddingTop: insets.top, height: insets.top + 52 }]}>
           <View />
           {close}
@@ -156,9 +159,11 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
   const terms = trialDays
     ? t`${ph({ days: trialDays })} days free, then ${ph({ price: offer.price })} / month. Cancel anytime.`
     : t`${ph({ price: offer.price })} / month. Cancel anytime.`;
+  const planName = offer.pkg.product.title.trim() || t`SparkAI`;
 
   return (
     <View style={[styles.screen, { backgroundColor: tokens.background }]}>
+      <PaywallBackdrop />
       <View style={[styles.topBar, { paddingTop: insets.top, height: insets.top + 52 }]}>
         {pendingOnServer ? (
           <View />
@@ -167,8 +172,9 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
             accessibilityRole="button"
             accessibilityState={{ disabled: busy }}
             disabled={busy}
-            hitSlop={10}
+            hitSlop={12}
             onPress={() => restore.run()}
+            style={({ pressed }) => pressed && styles.pressed}
           >
             {restore.pending ? (
               <ActivityIndicator color={tokens.mutedForeground} />
@@ -181,43 +187,62 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
         )}
         {close}
       </View>
-      <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="never">
+      <ScrollView
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="never"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.hero}>
           <PaywallAgent />
+          <View style={styles.priceBlock}>
+            <Text style={[styles.planLabel, { color: tokens.mutedForeground }]}>
+              {t`${ph({ plan: planName })} · Monthly`}
+            </Text>
+            <Text
+              accessibilityRole="header"
+              adjustsFontSizeToFit
+              numberOfLines={1}
+              style={[styles.price, { color: tokens.foreground }]}
+            >
+              {offer.price}
+            </Text>
+            <Text style={[styles.period, { color: tokens.mutedForeground }]}>{t`per month`}</Text>
+          </View>
           {pendingOnServer ? (
             <Text style={[styles.lead, { color: tokens.mutedForeground }]}>
               {t`Your subscription is active. It can take a minute to reach your account.`}
             </Text>
-          ) : (
-            <View style={styles.priceBlock}>
-              <Text accessibilityRole="header" style={[styles.price, { color: tokens.foreground }]}>
-                {offer.price}
-              </Text>
-              <Text style={[styles.period, { color: tokens.mutedForeground }]}>{t`per month`}</Text>
-            </View>
-          )}
+          ) : trialDays ? (
+            <Text style={[styles.trial, { color: PAYWALL_ACCENT }]}>
+              {t`${plural(trialDays, { one: "First # day free", other: "First # days free" })}`}
+            </Text>
+          ) : null}
         </View>
-        <View style={[styles.plan, { backgroundColor: tokens.card, borderColor: tokens.primary }]}>
+        <View
+          style={[
+            styles.plan,
+            {
+              backgroundColor: translucentColor(PAYWALL_ACCENT, 0.07),
+              borderColor: PAYWALL_ACCENT,
+            },
+          ]}
+        >
           <View style={styles.planHeader}>
+            <View style={[styles.radio, { borderColor: PAYWALL_ACCENT }]}>
+              <View style={[styles.radioDot, { backgroundColor: PAYWALL_ACCENT }]} />
+            </View>
             <View style={styles.planName}>
-              <Text style={[styles.planTitle, { color: tokens.foreground }]}>{t`Monthly`}</Text>
-              {trialDays ? (
-                <Text style={[styles.planTrial, { color: tokens.mutedForeground }]}>
-                  {t`${plural(trialDays, { one: "# day free", other: "# days free" })}`}
-                </Text>
-              ) : null}
+              <Text style={[styles.planTitle, { color: tokens.foreground }]}>{planName}</Text>
+              <Text style={[styles.planSub, { color: tokens.mutedForeground }]}>
+                {t`Cancel anytime`}
+              </Text>
             </View>
-            <View style={[styles.check, { backgroundColor: tokens.primary }]}>
-              <NativeSymbol
-                ios="checkmark"
-                android="checkmark"
-                size={14}
-                color={tokens.primaryForeground}
-              />
-            </View>
+            <Text style={[styles.planPrice, { color: tokens.foreground }]}>
+              {t`${ph({ price: offer.price })} / month`}
+            </Text>
           </View>
           <View style={[styles.divider, { backgroundColor: tokens.border }]} />
-          <PaywallFeatures />
+          <PaywallFeatures bullet={PAYWALL_ACCENT} />
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: contentBottomInset + 8 }]}>
@@ -229,18 +254,17 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
             onPress={() => restore.run()}
           />
         ) : (
-          <>
-            <NativeActionButton
-              label={trialDays ? t`Start free trial` : t`Subscribe`}
-              busy={buy.pending}
-              disabled={busy || preview}
-              onPress={() => buy.run(offer)}
-            />
-            <Text style={[styles.terms, { color: tokens.mutedForeground }]}>{terms}</Text>
-          </>
+          <NativeActionButton
+            label={trialDays ? t`Start free trial` : t`Subscribe`}
+            busy={buy.pending}
+            disabled={busy || preview}
+            onPress={() => buy.run(offer)}
+          />
         )}
+        <Text style={[styles.terms, { color: tokens.mutedForeground }]}>{terms}</Text>
         <View style={styles.legal}>
           <LegalLink label={t`Terms`} url={TERMS_URL} />
+          <Text style={[styles.terms, { color: tokens.mutedForeground }]}>·</Text>
           <LegalLink label={t`Privacy`} url={PRIVACY_URL} />
         </View>
       </View>
@@ -257,34 +281,45 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 20,
   },
+  pressed: { opacity: 0.5 },
   restore: { ...typeScale.secondary },
   content: {
     width: "100%",
     maxWidth: FORM_COLUMN_WIDTH,
     alignSelf: "center",
     paddingHorizontal: 24,
-    paddingTop: 4,
     paddingBottom: 24,
-    gap: 24,
+    gap: 22,
   },
-  hero: { alignItems: "center", gap: 12 },
-  priceBlock: { alignItems: "center", gap: 2 },
-  price: { fontSize: 44, lineHeight: 52, fontWeight: "700", textAlign: "center" },
-  period: { ...typeScale.secondary, textAlign: "center" },
-  title: { ...typeScale.title, fontSize: 28, lineHeight: 34, textAlign: "center" },
+  hero: { alignItems: "center", gap: 10 },
+  priceBlock: { alignItems: "center", alignSelf: "stretch" },
+  planLabel: { ...typeScale.secondary, textAlign: "center" },
+  price: {
+    fontSize: 60,
+    lineHeight: 68,
+    fontWeight: "700",
+    letterSpacing: -1.5,
+    textAlign: "center",
+    fontVariant: ["tabular-nums"],
+  },
+  period: { ...typeScale.body, textAlign: "center" },
+  trial: { ...typeScale.secondary, fontWeight: "600", textAlign: "center" },
   lead: { ...typeScale.body, textAlign: "center" },
-  plan: { borderWidth: 2, borderRadius: 20, padding: 18, gap: 16 },
+  plan: { borderWidth: 1.5, borderRadius: 22, padding: 18, gap: 16 },
   planHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  planName: { flex: 1, gap: 2 },
-  planTitle: { ...typeScale.headline },
-  planTrial: { ...typeScale.secondary },
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+  radio: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
+  radioDot: { width: 10, height: 10, borderRadius: 5 },
+  planName: { flex: 1, gap: 2 },
+  planTitle: { ...typeScale.cardTitle, fontWeight: "600" },
+  planSub: { ...typeScale.caption },
+  planPrice: { ...typeScale.caption, fontWeight: "600" },
   divider: { height: StyleSheet.hairlineWidth },
   footer: {
     gap: 10,
@@ -295,7 +330,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   terms: { ...typeScale.footnote, textAlign: "center" },
-  legal: { flexDirection: "row", justifyContent: "center", gap: 24 },
+  legal: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 10 },
   failed: { alignItems: "center", gap: 14, paddingHorizontal: 32 },
-  done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, paddingHorizontal: 32 },
 });
