@@ -138,6 +138,24 @@ export function PaywallBackdrop() {
   );
 }
 
+/** Content fades out above the paywall's pinned purchase button instead of being cut off. */
+export function PaywallFade() {
+  const tokens = useMobileTokens();
+  return (
+    <View pointerEvents="none" style={styles.fade}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id="paywall-fade" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={tokens.background} stopOpacity={0} />
+            <Stop offset="1" stopColor={tokens.background} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#paywall-fade)" />
+      </Svg>
+    </View>
+  );
+}
+
 /** Rings of dots, made by a round cap on dashes of no length. */
 function DotRing({ radius, dots, center }: { radius: number; dots: number; center: number }) {
   const gap = (2 * Math.PI * radius) / dots;
@@ -209,6 +227,7 @@ export function PaywallAgent({ size = 96 }: { size?: number }) {
 
 const styles = StyleSheet.create({
   agent: { alignItems: "center", justifyContent: "center" },
+  fade: { position: "absolute", top: -36, start: 0, end: 0, height: 36 },
   agentGlow: { alignItems: "center", justifyContent: "center" },
   bulletFeatures: { gap: 10 },
   bulletFeature: { flexDirection: "row", alignItems: "center", gap: 10 },
