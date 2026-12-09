@@ -71,6 +71,10 @@ export function showActivity(): boolean {
   return sparkShown(PRODUCT_UI.hideActivity);
 }
 
+export function showOwnComputer(): boolean {
+  return sparkShown(PRODUCT_UI.hideOwnComputer);
+}
+
 function sparkShown(hidden: boolean): boolean {
   return !(sparkProductEnabled() && hidden);
 }

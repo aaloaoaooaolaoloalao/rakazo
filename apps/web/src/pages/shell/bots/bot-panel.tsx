@@ -29,6 +29,7 @@ import { ErrorBoundary, SectionLoadFailed } from "../../../components/ErrorBound
 import { PagesList } from "../../../components/pages/PagesList";
 import { botProfilePatch } from "../../../lib/bots/bot-profile-patch";
 import { composerDraftKey, offerComposerText } from "../../../lib/composer/composer-draft";
+import { ownComputerOffered } from "../../../lib/computers/computer-sandbox";
 import { lazyComponent } from "../../../lib/platform/preload-recovery";
 import { useSpaceQueries } from "../../../lib/query/query";
 import { errorText } from "../../../lib/query/user-error";
@@ -692,6 +693,7 @@ export function BotSettings({
                   void enqueueSave({ notifyOnFinish: checked });
                 }}
               />
+              {ownComputerOffered() ? (
               <SwitchRow
                 id={`${ids}-own-computer`}
                 label={<Trans>Own computer</Trans>}
@@ -699,6 +701,7 @@ export function BotSettings({
                 disabled={saving}
                 onChange={(checked) => setComputerMode(checked ? "dedicated" : "team")}
               />
+              ) : null}
               {/* Read only once the settings are open: listing versions reads object storage. */}
               {settingsOpen ? <ComputerHomeVersions botId={bot.id} /> : null}
               {changed.readAloud ? (
@@ -754,7 +757,7 @@ export function BotSettings({
                 />
               ) : null}
             </SettingsCard>
-            <LoginBotSettings botId={bot.id} />
+            {ownComputerOffered() ? <LoginBotSettings botId={bot.id} /> : null}
             <InstructionSettings key={bot.id} bot={bot} />
             <ErrorBoundary fallback={<SectionLoadFailed />}>
               <Suspense fallback={null}>

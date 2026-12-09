@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ComputerMode } from "@rakazo/contracts";
 import { ComputerModeSchema } from "@rakazo/contracts";
-import { ClientError } from "@rakazo/core";
+import { ClientError, sparkProductEnabled } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";
@@ -143,7 +143,10 @@ type ExecutionLeaseDb = Pick<PrismaClient, "computerExecutionLease">;
  */
 export function resolveMaxComputersPerUser(
   value = process.env.SANDBOX_MAX_COMPUTERS_PER_USER,
+  env: NodeJS.ProcessEnv = process.env,
 ): number {
+  // SparkAI gives each person one computer that all their bots share.
+  if (sparkProductEnabled(env)) return 1;
   if (value === undefined || value.trim() === "" || value.trim() === "0") return 0;
   const limit = Number(value);
   if (!Number.isSafeInteger(limit) || limit < 1) {
