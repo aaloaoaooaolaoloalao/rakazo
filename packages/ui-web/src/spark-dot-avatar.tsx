@@ -166,6 +166,7 @@ function MorphDots({
   const [slots, setSlots] = useState<MorphSlot[]>([]);
   const [shaping, setShaping] = useState(false);
   const firstShape = useRef(true);
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (firstShape.current) {
@@ -178,7 +179,7 @@ function MorphDots({
   }, [shape]);
 
   useLayoutEffect(() => {
-    setSlots(morphSlots(shape, size, color, gaze));
+    setSlots(morphSlots(shape, size, color, gaze, inkRgb(ref.current)));
   }, [shape, size, color, gaze]);
 
   const reduce =
@@ -187,6 +188,7 @@ function MorphDots({
 
   return (
     <div
+      ref={ref}
       className={cn("spark-dot-avatar relative shrink-0", className)}
       style={{ width: size, height: size }}
       data-spark-dots={shape}
@@ -218,7 +220,13 @@ function MorphDots({
   );
 }
 
-function morphSlots(shape: Shape, size: number, color: string, gaze: Gaze): MorphSlot[] {
+function morphSlots(
+  shape: Shape,
+  size: number,
+  color: string,
+  gaze: Gaze,
+  ink: readonly [number, number, number],
+): MorphSlot[] {
   const cells = size < 18 ? 7 : size < 28 ? 9 : 13;
   const step = size / cells;
   const count = Math.max(...SPARK_SHAPES.map((name) => grid(name, size, step, cells).length), 0);
@@ -245,7 +253,7 @@ function morphSlots(shape: Shape, size: number, color: string, gaze: Gaze): Morp
       x: dot.x,
       y: dot.y,
       d: (primary && !eye ? look.radius : 0.01) * 2,
-      color: dotColor(color, look.ink, eye ? 0 : look.tint),
+      color: dotColor(color, look.ink, eye ? 0 : look.tint, ink),
       delay: Math.min(distance, 1) * 80,
     };
   });
@@ -282,13 +290,14 @@ function paint(
   const dots = grid(shape, size, step, cells);
   const eyeRows = pose.blinking ? eyeRowList(cells).slice(-1) : eyeRowList(cells);
   const eyeCols = eyeColList(cells).map((col) => col + pose.glance);
+  const [inkRed, inkGreen, inkBlue] = inkRgb(ctx.canvas);
   ctx.clearRect(0, 0, size, size);
   for (const dot of dots) {
     if (eyeCols.includes(dot.col) && eyeRows.includes(dot.row)) continue;
     const look = shade(dot, size, step, cells, pose);
     ctx.beginPath();
     ctx.arc(dot.x, dot.y, look.radius, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(28, 37, 33, ${look.ink})`;
+    ctx.fillStyle = `rgba(${inkRed}, ${inkGreen}, ${inkBlue}, ${look.ink})`;
     ctx.fill();
     if (look.tint > 0) {
       ctx.fillStyle = hexAlpha(color, look.tint);
@@ -319,14 +328,28 @@ function shade(dot: Dot, size: number, step: number, cells: number, pose: Pose) 
   };
 }
 
-function dotColor(hex: string, ink: number, tint: number): string {
+const LIGHT_INK = [28, 37, 33] as const;
+const DARK_INK = [150, 158, 154] as const;
+
+/** Near-black dots vanish on a dark theme, so they turn grey there. */
+function inkRgb(element: Element | null): readonly [number, number, number] {
+  const theme = element?.closest("[data-theme]")?.getAttribute("data-theme");
+  return theme === "dark" ? DARK_INK : LIGHT_INK;
+}
+
+function dotColor(
+  hex: string,
+  ink: number,
+  tint: number,
+  [inkRed, inkGreen, inkBlue]: readonly [number, number, number],
+): string {
   const raw = hex.replace("#", "");
   const n = Number.parseInt(raw.length >= 6 ? raw.slice(0, 6) : "1084FE", 16);
   const tintAlpha = tint + ink * (1 - tint);
   if (tintAlpha <= 0) return "rgba(0,0,0,0)";
-  const red = (((n >> 16) & 255) * tint + 28 * ink * (1 - tint)) / tintAlpha;
-  const green = (((n >> 8) & 255) * tint + 37 * ink * (1 - tint)) / tintAlpha;
-  const blue = ((n & 255) * tint + 33 * ink * (1 - tint)) / tintAlpha;
+  const red = (((n >> 16) & 255) * tint + inkRed * ink * (1 - tint)) / tintAlpha;
+  const green = (((n >> 8) & 255) * tint + inkGreen * ink * (1 - tint)) / tintAlpha;
+  const blue = ((n & 255) * tint + inkBlue * ink * (1 - tint)) / tintAlpha;
   return `rgba(${red}, ${green}, ${blue}, ${tintAlpha})`;
 }
 
