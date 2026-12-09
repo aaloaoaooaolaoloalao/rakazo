@@ -93,6 +93,7 @@ export async function deleteOperatorAccount(
   options: DeleteOperatorAccountOptions = {},
 ) {
   await operatorAccountDeletionPreflight(prisma, env, userId, options);
+  const provider = adminBillingProvider(env);
 
   const realtime = new PostgresRealtimeFanout({
     connectionString: env.realtimeDatabaseUrl,
