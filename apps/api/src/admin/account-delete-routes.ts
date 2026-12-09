@@ -1,6 +1,7 @@
 import type { JobPublisher, SecretStore, TransactionalEmailProvider } from "@rakazo/adapter-kit";
 import type { Pool, PrismaClient } from "@rakazo/db";
 import {
+  activeStoreSubscriptionRequiringConfirm,
   assertNoOwnedOrganizationWithMembers,
   OwnedOrganizationHasMembersError,
 } from "@rakazo/db";
@@ -31,6 +32,7 @@ const DeleteInput = z.object({
   confirm: z.literal(true),
   reason: z.string().max(1000).optional(),
   notifyEmail: z.boolean().optional(),
+  confirmActiveSubscription: z.boolean().optional(),
 });
 
 type AuditResult =
@@ -45,6 +47,7 @@ type AuditResult =
   | "not_found"
   | "org_has_members"
   | "refused"
+  | "active_subscription_blocked"
   | "deleted_notify_failed";
 
 function requestIsHttps(c: Context): boolean {
@@ -63,12 +66,28 @@ function respondGeneric(c: Context, body: GenericError, status: 401 | 404) {
   return c.json(body, status, { "cache-control": "no-store" });
 }
 
-function audit(ip: string, userId: string | undefined, result: AuditResult) {
+function audit(
+  ip: string,
+  userId: string | undefined,
+  result: AuditResult,
+  details?: { reason?: string },
+) {
   getLogger().info("admin.account_delete.attempt", {
     ip,
     ...(userId ? { "user.id": userId } : {}),
     result,
+    ...(details?.reason ? { reason: details.reason } : {}),
   });
+}
+
+function serializeStoreSubscription(subscription: {
+  status: string | null;
+  currentPeriodEndsAt: Date | null;
+}) {
+  return {
+    status: subscription.status,
+    currentPeriodEndsAt: subscription.currentPeriodEndsAt?.toISOString() ?? null,
+  };
 }
 
 /**
@@ -153,7 +172,7 @@ export function accountDeleteAdminRoutes(deps: {
       return c.json({ error: "bad_request" }, 400, { "cache-control": "no-store" });
     }
 
-    const { userId, email, reason, notifyEmail } = parsed.data;
+    const { userId, email, reason, notifyEmail, confirmActiveSubscription } = parsed.data;
     const user = await deps.prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true },
@@ -175,6 +194,21 @@ export function accountDeleteAdminRoutes(deps: {
 
     const notifyAddress = user.email;
 
+    if (!confirmActiveSubscription) {
+      const active = await activeStoreSubscriptionRequiringConfirm(deps.prisma, userId);
+      if (active) {
+        audit(ip, userId, "active_subscription_blocked");
+        return c.json(
+          {
+            error: "active_subscription",
+            subscription: serializeStoreSubscription(active),
+          },
+          409,
+          { "cache-control": "no-store" },
+        );
+      }
+    }
+
     try {
       await deleteOperatorAccount(
         {
@@ -188,10 +222,13 @@ export function accountDeleteAdminRoutes(deps: {
           signal: new AbortController().signal,
         },
         userId,
+        { confirmActiveSubscription },
       );
     } catch (error) {
       if (error instanceof AdminCommandError) {
-        audit(ip, userId, "refused");
+        audit(ip, userId, "refused", {
+          reason: error instanceof Error ? error.message : String(error),
+        });
         return c.json({ error: "refused" }, 503, { "cache-control": "no-store" });
       }
       throw error;

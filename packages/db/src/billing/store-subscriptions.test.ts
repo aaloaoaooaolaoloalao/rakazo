@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PrismaClient } from "../database/client.js";
-import { hasActiveSubscription, storeEntitlementSnapshot } from "./store-subscriptions.js";
+import {
+  hasActiveSubscription,
+  isStoreBillingCustomer,
+  storeEntitlementSnapshot,
+  storeSubscriptionRequiresConfirm,
+} from "./store-subscriptions.js";
 
 const NOW = new Date("2027-01-10T00:00:00Z");
 const ENFORCED = { SPARK_BILLING_ENFORCED: "true" };
@@ -65,6 +70,54 @@ describe("hasActiveSubscription", () => {
     await expect(
       hasActiveSubscription(prisma, "user-1", { now: NOW, env: ENFORCED }),
     ).resolves.toBe(false);
+  });
+});
+
+describe("isStoreBillingCustomer", () => {
+  it("matches the subscriber id used when syncing store entitlements", () => {
+    expect(isStoreBillingCustomer("user-1", "user-1")).toBe(true);
+    expect(isStoreBillingCustomer("cus_fixture", "user-1")).toBe(false);
+  });
+});
+
+describe("storeSubscriptionRequiresConfirm", () => {
+  const now = NOW;
+
+  it("requires confirmation for live subscription states", () => {
+    for (const status of ["active", "trialing", "past_due"] as const) {
+      expect(
+        storeSubscriptionRequiresConfirm(
+          { status, currentPeriodEndsAt: new Date("2027-01-01T00:00:00Z"), endedAt: null },
+          now,
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("skips canceled subscriptions that already ended", () => {
+    expect(
+      storeSubscriptionRequiresConfirm(
+        {
+          status: "canceled",
+          currentPeriodEndsAt: new Date("2027-01-01T00:00:00Z"),
+          endedAt: new Date("2027-01-01T00:00:00Z"),
+        },
+        now,
+      ),
+    ).toBe(false);
+  });
+
+  it("requires confirmation before expiry when the record has not ended", () => {
+    expect(
+      storeSubscriptionRequiresConfirm(
+        {
+          status: "canceled",
+          currentPeriodEndsAt: new Date("2027-02-01T00:00:00Z"),
+          endedAt: null,
+        },
+        now,
+      ),
+    ).toBe(true);
   });
 });
 
