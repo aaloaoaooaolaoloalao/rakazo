@@ -5,8 +5,9 @@ import { accountDeleteAdminRoutes } from "./account-delete-routes.js";
 const TOKEN = "test-account-delete-admin-token-0123456789abcdef";
 const PATH = "/api/admin/accounts/delete";
 
-const { deleteOperatorAccount } = vi.hoisted(() => ({
+const { deleteOperatorAccount, activeStoreSubscriptionRequiringConfirm } = vi.hoisted(() => ({
   deleteOperatorAccount: vi.fn(async () => {}),
+  activeStoreSubscriptionRequiringConfirm: vi.fn(async () => null),
 }));
 
 vi.mock("../cli/admin/account-delete.js", () => ({
@@ -18,12 +19,15 @@ vi.mock("@rakazo/db", async (importOriginal) => {
   return {
     ...actual,
     assertNoOwnedOrganizationWithMembers: vi.fn(async () => {}),
+    activeStoreSubscriptionRequiringConfirm,
   };
 });
 
 describe("account delete admin route notifications", () => {
   beforeEach(() => {
     deleteOperatorAccount.mockClear();
+    activeStoreSubscriptionRequiringConfirm.mockReset();
+    activeStoreSubscriptionRequiringConfirm.mockResolvedValue(null);
   });
 
   const app = (email?: TransactionalEmailProvider) => {
@@ -100,6 +104,46 @@ describe("account delete admin route notifications", () => {
     expect(sent[0]?.to).toBe("person@example.test");
     expect(sent[0]?.subject).toContain("SparkAI");
     expect(sent[0]?.text).toContain("policy");
+  });
+
+  it("returns active_subscription when a store subscription still bills", async () => {
+    const endsAt = new Date("2027-03-01T00:00:00Z");
+    activeStoreSubscriptionRequiringConfirm.mockResolvedValue({
+      status: "active",
+      currentPeriodEndsAt: endsAt,
+    });
+    const routes = app();
+    const response = await post(routes, {
+      userId: "user-1",
+      email: "person@example.test",
+      confirm: true,
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: "active_subscription",
+      subscription: { status: "active", currentPeriodEndsAt: endsAt.toISOString() },
+    });
+    expect(deleteOperatorAccount).not.toHaveBeenCalled();
+  });
+
+  it("deletes when confirmActiveSubscription is set", async () => {
+    activeStoreSubscriptionRequiringConfirm.mockResolvedValue({
+      status: "active",
+      currentPeriodEndsAt: new Date("2027-03-01T00:00:00Z"),
+    });
+    const routes = app();
+    const response = await post(routes, {
+      userId: "user-1",
+      email: "person@example.test",
+      confirm: true,
+      confirmActiveSubscription: true,
+    });
+    expect(response.status).toBe(200);
+    expect(deleteOperatorAccount).toHaveBeenCalledWith(
+      expect.anything(),
+      "user-1",
+      { confirmActiveSubscription: true },
+    );
   });
 
   it("keeps the delete when notification delivery fails", async () => {

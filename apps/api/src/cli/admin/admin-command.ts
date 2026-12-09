@@ -38,3 +38,15 @@ export type AdminCommand = {
 
 /** A refusal the operator can act on: printed without a stack, exit status 1. */
 export class AdminCommandError extends Error {}
+
+/** An app store subscription that still bills and needs an explicit operator confirmation. */
+export class ActiveStoreSubscriptionError extends AdminCommandError {
+  constructor(
+    readonly subscription: {
+      status: string | null;
+      currentPeriodEndsAt: Date | null;
+    },
+  ) {
+    super("Active app store subscription requires --confirm-active-subscription");
+  }
+}
