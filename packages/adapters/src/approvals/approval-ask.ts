@@ -559,12 +559,20 @@ function outgoingDraftForApproval(
   return undefined;
 }
 
+/** An option left empty or switched off changes nothing in the message, so the draft card can show it. */
+function isUnset(value: unknown): boolean {
+  if (value === null || value === undefined || value === "" || value === false) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  return typeof value === "object" && Object.keys(value).length === 0;
+}
+
 function previewOutgoingDraft(
   descriptor: NonNullable<ConnectorTool["outgoingDraft"]>,
-  args: Record<string, unknown>,
+  given: Record<string, unknown>,
   secrets: string[],
 ) {
   const { kind, source, defaults = {}, recipientAlias } = descriptor;
+  const args = Object.fromEntries(Object.entries(given).filter(([, value]) => !isUnset(value)));
   const keys =
     recipientAlias && !Object.hasOwn(args, descriptor.keys.to)
       ? { ...descriptor.keys, to: recipientAlias }

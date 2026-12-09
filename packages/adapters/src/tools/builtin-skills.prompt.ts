@@ -1,4 +1,13 @@
-import { buildSkillMd, productDocMarkdownUrl, productSkillSourceNote } from "@rakazo/core";
+import {
+  buildSkillMd,
+  productDocMarkdownUrl,
+  productPrivacyUrl,
+  productSiteOrigin,
+  productSkillSourceNote,
+  productSupportUrl,
+  productTermsUrl,
+  sparkProductEnabled,
+} from "@rakazo/core";
 
 const PRODUCT_DOCS: ReadonlyArray<readonly [topics: string, slug: string]> = [
   ["Getting started, first bot, what SparkAI does", ""],
@@ -29,8 +38,32 @@ const PRODUCT_DOC_LINKS: ReadonlyArray<readonly [topics: string, url: string]> =
   ([topics, slug]) => [topics, productDocMarkdownUrl(slug)] as const,
 );
 
+/** SparkAI's site has no docs pages, only these. */
+const SPARK_SITE_PAGES: ReadonlyArray<readonly [topics: string, url: string]> = [
+  ["What SparkAI is", productSiteOrigin()],
+  ["Help and contacting support", productSupportUrl()],
+  ["Privacy policy", productPrivacyUrl()],
+  ["Terms of use", productTermsUrl()],
+];
+
+const SPARK = sparkProductEnabled();
+
 /** Fixed URLs, so fetching one can't carry anything out of a run. */
-export const RAKAZO_DOCS_URLS = PRODUCT_DOC_LINKS.map(([, url]) => url);
+export const RAKAZO_DOCS_URLS = SPARK ? [] : PRODUCT_DOC_LINKS.map(([, url]) => url);
+
+const DOCS_SKILL_BODY = SPARK
+  ? `Answer questions about SparkAI itself briefly, from what you know of the app and this conversation. SparkAI has no online docs. Never invent menus, buttons, or steps you have not seen, and never make up a SparkAI web address: its site has only these pages.
+
+${SPARK_SITE_PAGES.map(([topics, url]) => `- ${topics}: ${url}`).join("\n")}
+
+Account-specific facts (credit balance, plan, usage): point to the screen that shows them.
+
+${productSkillSourceNote()}`
+  : `Answer questions about SparkAI itself from its docs. Fetch the matching page with web_fetch before answering, then answer briefly in your own words and link the page. If fetching fails or is unavailable, answer only what this index says and link the page. Never invent menus, buttons, or steps the page doesn't show. Account-specific facts (credit balance, plan, usage) aren't in the docs: point to the screen that shows them.
+
+${PRODUCT_DOC_LINKS.map(([topics, url]) => `- ${topics}: ${url}`).join("\n")}
+
+${productSkillSourceNote()}`;
 
 /**
  * Built-in Agent Skills (SKILL.md recipes) available to every user.
@@ -56,11 +89,7 @@ const SKILLS: Array<{ name: string; description: string; body: string }> = [
   {
     name: "SparkAI",
     description: "What SparkAI is and how to use it: chat apps, computers, billing, hosting",
-    body: `Answer questions about SparkAI itself from its docs. Fetch the matching page with web_fetch before answering, then answer briefly in your own words and link the page. If fetching fails or is unavailable, answer only what this index says and link the page. Never invent menus, buttons, or steps the page doesn't show. Account-specific facts (credit balance, plan, usage) aren't in the docs: point to the screen that shows them.
-
-${PRODUCT_DOC_LINKS.map(([topics, url]) => `- ${topics}: ${url}`).join("\n")}
-
-${productSkillSourceNote()}`,
+    body: DOCS_SKILL_BODY,
   },
 ];
 

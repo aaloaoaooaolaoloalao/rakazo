@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { productDocMarkdownUrl } from "@rakazo/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BUILTIN_AGENT_SKILLS, RAKAZO_DOCS_URLS } from "./builtin-skills.prompt.js";
 
 const repoFile = (path: string) => new URL(`../../../../${path}`, import.meta.url);
@@ -22,6 +22,19 @@ describe("SparkAI skill", () => {
       expect(publishedSlugs, url).toContain(slug);
       expect(existsSync(repoFile(`docs/${slug}.md`)), url).toBe(true);
     }
+  });
+});
+
+describe("SparkAI skill on SparkAI", () => {
+  it("links only the site's real pages and fetches no docs", async () => {
+    vi.stubEnv("SPARK", "1");
+    vi.resetModules();
+    const spark = await import("./builtin-skills.prompt.js");
+    vi.unstubAllEnvs();
+    const skill = spark.BUILTIN_AGENT_SKILLS.find((s) => s.name === "SparkAI")!;
+    const urls = [...skill.content.matchAll(/https?:\/\/[^\s)]+/g)].map((match) => match[0]);
+    expect(spark.RAKAZO_DOCS_URLS).toEqual([]);
+    expect(urls.some((url) => new URL(url).pathname.includes("/docs"))).toBe(false);
   });
 });
 
