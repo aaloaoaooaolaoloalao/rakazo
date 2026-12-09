@@ -308,6 +308,21 @@ export default function Account() {
       : []),
   ];
 
+  // Payment and subscription sit right under the account row, ahead of everything else.
+  const billingLink = storeSubscriptionsEnabled()
+    ? settingsLink({
+        title: t`Subscription`,
+        href: "/billing",
+        icon: { ios: "creditcard", android: "card-outline" },
+      })
+    : showBilling() && me?.billingEnabled
+      ? settingsLink({
+          title: t`Billing`,
+          href: "/billing",
+          icon: { ios: "creditcard", android: "card-outline" },
+        })
+      : null;
+
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
@@ -340,6 +355,7 @@ export default function Account() {
           {focus !== "usage" ? usageBlock : null}
           {focus !== "usage" ? creditsRow : null}
         </SettingsGroup>
+        {billingLink ? <SettingsGroup>{billingLink}</SettingsGroup> : null}
         {focus !== "usage" ? planGroups : null}
 
         <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
@@ -444,9 +460,7 @@ export default function Account() {
           ].map(settingsLink)}
         </SettingsGroup>
 
-        {showOrganizations() ||
-        (showBilling() && me?.billingEnabled) ||
-        storeSubscriptionsEnabled() ? (
+        {showOrganizations() ? (
           <SettingsGroup>
             {showOrganizations() && organizations ? (
               <OrganizationRowMenu
@@ -474,19 +488,6 @@ export default function Account() {
                   icon: { ios: "square.stack", android: "layers-outline" },
                 })
               : null}
-            {storeSubscriptionsEnabled()
-              ? settingsLink({
-                  title: t`Subscription`,
-                  href: "/billing",
-                  icon: { ios: "creditcard", android: "card-outline" },
-                })
-              : showBilling() && me?.billingEnabled
-                ? settingsLink({
-                    title: t`Billing`,
-                    href: "/billing",
-                    icon: { ios: "creditcard", android: "card-outline" },
-                  })
-                : null}
           </SettingsGroup>
         ) : null}
 
