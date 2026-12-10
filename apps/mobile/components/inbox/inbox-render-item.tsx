@@ -3,11 +3,12 @@ import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
+import { botColors } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useCallback } from "react";
 import type { PressableProps } from "react-native";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import type { MobileBot, MobileBotSection, MobileGroup } from "../../lib/api/mobile-types";
 import type { ResolvedAppearance } from "../../lib/appearance/appearance";
 import { AvatarRow } from "../../lib/bots/avatar-life";
@@ -16,6 +17,7 @@ import { canDeleteInboxSpace, inboxItemKey } from "../../lib/inbox/inbox-spaces"
 import type { useInboxChatActions } from "../../lib/inbox/use-inbox-chat-actions";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { showOrganizations } from "../../lib/spark/product";
+import { SparkDotAvatar } from "../bots/spark-dot-avatar";
 import { NativeActionButton } from "../native/native-action-button";
 import type { NativeRowMenu } from "../native/native-row";
 import { NativeRow } from "../native/native-row";
@@ -44,6 +46,30 @@ export function InboxNewBot({ onPress }: { onPress: () => void }) {
         fill={false}
         onPress={onPress}
       />
+    </View>
+  );
+}
+
+/** The inbox with no bots at all: a centered face, what is missing, and the one way forward. */
+export function InboxEmptyState({ onPress }: { onPress: () => void }) {
+  const styles = useThemedStyles(createInboxStyles);
+  const { t } = useLingui();
+  // The list gives this no height of its own (a hosted row on iOS), so it asks for most of the screen.
+  const { height } = useWindowDimensions();
+  return (
+    <View style={[styles.emptyState, { minHeight: height * 0.6 }]}>
+      <SparkDotAvatar shape="cloud" color={botColors[3]} size={96} mood="idle" seed="empty" />
+      <Text accessibilityRole="header" style={styles.emptyStateTitle}>
+        {t`No bots yet`}
+      </Text>
+      <Text style={styles.emptyStateBody}>{t`Create a bot to get started.`}</Text>
+      <View style={styles.emptyStateAction}>
+        <NativeActionButton
+          label={t`New bot`}
+          icon={{ ios: "plus", android: "add" }}
+          onPress={onPress}
+        />
+      </View>
     </View>
   );
 }
