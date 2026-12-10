@@ -313,7 +313,7 @@ export default function Profile() {
           </SettingsGroup>
         ) : null}
 
-        {sparkProductEnabled() ? (
+        {__DEV__ && sparkProductEnabled() ? (
           <SettingsGroup>
             <SettingsRow
               accessibilityRole="button"

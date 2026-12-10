@@ -541,7 +541,7 @@ export default function Account() {
           })}
         </SettingsGroup>
 
-        {sparkProductEnabled() ? (
+        {__DEV__ && sparkProductEnabled() ? (
           <SettingsGroup>
             <SettingsRow
               accessibilityRole="button"
