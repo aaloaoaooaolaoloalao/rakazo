@@ -40,7 +40,10 @@ vi.mock("../api/api", () => ({
     headers: spaceId ? { "x-rakazo-space-id": spaceId } : {},
   }),
 }));
-vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
+vi.mock("../api/session", () => ({
+  currentSessionGeneration: () => 1,
+  registerSessionDiskCache: () => {},
+}));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
