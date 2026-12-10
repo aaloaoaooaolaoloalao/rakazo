@@ -15149,3 +15149,34 @@ msgstr "ללא שמירת נתונים"
 #: apps/web/src/components/vault/VaultItemEditor.tsx
 msgid "ZIP or postal code"
 msgstr "מיקוד"
+
+#: apps/mobile/app/(settings)/_layout.tsx
+#: apps/mobile/app/(settings)/account.tsx
+msgid "Subscription"
+msgstr "מנוי"
+
+#: apps/mobile/components/billing/store-paywall.tsx
+#: apps/mobile/components/billing/store-subscription-settings.tsx
+msgid "Restore purchases"
+msgstr "שחזור רכישות"
+
+#: apps/mobile/components/billing/store-subscription-settings.tsx
+msgid "Manage subscription"
+msgstr "ניהול המנוי"
+
+#: apps/mobile/components/billing/store-subscription-settings.tsx
+msgid "Not subscribed"
+msgstr "אין מנוי"
+
+#: apps/mobile/components/billing/store-paywall.tsx
+#: apps/mobile/components/billing/store-subscription-settings.tsx
+msgid "No subscription to restore"
+msgstr "לא נמצא מנוי לשחזור"
+
+#: apps/mobile/components/billing/store-paywall.tsx
+msgid "Your subscription is active. It can take a minute to reach your account."
+msgstr "המנוי שלך פעיל. ייתכן שיעברו כמה רגעים עד שיופיע בחשבון שלך."
+
+#: apps/mobile/lib/billing/store-purchases.ts
+msgid "Subscriptions are not available."
+msgstr "מנויים אינם זמינים כרגע."
