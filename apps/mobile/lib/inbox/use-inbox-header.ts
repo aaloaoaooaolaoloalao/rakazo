@@ -1,15 +1,15 @@
 import { useLingui } from "@lingui/react/macro";
 import { useNavigation, useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useUiLocale } from "../i18n/i18n";
-import { showActivity } from "../spark/product";
+import { showActivity, sparkProductEnabled } from "../spark/product";
 import type { CreateAction } from "./create-chooser";
 import { visibleCreateMenuItems } from "./create-chooser";
 
 /**
- * Liquid Glass home header: activity and search together on the right, and create on its own
- * glass after them. Account and integrations sit in the bottom toolbar (`InboxToolbar`), except
+ * Liquid Glass home header: a native search bar, activity on the right, and create on its own
+ * glass after it. Returns what is typed in the search bar. Account and integrations sit in the bottom toolbar (`InboxToolbar`), except
  * where Activity is hidden: there account takes the leading corner and integrations its place.
  */
 export function useInboxHeader({
@@ -33,6 +33,7 @@ export function useInboxHeader({
   const router = useRouter();
   const { t, i18n } = useLingui();
   const locale = useUiLocale();
+  const [search, setSearch] = useState("");
   useLayoutEffect(() => {
     if (!nativeHeader) return;
     const signedIn = ready && hasSession;
@@ -40,8 +41,25 @@ export function useInboxHeader({
       headerShown: signedIn,
       headerTransparent: true,
       headerStyle: { backgroundColor: "transparent" },
-      title: "",
+      // The product name between the buttons, unless a server or organization menu sits there.
+      title: sparkProductEnabled() && !headerTitle ? "SparkAI" : "",
       headerTitle,
+      headerSearchBarOptions: signedIn
+        ? {
+            placeholder: t`Search`,
+            // Always on top. Hiding the navigation bar while typing would change the header's
+            // height, which moves the inbox under it.
+            placement: "stacked" as const,
+            hideNavigationBar: false,
+            obscureBackground: false,
+            hideWhenScrolling: false,
+            autoCapitalize: "none",
+            onChangeText: (event: { nativeEvent: { text: string } }) =>
+              setSearch(event.nativeEvent.text),
+            onCancelButtonPress: () => setSearch(""),
+            onClose: () => setSearch(""),
+          }
+        : undefined,
       ...(showActivity()
         ? {}
         : {
@@ -72,14 +90,6 @@ export function useInboxHeader({
               icon: { type: "sfSymbol" as const, name: "square.grid.2x2" },
               onPress: () => router.push("/integrations"),
             },
-        {
-          type: "button" as const,
-          label: t`Search`,
-          accessibilityLabel: t`Search`,
-          identifier: "home-search-button",
-          icon: { type: "sfSymbol" as const, name: "magnifyingglass" },
-          onPress: () => router.push("/search"),
-        },
         {
           type: "menu" as const,
           label: t`Create`,
@@ -113,4 +123,5 @@ export function useInboxHeader({
     t,
     locale,
   ]);
+  return search;
 }

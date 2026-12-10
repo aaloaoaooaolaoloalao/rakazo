@@ -721,6 +721,8 @@ const styles = StyleSheet.create({
 });
 
 export default function PaywallRoute() {
-  if (storeSubscriptionsEnabled()) return <StorePaywall />;
+  // Development builds open `/paywall?preview=1` from Settings to see the offer while subscribed.
+  const { preview } = useLocalSearchParams<{ preview?: string }>();
+  if (storeSubscriptionsEnabled()) return <StorePaywall preview={__DEV__ && preview === "1"} />;
   return sparkScreen(showBilling(), <Paywall />);
 }
