@@ -52,6 +52,7 @@ import {
   Prisma,
   pageChangesScope,
   readEffectiveApprovalRules,
+  readStoreSubscription,
   removeApprovalRule,
   runAsSystem,
   runAsTenant,
@@ -211,6 +212,9 @@ export function accountRoutes(ctx: RouterContext) {
         if (input?.referralCode) await billing.claimReferral(context.actor, input.referralCode);
         return billing.status(context.actor);
       }),
+      storeSubscription: authed.billing.storeSubscription.handler(({ context }) =>
+        readStoreSubscription(deps.prisma, context.actor.userId),
+      ),
       computerUsage: authed.billing.computerUsage.handler(async ({ context }) =>
         requireBilling(deps).computerUsage(context.actor),
       ),

@@ -90,11 +90,52 @@ export async function hasActiveSubscription(
       select: { status: true, currentPeriodEndsAt: true },
     }),
   );
+  return storeSubscriptionActive(account, options.now ?? new Date());
+}
+
+/** Granted and not past its expiry: the one rule the gate and the settings screen both use. */
+function storeSubscriptionActive(
+  account: { status: string | null; currentPeriodEndsAt: Date | null } | null,
+  now: Date,
+): boolean {
   if (!account || !hasBillingAccess(account.status)) return false;
-  return (
-    account.currentPeriodEndsAt === null ||
-    account.currentPeriodEndsAt > (options.now ?? new Date())
+  return account.currentPeriodEndsAt === null || account.currentPeriodEndsAt > now;
+}
+
+/** The user's app store subscription as the server stored it from the provider's webhook. */
+export type StoreSubscriptionState = {
+  active: boolean;
+  trial: boolean;
+  /** Whether it renews at `expiresAt`; false once it is set to end or has ended. */
+  willRenew: boolean;
+  /** When the current period (or trial) ends, ISO 8601. */
+  expiresAt: string | null;
+};
+
+/**
+ * The signed-in user's own store subscription, read from their billing account (whose customer
+ * id is the user id). Active by the rule `hasActiveSubscription` applies when enforcement is on,
+ * ignoring exemptions. Null when the server has never stored one for them.
+ */
+export async function readStoreSubscription(
+  prisma: Pick<PrismaClient, "billingAccount">,
+  userId: string,
+  now: Date = new Date(),
+): Promise<StoreSubscriptionState | null> {
+  const account = await runAsSystem("read a store subscription", () =>
+    prisma.billingAccount.findUnique({
+      where: { customerId: userId },
+      select: { status: true, currentPeriodEndsAt: true, cancelAtPeriodEnd: true },
+    }),
   );
+  if (!account) return null;
+  const active = storeSubscriptionActive(account, now);
+  return {
+    active,
+    trial: active && account.status === "trialing",
+    willRenew: active && !account.cancelAtPeriodEnd,
+    expiresAt: account.currentPeriodEndsAt?.toISOString() ?? null,
+  };
 }
 
 /** The stored subscription for a store entitlement, in the shape every billing reader knows. */
