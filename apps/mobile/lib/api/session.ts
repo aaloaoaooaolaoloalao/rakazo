@@ -8,6 +8,7 @@ import { rememberSignedIn } from "../auth/returning-user";
 import { forgetReferrals } from "../billing/referral";
 import { stopLiveNotifications } from "../notifications/live-notifications";
 import { clearFailedSends } from "../thread/send/thread-feedback";
+import { clearKeychainOnFreshInstall } from "./fresh-install";
 import { clearNetworkCache } from "./network-cache";
 
 const SESSION_KEY = "rakazo.session_token";
@@ -427,7 +428,7 @@ function saveRotatedToken(generation: number, token: string): Promise<void> {
 
 /** Snapshots the active token without treating an unreadable store as an empty session. */
 export async function snapshotSessionToken(): Promise<{ ok: true; value: string } | { ok: false }> {
-  recovery ??= recoverRotatedToken();
+  recovery ??= clearKeychainOnFreshInstall().then(recoverRotatedToken);
   const attempt = recovery;
   if (!(await attempt)) {
     // The saved token may be the revoked one; the next read tries again.
