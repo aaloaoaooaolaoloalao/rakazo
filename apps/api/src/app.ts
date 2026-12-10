@@ -103,6 +103,7 @@ import { finishStalledOrganizationDeletions } from "./account/account-deletion.j
 import { mountAccountExportRoute } from "./account/account-export.js";
 import { mountAccountImportRoute } from "./account/account-import.js";
 import { mountAuditExportRoute } from "./account/audit-export.js";
+import { accountDeleteAdminRoutes } from "./admin/account-delete-routes.js";
 import { announcementAdminRoutes } from "./announcements/admin-routes.js";
 import { createAnnouncements } from "./announcements/announcements.js";
 import { appFeedbackRoutes } from "./app-feedback.js";
@@ -865,6 +866,20 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     "/",
     announcementAdminRoutes({ announcements, token: process.env.ANNOUNCEMENTS_ADMIN_TOKEN }),
   );
+  if (jobPool) {
+    app.route(
+      "/",
+      accountDeleteAdminRoutes({
+        prisma,
+        secrets,
+        env,
+        pool: jobPool,
+        clientIp: requestClientIp,
+        email,
+        onEmailError,
+      }),
+    );
+  }
   app.route(
     "/",
     appFeedbackRoutes({

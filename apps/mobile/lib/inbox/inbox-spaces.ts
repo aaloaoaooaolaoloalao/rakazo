@@ -126,6 +126,7 @@ export function spaceInboxItems(
   collapsed: ReadonlySet<string> = new Set(),
   editableSpaceId?: string,
   now = Date.now(),
+  spaceHeadings = true,
 ): InboxSpaceItem[] {
   return spaces.flatMap((space): InboxSpaceItem[] => {
     const allChats = [
@@ -149,8 +150,12 @@ export function spaceInboxItems(
     const snoozed = allChats.filter(isSnoozed);
     const chats = allChats.filter((item) => !isSnoozed(item));
     const items: InboxSpaceItem[] = [];
-    // A Space with guests keeps its heading, which marks them, even as the only one.
-    if (spaces.length > 1 || !space.isDefault || allChats.length === 0 || space.hasGuests) {
+    // A Space with guests keeps its heading, which marks them, even as the only one. With Spaces
+    // hidden, only an empty Space keeps it, as the place the create hint hangs from.
+    if (
+      allChats.length === 0 ||
+      (spaceHeadings && (spaces.length > 1 || !space.isDefault || space.hasGuests))
+    ) {
       items.push({ type: "heading", key: space.id, title: space.name, space });
     }
     for (const group of groupBotsForSidebar(chats, space.botSections, {

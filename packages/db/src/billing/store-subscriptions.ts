@@ -1,14 +1,76 @@
 import type { BillingSubscriptionSnapshot, StoreEntitlement } from "@rakazo/adapter-kit";
 import { readSubscriptionGate } from "@rakazo/core";
-import type { PrismaClient } from "../database/client.js";
+import type { BillingAccount, PrismaClient } from "../database/client.js";
 import { runAsSystem } from "../database/row-security.js";
 import { IsolationError } from "../database/scope.js";
 import {
   createBillingAccount,
   hasBillingAccess,
+  ownedBillingAccounts,
   ownedOrganizationId,
   syncBillingSnapshot,
 } from "./billing.js";
+import { personalOrganizationIds } from "../spaces/spaces.js";
+
+type StoreBillingAccount = Pick<
+  BillingAccount,
+  "organizationId" | "customerId" | "status" | "currentPeriodEndsAt" | "endedAt"
+>;
+
+/** App store billing uses the subscriber's user id as the stored billing customer id. */
+export function isStoreBillingCustomer(customerId: string, userId: string): boolean {
+  return customerId === userId;
+}
+
+/** Whether an operator must confirm before deleting an account that still has store billing. */
+export function storeSubscriptionRequiresConfirm(
+  account: Pick<BillingAccount, "status" | "currentPeriodEndsAt" | "endedAt">,
+  now = new Date(),
+): boolean {
+  const status = account.status;
+  if (status === "active" || status === "trialing" || status === "past_due") return true;
+  if (account.endedAt) return false;
+  return account.currentPeriodEndsAt !== null && account.currentPeriodEndsAt > now;
+}
+
+export function departingStoreBillingAccounts(
+  billing: readonly StoreBillingAccount[],
+  departingOrganizationIds: ReadonlySet<string>,
+  userId: string,
+): StoreBillingAccount[] {
+  return billing.filter(
+    (account) =>
+      departingOrganizationIds.has(account.organizationId) &&
+      isStoreBillingCustomer(account.customerId, userId),
+  );
+}
+
+export function departingStripeBillingAccounts(
+  billing: readonly StoreBillingAccount[],
+  departingOrganizationIds: ReadonlySet<string>,
+  userId: string,
+): StoreBillingAccount[] {
+  return billing.filter(
+    (account) =>
+      departingOrganizationIds.has(account.organizationId) &&
+      !isStoreBillingCustomer(account.customerId, userId),
+  );
+}
+
+export async function activeStoreSubscriptionRequiringConfirm(
+  prisma: PrismaClient,
+  userId: string,
+  options: { now?: Date } = {},
+): Promise<Pick<BillingAccount, "status" | "currentPeriodEndsAt"> | null> {
+  const departing = new Set(await personalOrganizationIds(prisma, userId));
+  const billing = await ownedBillingAccounts(prisma, userId);
+  for (const account of departingStoreBillingAccounts(billing, departing, userId)) {
+    if (storeSubscriptionRequiresConfirm(account, options.now)) {
+      return { status: account.status, currentPeriodEndsAt: account.currentPeriodEndsAt };
+    }
+  }
+  return null;
+}
 
 /**
  * Whether the user may start new work. Everyone may while enforcement is off, and exempt users

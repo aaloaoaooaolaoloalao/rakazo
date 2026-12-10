@@ -36,9 +36,11 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
   query: string,
   labels?: { pinned: string; unassigned: string },
   now = Date.now(),
+  hideSpaceNames = false,
 ) {
   const needle = query.toLowerCase();
-  const showSpaceNames = spaces.length > 1;
+  const multipleSpaces = spaces.length > 1;
+  const showSpaceNames = multipleSpaces && !hideSpaceNames;
   // Search still finds a snoozed chat; the list itself leaves it out until it wakes.
   const listed = (chat: SidebarChat) =>
     needle
@@ -95,14 +97,14 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
       // The first header needs a title so it can host the Space settings button.
       const title = untitledTiles
         ? null
-        : showSpaceNames || (index === firstHeader && !group.title)
+        : showSpaceNames || (!hideSpaceNames && index === firstHeader && !group.title)
           ? space.name
           : group.title;
       return {
         ...group,
         tiles: group.key === "pinned",
         sectionId: group.key.startsWith("section:") ? group.key.slice("section:".length) : null,
-        key: showSpaceNames ? `space:${space.id}:${group.key}` : group.key,
+        key: multipleSpaces ? `space:${space.id}:${group.key}` : group.key,
         title,
         subtitle: showSpaceNames && group.title ? group.title : undefined,
         showLock: showSpaceNames,
@@ -113,7 +115,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
         emptySpaceId: undefined as string | undefined,
         spaceId: space.id,
         spaceName: space.name,
-        canOpenSpaceSettings: index === firstHeader,
+        canOpenSpaceSettings: !hideSpaceNames && index === firstHeader,
       };
     });
     if (sections.length > 0) return sections;
@@ -124,7 +126,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
     const emptySections = needle
       ? []
       : space.botSections.map((section) => ({
-          key: showSpaceNames ? `space:${space.id}:section:${section.id}` : `section:${section.id}`,
+          key: multipleSpaces ? `space:${space.id}:section:${section.id}` : `section:${section.id}`,
           title: showSpaceNames ? space.name : section.name,
           subtitle: showSpaceNames ? section.name : undefined,
           bots: [] as (typeof sections)[number]["bots"],
@@ -140,7 +142,7 @@ export function sidebarGroupsForSpaces<TBot extends SidebarChat, TGroup extends 
         }));
     // A lone space is the selected one, so its settings stay in the account menu too.
     const lone = !showSpaceNames && !space.canRename && !space.canDelete;
-    if (lone && (needle || emptySections.length > 0)) {
+    if (hideSpaceNames || (lone && (needle || emptySections.length > 0))) {
       return emptySections;
     }
     return [

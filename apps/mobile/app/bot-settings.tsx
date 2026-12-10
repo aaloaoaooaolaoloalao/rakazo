@@ -55,7 +55,12 @@ import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens } from "../lib/native/native";
 import { formRead, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
-import { showModelSettings, showVoiceSettings, sparkProductEnabled } from "../lib/spark/product";
+import {
+  showModelSettings,
+  showOwnComputer,
+  showVoiceSettings,
+  sparkProductEnabled,
+} from "../lib/spark/product";
 import { notifyConversationCleared } from "../lib/thread/conversation-cleared";
 import { deviceVoices, setVoiceForBot, voiceForBot, voiceLabel } from "../lib/voice/bot-voices";
 import { loadDeviceVoiceEnabled } from "../lib/voice/device-voice";
@@ -590,11 +595,13 @@ function BotSettings() {
               </SettingsGroup>
             ) : null}
             <SettingsGroup>
+              {showOwnComputer() ? (
               <SettingsSwitch
                 label={t`Own computer`}
                 value={computerMode === "dedicated"}
                 onChange={(value) => setComputerMode(value ? "dedicated" : "team")}
               />
+              ) : null}
               {computerMaintenanceRows}
               {computerHomeVersionRows}
             </SettingsGroup>
@@ -652,7 +659,7 @@ function BotSettings() {
                 ) : null}
               </SettingsGroup>
             ) : null}
-            {botId ? <LoginBotGroup botId={botId} /> : null}
+            {botId && showOwnComputer() ? <LoginBotGroup botId={botId} /> : null}
             <View style={{ gap: 7 }}>
               <View
                 style={{

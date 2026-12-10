@@ -103,7 +103,7 @@ const { scopes, recordScope, productUiFlags } = vi.hoisted(() => {
       },
   };
 });
-vi.mock("../../product-ui", () => ({ PRODUCT_UI: productUiFlags }));
+vi.mock("../../product-ui", () => ({ PRODUCT_UI: productUiFlags, showOrganizations: () => true }));
 vi.mock("../model-settings/ModelSettingsOverlay", () => ({
   ModelSettingsOverlay: recordScope("models"),
 }));

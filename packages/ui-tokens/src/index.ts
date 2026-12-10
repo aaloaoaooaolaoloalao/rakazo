@@ -565,6 +565,8 @@ export const PRODUCT_UI = {
   hideMeetings: false,
   /** Hide organization and Space management. Mobile reads this; web does not. */
   hideOrganizations: true,
+  /** Hide giving a bot its own computer: SparkAI gives each person one shared computer. */
+  hideOwnComputer: true,
   /** Hide the Activity view; the home header offers Integrations in its place. Mobile reads this; web does not. */
   hideActivity: true,
 } as const;

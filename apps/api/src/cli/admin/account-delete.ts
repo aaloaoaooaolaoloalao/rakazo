@@ -17,9 +17,11 @@ import {
   userDeviceForwardSecret,
 } from "@rakazo/adapters";
 import {
+  activeStoreSubscriptionRequiringConfirm,
   assertNoOwnedOrganizationWithMembers,
   clearAccountIdentity,
   createThreadEvents,
+  departingStripeBillingAccounts,
   fullMembershipOrganizationIds,
   ownedBillingAccounts,
   personalOrganizationIds,
@@ -32,13 +34,17 @@ import { revokeUserDevices } from "../../auth/user-devices.js";
 import { createBillingService } from "../../billing/billing.js";
 import { adminEmail, findAdminAccount } from "./account-target.js";
 import type { AdminCommand, AdminContext } from "./admin-command.js";
-import { AdminCommandError } from "./admin-command.js";
+import { ActiveStoreSubscriptionError, AdminCommandError } from "./admin-command.js";
 import { adminBillingProvider } from "./billing-provider.js";
+
+export type DeleteOperatorAccountOptions = {
+  confirmActiveSubscription?: boolean;
+};
 
 export const accountDeleteCommand: AdminCommand = {
   path: ["account", "delete"],
-  usage: "<email> [--confirm]",
-  flags: ["confirm"],
+  usage: "<email> [--confirm] [--confirm-active-subscription]",
+  flags: ["confirm", "confirm-active-subscription"],
   parse: ([address, ...extra], flags) => {
     const email = adminEmail(address);
     if (!email || extra.length) return null;
@@ -50,27 +56,44 @@ export const accountDeleteCommand: AdminCommand = {
           text: `Add --confirm to permanently delete the account for ${user.email} (${user.id}).`,
           json: { userId: user.id, deleted: false },
         };
-      await deleteAccount(context, user.id);
+      await deleteOperatorAccount(context, user.id, {
+        confirmActiveSubscription: flags["confirm-active-subscription"] === true,
+      });
       return { text: "Account deleted.", json: { userId: user.id, deleted: true } };
     };
   },
 };
 
-async function deleteAccount(
-  { env, pool, prisma, secrets, useJobs }: AdminContext,
+export async function operatorAccountDeletionPreflight(
+  prisma: AdminContext["prisma"],
+  env: AdminContext["env"],
   userId: string,
-) {
+  options: DeleteOperatorAccountOptions = {},
+): Promise<void> {
   if (env.wakeupDriver === "memory")
     throw new AdminCommandError("Account deletion from the CLI requires the database job runner");
   const provider = adminBillingProvider(env);
   if (!provider) {
     const departing = new Set(await personalOrganizationIds(prisma, userId));
     const billing = await ownedBillingAccounts(prisma, userId);
-    if (billing.some(({ organizationId }) => departing.has(organizationId)))
+    if (departingStripeBillingAccounts(billing, departing, userId).length > 0)
       throw new AdminCommandError(
         "Configure billing before deleting an account with billing records",
       );
   }
+  if (!options.confirmActiveSubscription) {
+    const active = await activeStoreSubscriptionRequiringConfirm(prisma, userId);
+    if (active) throw new ActiveStoreSubscriptionError(active);
+  }
+}
+
+export async function deleteOperatorAccount(
+  { env, pool, prisma, secrets, useJobs }: AdminContext,
+  userId: string,
+  options: DeleteOperatorAccountOptions = {},
+) {
+  await operatorAccountDeletionPreflight(prisma, env, userId, options);
+  const provider = adminBillingProvider(env);
 
   const realtime = new PostgresRealtimeFanout({
     connectionString: env.realtimeDatabaseUrl,

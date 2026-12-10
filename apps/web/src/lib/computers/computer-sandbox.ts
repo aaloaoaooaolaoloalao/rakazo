@@ -1,5 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { ComputerStatus, Me } from "@rakazo/contracts";
+import { sparkProductEnabled } from "@rakazo/core";
+import { PRODUCT_UI } from "@rakazo/ui-tokens";
 import { rpc } from "../query/rpc";
 import { errorText } from "../query/user-error";
 
@@ -15,6 +17,11 @@ export function runsOnUserMachine(
 
 export function computersAreUnavailable(sandboxProvider: string | null | undefined): boolean {
   return sandboxProvider === "none" || sandboxProvider === "";
+}
+
+/** Whether a bot can be given a computer of its own, rather than the one its owner's bots share. */
+export function ownComputerOffered(): boolean {
+  return !(sparkProductEnabled() && PRODUCT_UI.hideOwnComputer);
 }
 
 /** Whether an account may run its computers on its own provider on this deployment. */

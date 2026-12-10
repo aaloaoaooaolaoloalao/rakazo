@@ -18,6 +18,7 @@ import {
   installedPluginSelection,
   managedAppFor,
   organizationOfSpace,
+  sparkProductEnabled,
 } from "@rakazo/core";
 import {
   Button,
@@ -470,14 +471,16 @@ export function PluginsOverlay({
                   <Trans>Templates</Trans>
                 </Button>
               ) : null}
-              <AddMenu
-                presets={sourcePresets}
-                onGithub={() => openAddView("github")}
-                onSource={beginSource}
-                onBrowseMcp={() => openAddView("browseMcp")}
-                onDomainSearch={catalogFeedEnabled ? () => openAddView("domain") : undefined}
-                onOpenMcp={onOpenMcp}
-              />
+              {sparkProductEnabled() ? null : (
+                <AddMenu
+                  presets={sourcePresets}
+                  onGithub={() => openAddView("github")}
+                  onSource={beginSource}
+                  onBrowseMcp={() => openAddView("browseMcp")}
+                  onDomainSearch={catalogFeedEnabled ? () => openAddView("domain") : undefined}
+                  onOpenMcp={onOpenMcp}
+                />
+              )}
             </div>
           ) : null}
           <DialogClose

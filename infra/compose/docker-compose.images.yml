@@ -614,6 +614,11 @@ services:
       APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
       APPLE_PRIVATE_KEY_FILE: ${APPLE_PRIVATE_KEY_FILE:-}
       SCIM_BEARER_TOKEN: ${SCIM_BEARER_TOKEN:-}
+      # Dedicated bearer for POST /api/admin/accounts/delete (local operator dashboard only).
+      ACCOUNT_DELETE_ADMIN_TOKEN: ${ACCOUNT_DELETE_ADMIN_TOKEN:-}
+      ACCOUNT_DELETE_ADMIN_TOKEN_FILE: ${ACCOUNT_DELETE_ADMIN_TOKEN_FILE:-}
+      # Optional comma-separated client IPs allowed to call account-delete admin routes.
+      ADMIN_ALLOWED_IPS: ${ADMIN_ALLOWED_IPS:-}
       SIGNUPS_ENABLED:
       SIGNUP_ALLOWLIST:
       DEFAULT_MODEL_PROVIDER:

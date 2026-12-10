@@ -89,6 +89,12 @@ describe("editOutgoingDraft", () => {
     });
   });
 
+  it("treats an email body sent as null like an omitted one", () => {
+    const empty = { ...draft, values: { ...draft.values, body: "" } };
+    const effect = { id: "effect", request: { ...args, body: null } };
+    expect(editOutgoingDraft(effect, empty, outgoingDraftAnswer(values))?.request).toEqual(edited);
+  });
+
   it("can edit a conversation from a channel ID to a named channel", () => {
     const message = { kind: "message", to: "C12345", body: "Note" } as const;
     const update = { ...message, to: "#general" };

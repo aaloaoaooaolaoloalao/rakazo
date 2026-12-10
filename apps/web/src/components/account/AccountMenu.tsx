@@ -25,6 +25,7 @@ import {
   DeleteOrganizationDialog,
   removeOrganization,
 } from "../../pages/settings/OrganizationSettingsPanel";
+import { showOrganizations } from "../../product-ui";
 import { DeleteAccountForm, hasDeleteRedirectError } from "./AccountAccess";
 
 /**
@@ -49,7 +50,7 @@ export function AccountMenu({
   const [deletingOrganization, setDeletingOrganization] = useState(false);
   const active = organizations.find((organization) => organization.id === activeOrganizationId);
   const deletableOrganization =
-    active && canDeleteOrganization(organizations, active) ? active : null;
+    showOrganizations() && active && canDeleteOrganization(organizations, active) ? active : null;
   return (
     <>
       <DropdownMenu>
@@ -76,7 +77,7 @@ export function AccountMenu({
               <DropdownMenuSeparator />
             </>
           ) : null}
-          {organizations.length > 1 ? (
+          {showOrganizations() && organizations.length > 1 ? (
             <>
               <DropdownMenuRadioGroup
                 value={activeOrganizationId}

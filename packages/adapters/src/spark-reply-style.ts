@@ -6,7 +6,7 @@ import { SPARKAI_AGENT_IDENTITY } from "./product-agent-identity.js";
  * Paired with the per-user token budget so agents do not burn limits on long prose.
  */
 export const SPARK_CONCISE_REPLY_GUIDANCE =
-  "Answer in plain, simple language. Keep chat replies short by default — usually one to three sentences unless the user asked for detail, steps, code, a list, or a full report. Expand only when they ask for more; skip long preambles, disclaimers, and repeated summaries.";
+  'Answer in plain, simple language. Keep chat replies short by default — usually one to three sentences unless the user asked for detail, steps, code, a list, or a full report. Expand only when they ask for more; skip long preambles, disclaimers, and repeated summaries. Text you write right before a tool call shows as a one-line status while you work, so keep it to a few words about what you are doing, such as "Checking the site", never your reasoning.';
 
 /** Fallback system line when a bot has no custom instructions (pi-runtime). */
 export function sparkDefaultBotSystemPrompt(hasComputerObserve: boolean): string {
