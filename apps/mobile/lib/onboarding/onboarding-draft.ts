@@ -26,7 +26,7 @@ function isTone(value: unknown): value is OnboardingTone {
 }
 
 function isStep(value: unknown): value is OnboardingStep {
-  return value === 1 || value === 2 || value === 3 || value === 4;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 6;
 }
 
 function stringList(value: unknown): string[] {
@@ -65,6 +65,10 @@ export function parseOnboardingDraft(raw: string | null): OnboardingDraft | null
         taskOther: typeof answers.taskOther === "string" ? answers.taskOther : "",
         agentName: typeof answers.agentName === "string" ? answers.agentName : "",
         tone,
+        shape:
+          typeof answers.shape === "number" && Number.isInteger(answers.shape) && answers.shape >= 0
+            ? answers.shape
+            : null,
       },
     };
   } catch {

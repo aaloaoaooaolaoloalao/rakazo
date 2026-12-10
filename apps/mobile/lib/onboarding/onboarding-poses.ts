@@ -128,7 +128,7 @@ export function stageHeight(kind: OnboardingStageKind): number {
   }
 }
 
-export type OnboardingStep = 1 | 2 | 3 | 4;
+export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 export function stageKindFor(step: OnboardingStep): OnboardingStageKind {
   switch (step) {
@@ -137,8 +137,12 @@ export function stageKindFor(step: OnboardingStep): OnboardingStageKind {
     case 2:
       return "around";
     case 3:
-      return "team";
+      return "burden";
     case 4:
+      return "team";
+    case 5:
+      return "mailCalendar";
+    case 6:
       return "hero";
     default: {
       const unreachable: never = step;
@@ -147,4 +151,4 @@ export function stageKindFor(step: OnboardingStep): OnboardingStageKind {
   }
 }
 
-export const ONBOARDING_STEP_COUNT = 4;
+export const ONBOARDING_STEP_COUNT = 6;
