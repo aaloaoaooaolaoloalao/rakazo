@@ -21,14 +21,14 @@ export function readSubscriptionGate(env: NodeJS.ProcessEnv = process.env): {
   enforced: boolean;
   exemptUserIds: ReadonlySet<string>;
 } {
-  const enforced = ["1", "true", "yes"].includes(
-    (env.SPARK_BILLING_ENFORCED ?? "").trim().toLowerCase(),
-  );
-  const exemptUserIds = new Set(
-    (env.SPARK_BILLING_EXEMPT_USER_IDS ?? "")
+  const enforcedRaw: string = env.SPARK_BILLING_ENFORCED ?? "";
+  const enforced = ["1", "true", "yes"].includes(enforcedRaw.trim().toLowerCase());
+  const exemptIdsRaw: string = env.SPARK_BILLING_EXEMPT_USER_IDS ?? "";
+  const exemptUserIds = new Set<string>(
+    exemptIdsRaw
       .split(",")
-      .map((id) => id.trim())
-      .filter((id) => id.length > 0),
+      .map((id: string) => id.trim())
+      .filter((id: string) => id.length > 0),
   );
   return { enforced, exemptUserIds };
 }
