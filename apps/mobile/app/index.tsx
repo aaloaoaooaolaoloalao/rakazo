@@ -67,6 +67,7 @@ import { signOut } from "../lib/auth/api-auth";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
 import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
+import { openNewAgentOrPaywall } from "../lib/billing/subscription-access";
 import { AvatarViewportScope, createAvatarViewport } from "../lib/bots/avatar-life";
 import { mobileLogoAvatarActivity } from "../lib/bots/logo-avatar-activity";
 import { useUiLocale } from "../lib/i18n/i18n";
@@ -719,11 +720,13 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
 
   const newBot = useCallback(
     (spaceId?: string) =>
-      openCreate({
-        pathname: "/new-bot",
-        params: { avatarSet: me?.botAvatarSet, ...(spaceId ? { spaceId } : {}) },
-      }),
-    [me?.botAvatarSet, openCreate],
+      openNewAgentOrPaywall(router, () =>
+        openCreate({
+          pathname: "/new-bot",
+          params: { avatarSet: me?.botAvatarSet, ...(spaceId ? { spaceId } : {}) },
+        }),
+      ),
+    [me?.botAvatarSet, openCreate, router],
   );
 
   const runCreateAction = useCallback(

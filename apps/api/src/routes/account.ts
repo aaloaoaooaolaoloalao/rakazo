@@ -43,6 +43,7 @@ import {
   findDefaultVoiceCredential,
   findModelCredential,
   findModelCredentialById,
+  hasActiveSubscription,
   isRecordNotFound,
   listApprovalRules,
   listAuditEvents,
@@ -215,6 +216,9 @@ export function accountRoutes(ctx: RouterContext) {
       storeSubscription: authed.billing.storeSubscription.handler(({ context }) =>
         readStoreSubscription(deps.prisma, context.actor.userId),
       ),
+      subscriptionAccess: authed.billing.subscriptionAccess.handler(async ({ context }) => ({
+        access: await hasActiveSubscription(deps.prisma, context.actor.userId),
+      })),
       computerUsage: authed.billing.computerUsage.handler(async ({ context }) =>
         requireBilling(deps).computerUsage(context.actor),
       ),

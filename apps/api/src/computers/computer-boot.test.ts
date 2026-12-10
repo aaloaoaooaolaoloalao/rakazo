@@ -88,6 +88,26 @@ beforeEach(() => {
 });
 
 describe("computer boot", () => {
+  it("refuses to start a computer without a subscription when billing is enforced", async () => {
+    vi.stubEnv("SPARK_BILLING_ENFORCED", "true");
+    try {
+      const findBot = vi.fn().mockResolvedValue(stoppedBot);
+      const prisma = {
+        billingAccount: { findUnique: vi.fn().mockResolvedValue(null) },
+        bot: { findFirst: findBot },
+      } as unknown as PrismaClient;
+
+      const response = await boot(prisma);
+
+      expect(response?.status).toBe(403);
+      expect(await response?.text()).toContain("subscription_required");
+      expect(findBot).not.toHaveBeenCalled();
+      expect(lifecycle.provisionComputer).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each([false, true])("uses claimless lease acquisition when busy=%s", async (busy) => {
     lifecycle.acquireComputerExecutionLease.mockImplementation(lifecycle.realAcquire!);
     lifecycle.provisionComputer.mockRejectedValue(new Error("stop after the lease"));

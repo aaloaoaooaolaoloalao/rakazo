@@ -36,11 +36,18 @@ import {
   ComputerCommandSchema,
   foldComputerCommands,
 } from "@rakazo/contracts";
-import { ACTIVE_RUN_STATUSES, ClientError, computerUsingRuns, scrollDirection } from "@rakazo/core";
+import {
+  ACTIVE_RUN_STATUSES,
+  ClientError,
+  computerUsingRuns,
+  SubscriptionRequiredError,
+  scrollDirection,
+} from "@rakazo/core";
 import { addScreenProxyCapability } from "@rakazo/core/node/screen-capability";
 import type { ComputerRunEnd } from "@rakazo/db";
 import {
   expireComputerExecutionLeases,
+  hasActiveSubscription,
   IsolationError,
   isRecordNotFound,
   parseComputerMode,
@@ -103,12 +110,19 @@ function transferMaxBytes(deps: RouterContext["deps"], kind: string) {
 
 export function computerRoutes(ctx: RouterContext) {
   const { deps, repos, taughtSkills, authed } = ctx;
+  /** Starting or waking a cloud computer costs money, so it needs a subscription like a run. */
+  const requireSubscription = async (actor: { userId: string }) => {
+    if (!(await hasActiveSubscription(deps.prisma, actor.userId))) {
+      throw new SubscriptionRequiredError();
+    }
+  };
   return {
     computer: {
       status: authed.computer.status.handler(async ({ context, input }) =>
         computerStatus(deps, context.actor, input.botId),
       ),
       boot: authed.computer.boot.handler(async ({ context, input }) => {
+        await requireSubscription(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         if (bot.computer.state === "running" && bot.computer.providerRef) {
@@ -273,6 +287,7 @@ export function computerRoutes(ctx: RouterContext) {
         return computerStatus(deps, context.actor, input.botId);
       }),
       recover: authed.computer.recover.handler(async ({ context, input }) => {
+        await requireSubscription(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         assertNotAnotherPersonsControl(bot.computer, context.actor);
@@ -293,6 +308,7 @@ export function computerRoutes(ctx: RouterContext) {
         }
       }),
       reset: authed.computer.reset.handler(async ({ context, input }) => {
+        await requireSubscription(context.actor);
         const status = await runComputerReplace(deps, context, input.botId, "reset", "reset");
         // Counted once the reset ran, so a refused request is not a repair.
         deps.analytics?.capture(context.actor.userId, {
@@ -302,6 +318,7 @@ export function computerRoutes(ctx: RouterContext) {
         return status;
       }),
       update: authed.computer.update.handler(async ({ context, input }) => {
+        await requireSubscription(context.actor);
         const bot = await repos.getBot(context.actor, input.botId);
         if (!bot.computer) throw new IsolationError();
         assertNotAnotherPersonsControl(bot.computer, context.actor);
@@ -500,6 +517,7 @@ export function computerRoutes(ctx: RouterContext) {
         );
         let entries: Awaited<ReturnType<SandboxProvider["listFiles"]>>;
         if (computer.state === "running" && computer.providerRef) {
+          await requireSubscription(context.actor);
           await deps.prisma.computer.updateMany({
             where: { id: computer.id, state: "running" },
             data: { updatedAt: new Date() },
@@ -526,6 +544,7 @@ export function computerRoutes(ctx: RouterContext) {
         );
         let content: string;
         if (bot.computer.state === "running" && bot.computer.providerRef) {
+          await requireSubscription(context.actor);
           await deps.prisma.computer.updateMany({
             where: { id: bot.computer.id, state: "running" },
             data: { updatedAt: new Date() },
@@ -573,6 +592,7 @@ export function computerRoutes(ctx: RouterContext) {
         if (computer.state !== "running" || !computer.providerRef) {
           throw new ORPCError("CONFLICT", { message: "Start the computer first." });
         }
+        await requireSubscription(context.actor);
         await keepComputerAwake(deps, computer.id);
         const storedPath = callerWorkspacePath(() =>
           resolveBotWorkspacePath(parseComputerMode(computer.scope), bot.id, input.path),
@@ -608,6 +628,7 @@ export function computerRoutes(ctx: RouterContext) {
         if (!holdsComputerControl(computer, bot.id, context.actor)) {
           throw new ORPCError("FORBIDDEN", { message: "Take control first." });
         }
+        await requireSubscription(context.actor);
         const maxBytes = transferMaxBytes(deps, computer.kind);
         if (input.contentBase64.length > Math.ceil(maxBytes / 3) * 4) {
           throw new ORPCError("BAD_REQUEST", {
@@ -662,6 +683,7 @@ export function computerRoutes(ctx: RouterContext) {
         ) {
           return { url: null };
         }
+        await requireSubscription(context.actor);
         // Same rule as the interactive screen: only the user holding this bot's control lease.
         if (!holdsComputerControl(computer, bot.id, context.actor) || !computer.controlLeaseId) {
           throw new ORPCError("FORBIDDEN", { message: "Take control first." });
@@ -713,6 +735,7 @@ export function computerRoutes(ctx: RouterContext) {
         ) {
           return { url: null };
         }
+        await requireSubscription(context.actor);
         const computer = bot.computer;
         // Everyone in the Space can watch; only the person holding control can drive it.
         const holder = holdsComputerControl(computer, bot.id, context.actor);
