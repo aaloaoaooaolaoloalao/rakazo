@@ -2,12 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import { MEMORY_INDEX_PATH, resolveBotAvatarSet } from "@rakazo/contracts";
-import {
-  botLookState,
-  botLookWithShape,
-  newBotLook,
-  newBotLookInput,
-} from "@rakazo/core";
+import { botLookState, botLookWithShape, newBotLook, newBotLookInput } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { botColors } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
@@ -40,6 +35,7 @@ import { errorText } from "../lib/api/user-error";
 import { updateAccountName } from "../lib/auth/api-auth";
 import { explicitSignInRoute } from "../lib/auth/auth-routing";
 import { isPaywallShown } from "../lib/billing/billing";
+import { rememberAgentToIntroduce } from "../lib/billing/subscription-access";
 import { createInboxBot } from "../lib/inbox/create-inbox-bot";
 import { useMobileTokens } from "../lib/native/native";
 import { registerPushToken } from "../lib/notifications/push";
@@ -312,17 +308,12 @@ function Onboarding() {
     offerSubscription(href);
   }
 
-  /** The last step: the subscription, over the new agent's chat, which it greets once paid. */
+  /** The last step: the subscription, over the new agent's chat, which greets once paid. */
   function offerSubscription(href: Href | null) {
     if (!storeSubscriptionsEnabled() || isPaywallShown()) return;
-    const botId =
-      href && typeof href !== "string" && typeof href.params?.botId === "string"
-        ? href.params.botId
-        : undefined;
-    router.push({
-      pathname: "/paywall",
-      params: botId ? { dismissible: "1", introduce: botId } : { dismissible: "1" },
-    });
+    const botId = href && typeof href !== "string" ? href.params?.botId : undefined;
+    if (typeof botId === "string") rememberAgentToIntroduce(botId);
+    router.push("/paywall?dismissible=1");
   }
 
   if (!hydrated) {
