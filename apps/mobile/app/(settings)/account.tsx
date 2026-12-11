@@ -36,7 +36,7 @@ import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { useTimeUntil } from "../../lib/i18n/time-until";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
-import { reopenOnboarding, sparkSignOutDestination } from "../../lib/onboarding/onboarding-gate";
+import { sparkSignOutDestination } from "../../lib/onboarding/onboarding-gate";
 import { formatUpdateLabel, getAppVersionInfo } from "../../lib/platform/app-version";
 import { openWriteReview, writeReviewUrl } from "../../lib/platform/store-review";
 import { openStoreListing, useStoreUpdateAvailable } from "../../lib/platform/store-update";
@@ -540,23 +540,6 @@ export default function Account() {
             icon: { ios: "info.circle", android: "information-circle-outline" },
           })}
         </SettingsGroup>
-
-        {sparkProductEnabled() ? (
-          <SettingsGroup>
-            <SettingsRow
-              accessibilityRole="button"
-              disabled={signingOut}
-              onPress={() => {
-                const userId = me?.userId;
-                void reopenOnboarding(userId).then(() => {
-                  router.dismissTo("/");
-                  router.replace("/onboarding");
-                });
-              }}
-              title={t`Show onboarding`}
-            />
-          </SettingsGroup>
-        ) : null}
 
         <View style={styles.section}>
           <NativeActionButton
