@@ -103,11 +103,26 @@ export function createInboxStyles() {
       paddingHorizontal: 20,
       paddingTop: 28,
     },
-    newBot: {
+    emptyState: {
       alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 28,
+      justifyContent: "center",
+      paddingHorizontal: 32,
+      gap: 8,
     },
+    emptyStateTitle: {
+      marginTop: 12,
+      color: native.label,
+      fontSize: 20,
+      fontWeight: "600",
+      textAlign: "center",
+    },
+    emptyStateBody: {
+      color: native.secondaryLabel,
+      fontSize: 15,
+      lineHeight: 20,
+      textAlign: "center",
+    },
+    emptyStateAction: { marginTop: 12, alignSelf: "stretch", paddingHorizontal: 24 },
     row: {
       flexDirection: "row",
       alignItems: "center",

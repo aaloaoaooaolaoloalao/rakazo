@@ -3,11 +3,12 @@ import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot, SpaceGroup } from "@rakazo/contracts";
+import { botColors } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useCallback } from "react";
 import type { PressableProps } from "react-native";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, useWindowDimensions, View } from "react-native";
 import type { MobileBot, MobileBotSection, MobileGroup } from "../../lib/api/mobile-types";
 import type { ResolvedAppearance } from "../../lib/appearance/appearance";
 import { AvatarRow } from "../../lib/bots/avatar-life";
@@ -16,6 +17,7 @@ import { canDeleteInboxSpace, inboxItemKey } from "../../lib/inbox/inbox-spaces"
 import type { useInboxChatActions } from "../../lib/inbox/use-inbox-chat-actions";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { showOrganizations } from "../../lib/spark/product";
+import { SparkDotAvatar } from "../bots/spark-dot-avatar";
 import { NativeActionButton } from "../native/native-action-button";
 import type { NativeRowMenu } from "../native/native-row";
 import { NativeRow } from "../native/native-row";
@@ -32,23 +34,32 @@ type ChatActions = ReturnType<typeof useInboxChatActions>;
 // One empty list, so a row with no sections keeps its memoized render.
 const NO_SECTIONS: MobileBotSection[] = [];
 
-/** Stands where the rows would be in a Space with no chats, and opens the same New bot screen. */
-export function InboxNewBot({ onPress }: { onPress: () => void }) {
+/** The inbox with no bots at all: a centered face, what is missing, and the one way forward. */
+export function InboxEmptyState({ onPress }: { onPress: () => void }) {
   const styles = useThemedStyles(createInboxStyles);
   const { t } = useLingui();
+  // The list gives this no height of its own (a hosted row on iOS), so it asks for most of the screen.
+  const { height } = useWindowDimensions();
   return (
-    <View style={styles.newBot}>
-      <NativeActionButton
-        label={t`New bot`}
-        icon={{ ios: "plus", android: "add" }}
-        fill={false}
-        onPress={onPress}
-      />
+    <View style={[styles.emptyState, { minHeight: height * 0.6 }]}>
+      <SparkDotAvatar shape="cloud" color={botColors[3]} size={96} mood="idle" seed="empty" />
+      <Text accessibilityRole="header" style={styles.emptyStateTitle}>
+        {t`No bots yet`}
+      </Text>
+      <Text style={styles.emptyStateBody}>{t`Create a bot to get started.`}</Text>
+      <View style={styles.emptyStateAction}>
+        <NativeActionButton
+          fill
+          label={t`New bot`}
+          icon={{ ios: "plus", android: "add" }}
+          onPress={onPress}
+        />
+      </View>
     </View>
   );
 }
 
-/** The end of the inbox list: New bot while no Space has a chat, then the archived chats. */
+/** The end of the inbox list: the empty state while no Space has a chat, then the archived chats. */
 export function InboxListFooter({
   onNewBot,
   archivedCount,
@@ -59,7 +70,7 @@ export function InboxListFooter({
   const router = useRouter();
   return (
     <>
-      {onNewBot ? <InboxNewBot onPress={onNewBot} /> : null}
+      {onNewBot ? <InboxEmptyState onPress={onNewBot} /> : null}
       <ArchivedChatsRow count={archivedCount} onPress={() => router.push("/archived-bots")} />
     </>
   );

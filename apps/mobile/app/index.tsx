@@ -34,8 +34,8 @@ import { InboxErrorState } from "../components/inbox/inbox-error-state";
 import { InboxFooter } from "../components/inbox/inbox-footer";
 import { InboxHeader } from "../components/inbox/inbox-header";
 import {
+  InboxEmptyState,
   InboxListFooter,
-  InboxNewBot,
   SWIPE_ROWS,
   useInboxRenderItem,
 } from "../components/inbox/inbox-render-item";
@@ -929,7 +929,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
         onSignIn={() => void signInAgain()}
       />
     ) : activityView || !me || onShareSelect || creatingFirstBot ? undefined : (
-      <InboxNewBot onPress={() => newBot()} />
+      <InboxEmptyState onPress={() => newBot()} />
     );
   const listFooter = activityView ? undefined : (
     <InboxListFooter
