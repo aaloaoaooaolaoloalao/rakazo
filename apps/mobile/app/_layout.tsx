@@ -23,7 +23,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { I18nManager, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { I18nManager, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardAvoidingView, KeyboardProvider } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
@@ -287,6 +287,21 @@ function ChatContentProviders({
 
 export const unstable_settings = { anchor: "index" };
 
+// On iOS 26 the create sheets are clear form sheets, so the system draws Liquid Glass behind
+// them and every agent color, white included, stands out. At full height iOS draws the sheet
+// opaque, so it stops just short of the top.
+const createSheetOptions = iosAtLeast(26)
+  ? {
+      presentation: "formSheet" as const,
+      sheetAllowedDetents: [0.97],
+      contentStyle: { backgroundColor: "transparent" },
+      // A plain title: the shared glass pill would sit on top of the glass sheet.
+      headerTitle: ({ children }: { children: string }) => (
+        <Text style={{ color: native.label, fontSize: 17, fontWeight: "600" }}>{children}</Text>
+      ),
+    }
+  : { presentation: "modal" as const };
+
 function LayoutContent() {
   const call = useCallActive();
   const { t } = useLingui();
@@ -534,15 +549,7 @@ function LayoutContent() {
                         name="new-bot"
                         options={{
                           title: t`New bot`,
-                          // On iOS 26 a clear form sheet shows the system Liquid Glass, so every
-                          // agent color, white included, stands out from the sheet.
-                          ...(iosAtLeast(26)
-                            ? {
-                                presentation: "formSheet",
-                                sheetAllowedDetents: [0.95],
-                                contentStyle: { backgroundColor: "transparent" },
-                              }
-                            : { presentation: "modal" }),
+                          ...createSheetOptions,
                           gestureEnabled: true,
                           headerBackVisible: false,
                         }}
@@ -551,7 +558,7 @@ function LayoutContent() {
                         name="new-group"
                         options={{
                           title: t`New group chat`,
-                          presentation: "modal",
+                          ...createSheetOptions,
                           gestureEnabled: true,
                         }}
                       />
