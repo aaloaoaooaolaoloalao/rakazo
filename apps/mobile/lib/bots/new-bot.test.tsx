@@ -57,6 +57,7 @@ vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
+    Platform: { OS: "ios", Version: "18.0" },
     View,
     ScrollView: View,
     AccessibilityInfo: { announceForAccessibility: announce },
