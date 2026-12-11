@@ -10,6 +10,7 @@ import {
 } from "@rakazo/core";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { translucentColor } from "../../lib/appearance/color";
 import { hapticSelection } from "../../lib/native/haptics";
 import { useMobileTokens } from "../../lib/native/native";
 import { sparkProductEnabled } from "../../lib/spark/product";
@@ -114,7 +115,10 @@ export function BotLookPicker({
                     borderRadius: 20,
                     backgroundColor: option,
                     borderWidth: 1,
-                    borderColor: tokens.border,
+                    // A darker rim keeps light swatches (white above all) apart from the sheet.
+                    borderColor: spark
+                      ? translucentColor(tokens.mutedForeground, 0.4)
+                      : tokens.border,
                   }}
                 />
               </Pressable>

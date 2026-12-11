@@ -165,7 +165,7 @@ export default function NewGroup() {
         enabled={!call}
         behavior="padding"
         automaticOffset
-        style={{ flex: 1, backgroundColor: tokens.background }}
+        style={{ flex: 1, backgroundColor: iosAtLeast(26) ? "transparent" : tokens.background }}
       >
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
