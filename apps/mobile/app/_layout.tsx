@@ -87,6 +87,7 @@ import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native/native";
+import { iosAtLeast } from "../lib/native/native-controls";
 import { useNavigatorMounted } from "../lib/navigation/navigator-mounted";
 import { clearAppBadge } from "../lib/notifications/app-badge";
 import {
@@ -533,7 +534,15 @@ function LayoutContent() {
                         name="new-bot"
                         options={{
                           title: t`New bot`,
-                          presentation: "modal",
+                          // On iOS 26 a clear form sheet shows the system Liquid Glass, so every
+                          // agent color, white included, stands out from the sheet.
+                          ...(iosAtLeast(26)
+                            ? {
+                                presentation: "formSheet",
+                                sheetAllowedDetents: [0.95],
+                                contentStyle: { backgroundColor: "transparent" },
+                              }
+                            : { presentation: "modal" }),
                           gestureEnabled: true,
                           headerBackVisible: false,
                         }}

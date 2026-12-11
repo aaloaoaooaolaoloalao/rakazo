@@ -25,6 +25,7 @@ import { askForModelBeforeFirstBot, createInboxBot } from "../lib/inbox/create-i
 import { openChatFromInbox } from "../lib/inbox/inbox-changes";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens } from "../lib/native/native";
+import { iosAtLeast } from "../lib/native/native-controls";
 import { accountRpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { sparkProductEnabled } from "../lib/spark/product";
@@ -153,7 +154,10 @@ export default function NewBot() {
       />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
+        style={[
+          { flex: 1, backgroundColor: iosAtLeast(26) ? "transparent" : tokens.background },
+          sideInsets,
+        ]}
         contentContainerStyle={{ padding: 24 }}
         keyboardShouldPersistTaps="handled"
       >
