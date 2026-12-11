@@ -11,7 +11,7 @@ export type ServerSession = {
 };
 
 /** One SecureStore entry per server; its key spells out the origin in characters a key allows. */
-function storageKey(apiBase: string): string {
+export function serverSessionKey(apiBase: string): string {
   return `rakazo.server_session.${Array.from(apiBase, (char) => char.codePointAt(0)?.toString(16)).join("_")}`;
 }
 
@@ -45,7 +45,7 @@ export async function loadServerSession(
   try {
     return {
       ok: true,
-      value: parseServerSession(apiBase, await SecureStore.getItemAsync(storageKey(apiBase))),
+      value: parseServerSession(apiBase, await SecureStore.getItemAsync(serverSessionKey(apiBase))),
     };
   } catch {
     return { ok: false };
@@ -54,7 +54,10 @@ export async function loadServerSession(
 
 export async function saveServerSession(apiBase: string, session: ServerSession): Promise<boolean> {
   try {
-    await SecureStore.setItemAsync(storageKey(apiBase), JSON.stringify({ apiBase, ...session }));
+    await SecureStore.setItemAsync(
+      serverSessionKey(apiBase),
+      JSON.stringify({ apiBase, ...session }),
+    );
     return true;
   } catch {
     return false;
@@ -63,11 +66,11 @@ export async function saveServerSession(apiBase: string, session: ServerSession)
 
 export async function forgetServerSession(apiBase: string): Promise<boolean> {
   try {
-    await SecureStore.deleteItemAsync(storageKey(apiBase));
+    await SecureStore.deleteItemAsync(serverSessionKey(apiBase));
     return true;
   } catch {
     try {
-      await SecureStore.setItemAsync(storageKey(apiBase), "");
+      await SecureStore.setItemAsync(serverSessionKey(apiBase), "");
       return true;
     } catch {
       return false;
