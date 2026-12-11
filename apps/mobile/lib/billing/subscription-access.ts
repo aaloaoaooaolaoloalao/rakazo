@@ -14,12 +14,26 @@ export async function refreshSubscriptionAccess(): Promise<boolean | null> {
   return result ? result.access : null;
 }
 
+let agentToIntroduce: string | null = null;
+
+/** The agent onboarding created before its owner subscribed; it greets once the purchase lands. */
+export function rememberAgentToIntroduce(botId: string): void {
+  agentToIntroduce = botId;
+}
+
 /**
- * Starts the first greeting of an agent that was created before its owner subscribed. Call it
- * once the purchase has landed; the server skips an agent that has already run.
+ * Starts the first greeting of the remembered agent. The store tells the server about a purchase a
+ * moment after the app knows, so a refused try keeps the agent for the next one. The server skips
+ * an agent that has already run.
  */
-export async function introduceAgentAfterPurchase(botId: string): Promise<void> {
-  await bestEffort("introduce an agent after purchase", rpc("bots/introduce", { botId }));
+export async function introducePendingAgent(): Promise<void> {
+  const botId = agentToIntroduce;
+  if (!botId) return;
+  const done = await bestEffort(
+    "introduce an agent after purchase",
+    rpc("bots/introduce", { botId }),
+  );
+  if (done && agentToIntroduce === botId) agentToIntroduce = null;
 }
 
 let checkingNewAgent = false;

@@ -11,7 +11,10 @@ import {
 import { subscribeSubscriptionRequired } from "../../lib/api/subscription-required";
 import { isPaywallShown } from "../../lib/billing/billing";
 import { identifyStoreCustomer } from "../../lib/billing/store-purchases";
-import { refreshSubscriptionAccess } from "../../lib/billing/subscription-access";
+import {
+  introducePendingAgent,
+  refreshSubscriptionAccess,
+} from "../../lib/billing/subscription-access";
 import { storeSubscriptionsEnabled } from "../../lib/spark/product";
 
 /** Routes where the paywall must not open by itself: onboarding asks for payment at its own step. */
@@ -51,6 +54,7 @@ export function SubscriptionGate({ enabled }: { enabled: boolean }) {
       checking = true;
       try {
         const access = await refreshSubscriptionAccess();
+        if (access === true) void introducePendingAgent();
         // The route may have changed while the server answered.
         if (cancelled || access !== false) return;
         if (isPaywallShown() || paywallHeldBack(pathnameRef.current)) return;

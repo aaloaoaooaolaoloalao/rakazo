@@ -25,6 +25,7 @@ import {
   loadStoreSubscription,
   restoreStoreSubscription,
 } from "../../lib/billing/store-purchases";
+import { introducePendingAgent } from "../../lib/billing/subscription-access";
 import { FORM_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
 import { useMobileTokens } from "../../lib/native/native";
@@ -89,6 +90,7 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
       if (result?.active) {
         setFailed(false);
         setStarted(result);
+        void introducePendingAgent();
       } else setFailed(true);
     },
     onFailed: () => setFailed(true),
@@ -96,8 +98,10 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
   const restore = useSave({
     save: () => restoreStoreSubscription(),
     onSaved: (result) => {
-      if (result?.active) setStarted(result);
-      else Alert.alert(t`No subscription to restore`);
+      if (result?.active) {
+        setStarted(result);
+        void introducePendingAgent();
+      } else Alert.alert(t`No subscription to restore`);
     },
     onFailed: (error) => Alert.alert(errorText(error)),
   });
@@ -112,7 +116,16 @@ export function StorePaywall({ preview = false }: { preview?: boolean }) {
     />
   );
 
-  if (started) return <PaywallDone trial={started.trial} onDone={() => router.back()} />;
+  if (started)
+    return (
+      <PaywallDone
+        trial={started.trial}
+        onDone={() => {
+          void introducePendingAgent();
+          router.back();
+        }}
+      />
+    );
 
   if (failed && offer) {
     return (

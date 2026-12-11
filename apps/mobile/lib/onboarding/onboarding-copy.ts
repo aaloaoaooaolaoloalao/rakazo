@@ -85,7 +85,12 @@ export function useOnboardingLabels() {
     friendly: t`Friendly`,
     detailed: t`Detailed`,
   };
-  return { roles, pains, tools, tasks, tones };
+  const toneSamples: Record<OnboardingTone, string> = {
+    short: t`"Done. 3 emails need a reply."`,
+    friendly: t`"Good morning! 3 emails are waiting for you today."`,
+    detailed: t`"3 emails need a reply. The first is a client asking about the quote you sent."`,
+  };
+  return { roles, pains, tools, tasks, tones, toneSamples };
 }
 
 export function useOnboardingScreenCopy(answers: OnboardingAnswers) {
@@ -101,10 +106,16 @@ export function useOnboardingScreenCopy(answers: OnboardingAnswers) {
     nameBody: t`Your agent will use it when it talks to you.`,
     roleTitle,
     roleBody: t`Pick the closest one. You can change this later.`,
-    helpTitle: t`What should your agent help with?`,
-    helpBody: t`Pick everything that fits.`,
+    painsTitle: t`What takes most of your time?`,
+    painsBody: t`Pick everything that fits.`,
+    helpTitle: t`Here is what your agent can do for you`,
+    helpBody: t`Pick the ones you want. You can teach it more later.`,
+    toneTitle: t`How should your agent talk to you?`,
+    toneBody: t`You can change this later.`,
     lookTitle: t`Your agent`,
-    lookBody: t`Name it and pick a color.`,
+    lookBody: t`Give it a name, a shape and a color. Tap it to try another shape.`,
+    shuffleShape: t`Try another shape`,
+    haveAccount: t`I have an account`,
     creatingTitle: t`Creating your agent`,
     creatingBody: t`This takes a moment.`,
     notifyTitle: t`Allow notifications`,

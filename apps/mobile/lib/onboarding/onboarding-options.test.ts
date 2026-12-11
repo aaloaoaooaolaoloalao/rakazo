@@ -3,10 +3,10 @@ import {
   helpForRole,
   ONBOARDING_ROLES,
   onboardingSuggestions,
+  otherShape,
   painsForRole,
   shapeForAnswers,
   suggestedAgentName,
-  toneForHelp,
   toolsForRole,
 } from "./onboarding-options";
 
@@ -43,16 +43,24 @@ describe("onboarding options", () => {
     expect(owner).not.toEqual(email);
   });
 
-  it("offers one help list per role and derives tone and shape from it", () => {
+  it("offers one help list per role and suggests a shape from it", () => {
     for (const role of ONBOARDING_ROLES) {
       expect(helpForRole(role).length).toBeGreaterThanOrEqual(4);
     }
-    expect(toneForHelp(["one"])).toBe("short");
-    expect(toneForHelp(["one", "two"])).toBe("friendly");
-    expect(toneForHelp(["one", "two", "three", "four"])).toBe("detailed");
     expect(shapeForAnswers("developer", ["triage-bugs"])).not.toBe(
       shapeForAnswers("student", ["deadline-watch"]),
     );
+  });
+
+  it("shuffles to a different shape every time", () => {
+    for (const roll of [0, 0.5, 0.999]) {
+      for (const current of [0, 7, 13]) {
+        const next = otherShape(current, () => roll);
+        expect(next).not.toBe(current);
+        expect(next).toBeGreaterThanOrEqual(0);
+        expect(next).toBeLessThan(14);
+      }
+    }
   });
 
   it("keeps a Hebrew name in one left-to-right run", () => {

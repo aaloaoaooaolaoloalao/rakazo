@@ -1,3 +1,5 @@
+import { BOT_AVATAR_SHAPE_COUNT } from "@rakazo/contracts";
+
 export const ONBOARDING_ROLES = [
   "developer",
   "owner",
@@ -23,6 +25,8 @@ export type OnboardingAnswers = {
   taskOther: string;
   agentName: string;
   tone: OnboardingTone;
+  /** The studio shape picked on the agent step; null keeps the one the answers suggest. */
+  shape: number | null;
 };
 
 export const EMPTY_ONBOARDING_ANSWERS: OnboardingAnswers = {
@@ -35,6 +39,7 @@ export const EMPTY_ONBOARDING_ANSWERS: OnboardingAnswers = {
   taskOther: "",
   agentName: "",
   tone: "friendly",
+  shape: null,
 };
 
 const PAINS: Record<OnboardingRole, readonly string[]> = {
@@ -140,13 +145,14 @@ export function onboardingSuggestions(answers: {
 const ROLE_SHAPE: Record<OnboardingRole, number> = {
   developer: 5,
   owner: 2,
-  marketing: 8,
-  student: 9,
+  marketing: 4,
+  student: 6,
   freelancer: 7,
   other: 0,
 };
 
-const SHAPE_COUNT = 14;
+/** Only the shapes the look picker offers, so a suggested or shuffled shape is always one it shows. */
+export const SHAPE_COUNT = BOT_AVATAR_SHAPE_COUNT;
 
 /** Keeps a Hebrew name and the English "'s agent" in one left-to-right run. */
 function leftToRight(value: string): string {
@@ -158,20 +164,13 @@ export function suggestedAgentName(name: string): string {
   return trimmed ? leftToRight(`${trimmed}'s agent`) : "Agent";
 }
 
-/** Every task the role can hand to the agent. Pains and tools no longer have their own screens. */
+/** Every task the role can hand to the agent. */
 export function helpForRole(role: OnboardingRole | null): readonly string[] {
   if (!role) return [];
   return SUGGESTIONS[role].map((rule) => rule.id);
 }
 
-/** Tone follows how much they asked for, so the look screen does not ask again. */
-export function toneForHelp(tasks: readonly string[]): OnboardingTone {
-  if (tasks.length >= 4) return "detailed";
-  if (tasks.length <= 1) return "short";
-  return "friendly";
-}
-
-/** Shape follows the role and the chosen help, so the look screen only asks for a color. */
+/** The shape the answers suggest until one is picked on the agent step. */
 export function shapeForAnswers(role: OnboardingRole | null, tasks: readonly string[]): number {
   const base = role ? ROLE_SHAPE[role] : 0;
   const extra = tasks.reduce((sum, id) => sum + id.length, 0) % 3;
@@ -180,4 +179,18 @@ export function shapeForAnswers(role: OnboardingRole | null, tasks: readonly str
 
 export function keptIds(selected: readonly string[], allowed: readonly string[]): string[] {
   return selected.filter((id) => allowed.includes(id));
+}
+
+/** The pain a task answers, so the task can share its icon; morning briefs have none. */
+export function painForTask(id: string): string | null {
+  for (const rules of Object.values(SUGGESTIONS)) {
+    const rule = rules.find((item) => item.id === id);
+    if (rule) return rule.pain ?? null;
+  }
+  return null;
+}
+
+/** A shape other than `current`, for the agent's tap-to-shuffle. */
+export function otherShape(current: number, random = Math.random): number {
+  return (current + 1 + Math.floor(random() * (SHAPE_COUNT - 1))) % SHAPE_COUNT;
 }
