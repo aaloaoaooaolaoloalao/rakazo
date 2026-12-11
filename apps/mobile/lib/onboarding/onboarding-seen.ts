@@ -22,14 +22,6 @@ export async function markOnboardingSeen(userId: string): Promise<void> {
   }
 }
 
-export async function clearOnboardingSeen(userId: string): Promise<void> {
-  try {
-    await SecureStore.deleteItemAsync(key(userId));
-  } catch {
-    // The route still opens. The flag may remain for the next launch.
-  }
-}
-
 /** The first open for this account, until the flow finishes or is left at the end. */
 export async function shouldShowSparkOnboarding(userId: string): Promise<boolean> {
   return !(await onboardingWasSeen(userId));

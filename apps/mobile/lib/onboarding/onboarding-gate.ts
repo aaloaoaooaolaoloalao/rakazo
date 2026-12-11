@@ -2,7 +2,6 @@ import type { Href } from "expo-router";
 import { explicitSignInRoute } from "../auth/auth-routing";
 import type { OnboardingDraftPhase } from "./onboarding-draft";
 import { clearOnboardingDraft } from "./onboarding-draft";
-import { clearOnboardingSeen } from "./onboarding-seen";
 
 /** Where a signed-out launch goes. Finished questions wait on sign-in; Spark opens onboarding. */
 export function signedOutOnboardingHref(input: {
@@ -24,12 +23,6 @@ export function signedOutOnboardingHref(input: {
 export async function sparkSignOutDestination(returning: boolean): Promise<Href> {
   await clearOnboardingDraft();
   return signedOutOnboardingHref({ spark: true, returning, phase: null });
-}
-
-/** Developer replay: drop the saved answers and the account's finished mark. */
-export async function reopenOnboarding(userId?: string): Promise<void> {
-  await clearOnboardingDraft();
-  if (userId) await clearOnboardingSeen(userId);
 }
 
 /** After a successful sign-in, unfinished local answers continue. Otherwise the app opens. */
