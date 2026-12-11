@@ -179,20 +179,7 @@ function Choice({
         transform: [{ scale: spark && pressed ? 0.9 : 1 }],
       })}
     >
-      {spark ? (
-        // A soft gray disc behind each character, so every color (white too) reads on any sheet.
-        <View
-          style={{
-            padding: 4,
-            borderRadius: 999,
-            backgroundColor: translucentColor(tokens.mutedForeground, 0.14),
-          }}
-        >
-          {children}
-        </View>
-      ) : (
-        children
-      )}
+      {children}
     </Pressable>
   );
 }
