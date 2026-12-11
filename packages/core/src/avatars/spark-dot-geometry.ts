@@ -198,12 +198,9 @@ function inside(shape: SparkShape, x: number, y: number): boolean {
       return roundRect(x, y, 0.14, 0, 0.72, 1, 0.22);
     case "pill":
       return roundRect(x, y, 0.02, 0.24, 0.96, 0.52, 0.26);
+    // The three-lobe cloud read as an odd figure, so it is drawn as the heart. It keeps its place
+    // in the list so every saved and hashed shape still lands where it did.
     case "cloud":
-      return (
-        ellipse(x, y, 0.27, 0.57, 0.27, 0.27) ||
-        ellipse(x, y, 0.72, 0.57, 0.27, 0.27) ||
-        ellipse(x, y, 0.5, 0.4, 0.32, 0.32)
-      );
     case "heart":
       return (
         ellipse(x, y, 0.29, 0.35, 0.25, 0.25) ||
