@@ -122,12 +122,7 @@ export function createInboxStyles() {
       lineHeight: 20,
       textAlign: "center",
     },
-    emptyStateAction: { marginTop: 12 },
-    newBot: {
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 28,
-    },
+    emptyStateAction: { marginTop: 12, alignSelf: "stretch", paddingHorizontal: 24 },
     row: {
       flexDirection: "row",
       alignItems: "center",
