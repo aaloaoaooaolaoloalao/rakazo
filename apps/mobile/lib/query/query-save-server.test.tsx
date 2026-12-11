@@ -26,6 +26,7 @@ vi.mock("../notifications/live-notifications", () => ({
   stopLiveNotifications: vi.fn(async () => undefined),
 }));
 vi.mock("../api/network-cache", () => ({ clearNetworkCache: vi.fn() }));
+vi.mock("../api/fresh-install", () => ({ clearKeychainOnFreshInstall: async () => undefined }));
 
 const OLD = "https://old.example.test";
 const NEW = "https://new.example.test";

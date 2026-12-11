@@ -93,6 +93,7 @@ vi.mock("react-native", () => {
   };
 });
 vi.mock("react-native-reanimated", () => ({ default: {} }));
+vi.mock("../../../components/bots/spark-dot-avatar", () => ({ SparkDotAvatar: () => null }));
 vi.mock("@expo/ui/community/menu", () => ({ MenuView: () => null }));
 vi.mock("expo-router", () => ({
   // The inbox stays focused here; expo-router reruns the effect when its callback changes.
@@ -317,7 +318,7 @@ describe("archived chats row", () => {
     const onNewBot = vi.fn();
     act(() => root.render(<InboxListFooter onNewBot={onNewBot} archivedCount={3} />));
     expect(Array.from(container.children, (child) => child.textContent)).toEqual([
-      "New bot",
+      "No bots yetCreate a bot to get started.New bot",
       "Archived3",
     ]);
     const [newBot, archived] = Array.from(container.querySelectorAll("button"));
