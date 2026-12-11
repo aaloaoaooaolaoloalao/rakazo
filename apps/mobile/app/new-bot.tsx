@@ -150,6 +150,12 @@ export default function NewBot() {
             if (!started.current) router.back();
           }),
           gestureEnabled: !pending,
+          // A plain title: the shared glass pill sat on top of the glass sheet.
+          headerTitle: ({ children }: { children: string }) => (
+            <Text style={{ color: tokens.foreground, fontSize: 17, fontWeight: "600" }}>
+              {children}
+            </Text>
+          ),
         }}
       />
       <ScrollView
