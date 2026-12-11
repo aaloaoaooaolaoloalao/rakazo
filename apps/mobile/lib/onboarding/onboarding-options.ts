@@ -1,3 +1,5 @@
+import { BOT_AVATAR_SHAPE_COUNT } from "@rakazo/contracts";
+
 export const ONBOARDING_ROLES = [
   "developer",
   "owner",
@@ -143,13 +145,14 @@ export function onboardingSuggestions(answers: {
 const ROLE_SHAPE: Record<OnboardingRole, number> = {
   developer: 5,
   owner: 2,
-  marketing: 8,
-  student: 9,
+  marketing: 4,
+  student: 6,
   freelancer: 7,
   other: 0,
 };
 
-export const SHAPE_COUNT = 14;
+/** Only the shapes the look picker offers, so a suggested or shuffled shape is always one it shows. */
+export const SHAPE_COUNT = BOT_AVATAR_SHAPE_COUNT;
 
 /** Keeps a Hebrew name and the English "'s agent" in one left-to-right run. */
 function leftToRight(value: string): string {
