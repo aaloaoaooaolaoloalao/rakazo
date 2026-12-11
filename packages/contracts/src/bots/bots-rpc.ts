@@ -62,6 +62,8 @@ export const botsRpc = {
     listArchived: oc.output(z.array(ListedBotSchema)),
     get: oc.input(botId).output(BotSchema),
     create: oc.input(CreateBotInput).output(BotSchema),
+    /** Starts the first greeting of an agent that was made before its owner subscribed. */
+    introduce: oc.input(botId).output(z.object({ ok: z.literal(true) })),
     importPreview: oc.input(AgentImportPreviewInput).output(AgentImportPlanSchema),
     importCreate: oc.input(AgentImportCreateInput).output(BotSchema),
     /** In input order; one agent that cannot be created does not stop the others. */

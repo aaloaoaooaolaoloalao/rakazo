@@ -371,6 +371,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["bots/get", { botId: "missing-bot" }],
       ["bots/create", botInput("Unauthenticated")],
       ["bots/duplicate", { botId: "missing-bot" }],
+      ["bots/introduce", { botId: "missing-bot" }],
       ["bots/importPreview", { files: [{ path: "SOUL.md", content: "Calm." }] }],
       [
         "bots/importCreate",
@@ -645,6 +646,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["billing/status"],
       ["billing/computerUsage"],
       ["billing/storeSubscription"],
+      ["billing/subscriptionAccess"],
       ["cloudComputers/size/get", { scope: "account" }],
       ["cloudComputers/size/set", { scope: "account", size: "standard" }],
       ["billing/refresh"],

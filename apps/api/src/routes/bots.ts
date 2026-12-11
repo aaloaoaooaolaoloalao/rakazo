@@ -57,6 +57,7 @@ import {
   ComputerLimitError,
   commitBotUpdate,
   computerLimitUserMessage,
+  hasActiveSubscription,
   IsolationError,
   isRecordNotFound,
   normalizeComputerMode,
@@ -79,6 +80,7 @@ import {
 } from "../bots/agent-import.js";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "../bots/agent-secrets.js";
 import { loadBotForRemoval } from "../bots/bot-removal.js";
+import { requireSubscription, requireSubscriptionForNewAgent } from "../bots/bot-subscription.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
 import {
@@ -310,6 +312,9 @@ function botSecretMetadataDto(
 export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bot): Promise<void> {
   const threadId = bot.threadId;
   if (!threadId) return;
+  // The intro is the agent's first work, so it waits for a subscription; `bots.introduce` runs
+  // it after the purchase.
+  if (!(await hasActiveSubscription(deps.prisma, actor.userId))) return;
   // In the scripted test/eval runtime an automatic run would compete with the harness's next
   // queued response.
   if (deps.env.agentRuntime === "scripted") return;
@@ -370,6 +375,7 @@ export function botsRoutes(ctx: RouterContext) {
         return { ...found, meetingsEnabled: await deps.meetings?.visible(context.actor, found.id) };
       }),
       create: authed.bots.create.handler(async ({ context, input }) => {
+        await requireSubscriptionForNewAgent(deps, context.actor);
         // Older apps always send Original, which would pin every new bot to it.
         let bot: Bot;
         try {
@@ -385,6 +391,14 @@ export function botsRoutes(ctx: RouterContext) {
           getLogger().error("bot intro run enqueue", error);
         });
         return bot;
+      }),
+      // Greets once after a purchase for an agent created while unsubscribed; skips a bot that
+      // already ran.
+      introduce: authed.bots.introduce.handler(async ({ context, input }) => {
+        await requireSubscription(deps, context.actor);
+        const bot = await repos.getBotView(context.actor, input.botId);
+        await enqueueBotIntroRun(deps, context.actor, bot);
+        return { ok: true as const };
       }),
       importPreview: authed.bots.importPreview.handler(async ({ context, input }) =>
         previewAgentImport(agentImportServices as AgentImportServices, context.actor, input),

@@ -120,6 +120,23 @@ describe("bot intro run", () => {
     );
   });
 
+  it("waits for a subscription when billing is enforced", async () => {
+    vi.stubEnv("SPARK_BILLING_ENFORCED", "true");
+    try {
+      const { create, enqueue, deps } = introDeps();
+      Object.assign(deps.prisma, {
+        billingAccount: { findUnique: vi.fn().mockResolvedValue(null) },
+      });
+
+      await enqueueBotIntroRun(deps, actor, bot);
+
+      expect(create).not.toHaveBeenCalled();
+      expect(enqueue).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("does nothing when the bot has no thread", async () => {
     const { create, enqueue, deps } = introDeps();
 

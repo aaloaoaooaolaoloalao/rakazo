@@ -58,6 +58,12 @@ export const billingRpc = {
         })
         .nullable(),
     ),
+    /**
+     * Whether the signed-in user may start work now: true when subscriptions are not enforced,
+     * the user is exempt, or they hold an active store subscription. Clients gate on this, not
+     * on `storeSubscription`.
+     */
+    subscriptionAccess: oc.output(z.object({ access: z.boolean() })),
     /** Re-reads the subscription from the provider, e.g. right after a mobile checkout. */
     refresh: oc.output(BillingStatusSchema),
     selectFunding: oc

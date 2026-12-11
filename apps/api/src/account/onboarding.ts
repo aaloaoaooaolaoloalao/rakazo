@@ -13,6 +13,7 @@ import {
   appendEventInTransaction,
   changeMessageBlocks,
   createThreadMessageInTransaction,
+  hasActiveSubscription,
   IsolationError,
   organizationItemIn,
   storedMessageBlocks,
@@ -164,6 +165,8 @@ export async function promptFocus(
   botId: string,
 ): Promise<void> {
   const { bot, thread } = await requireBotThread(deps, actor, botId);
+  // Unsubscribed, the agent stays quiet: it greets itself once the purchase lands (bots/introduce).
+  if (!(await hasActiveSubscription(deps.prisma, actor.userId))) return;
   const target = { spaceId: actor.spaceId, botId: bot.id, threadId: thread.id };
   const blocks: MessageBlock[] = [
     {
